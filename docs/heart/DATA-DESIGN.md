@@ -2,6 +2,11 @@
 
 규칙은 [PLAN.md](PLAN.md), 지금 구조는 [SCHEMA-NOW.md](SCHEMA-NOW.md).
 
+> **기본 원칙이 바뀌었다(2026-12-21):** 할 일은 기록만, 하트는 칭찬 카드와 함께만([PLAN 0장](PLAN.md)).
+> 그래서 아래 2장의 '받는 이유' 표 중 기본·보너스·노력·도전·전부 해냄·주간 하트 줄과,
+> 할 일의 `hearts`·`verify`·`fadeStep`, 하루의 `settledAt`, 체크의 승인 칸은 **없앴다.**
+> 원장 source는 `praise`(칭찬 하트) / `wish`(소원) / `fix`(정정) 셋뿐이다.
+
 **구현 상태 (2026-12-21, `heart-db` 브랜치):** 표·마이그레이션·계산·소원·백업까지 만들었다.
 코드는 `lib/data/heart_tables.dart`, `lib/services/heart_calc.dart`, `lib/services/heart_service.dart`.
 아이별·월별 동기화(3-3)와 화면은 아직이다. 만들면서 바뀐 점:
