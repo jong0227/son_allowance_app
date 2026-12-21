@@ -27,12 +27,31 @@ class ExportImportService {
 
   /// Export 데이터 포맷 버전. 필드가 늘어나도 Import는 없는 필드를 기본값으로
   /// 처리하므로, 이 앱을 나중에 개선/재설치해도 예전 백업을 그대로 불러올 수 있다.
-  static const dataFormatVersion = 3;
+  static const dataFormatVersion = 4; // v4: 하트(Heartcraft) 배열 추가
+
+  /// 하트 표의 JSON 키. 가족 동기화 문서(families/{code})에는 넣지 않는다 —
+  /// 하트는 아이별·월별 문서로 따로 오간다(DATA-DESIGN 3장). 백업 파일에는 들어간다.
+  static const heartKeys = [
+    'heartTasks',
+    'heartDays',
+    'heartChecks',
+    'heartLedger',
+    'wishes',
+    'wishOrders',
+    'heartNotes',
+    'heartActivities',
+    'heartSeasons',
+  ];
+
+  /// 하트 표는 새로 만든 표라 옛 백업 호환을 걱정할 필요가 없어서 drift 기본 직렬화를 쓴다.
+  /// 날짜는 다른 표와 같게 ISO 문자열로(병합 비교가 updatedAt 문자열을 읽는다).
+  static const _heartSer = ValueSerializer.defaults(serializeDateTimeValuesAsString: true);
 
   Future<Map<String, dynamic>> serializeAll(
     AppDatabase db,
     String exportedBy, {
     Map<String, dynamic>? settings,
+    bool includeHeart = true,
   }) async {
     final children = await db.allChildrenRaw();
     final schedules = await db.allSchedulesRaw();
@@ -65,6 +84,7 @@ class ExportImportService {
       'quizAttempts': quizList.map(_quizAttemptToJson).toList(),
       'investments': investList.map(_investmentToJson).toList(),
       'investTrades': tradeList.map(_investTradeToJson).toList(),
+      if (includeHeart) ...await _heartToJson(db),
       if (settings != null) 'settings': settings,
     };
   }
@@ -192,6 +212,9 @@ class ExportImportService {
         (Investment i) => i.updatedAt);
     await diff('investTrades', db.allInvestTradesRaw, (InvestTrade t) => t.id,
         (InvestTrade t) => t.updatedAt);
+    for (final t in _heartTables(db)) {
+      await t.diff(diff);
+    }
 
     return ImportPreview(
       newCount: newCount,
@@ -254,6 +277,57 @@ class ExportImportService {
         (i) => i.updatedAt, (row) => db.upsertInvestment(_investmentFromJson(row)));
     await merge('investTrades', db.allInvestTradesRaw, (InvestTrade t) => t.id,
         (t) => t.updatedAt, (row) => db.upsertInvestTrade(_investTradeFromJson(row)));
+    for (final t in _heartTables(db)) {
+      await t.merge(merge);
+    }
+  }
+
+  // ---------------- 하트 표 (v4) ----------------
+
+  Future<Map<String, dynamic>> _heartToJson(AppDatabase db) async => {
+        for (final t in _heartTables(db)) t.key: await t.toJsonList(),
+      };
+
+  List<_HeartTable> _heartTables(AppDatabase db) {
+    _HeartTable<T> table<T extends DataClass>(
+      String key,
+      TableInfo<Table, T> info,
+      T Function(Map<String, dynamic>, {ValueSerializer? serializer}) fromJson,
+      Insertable<T> Function(T) toCompanion,
+      String Function(T) idOf,
+      DateTime Function(T) updatedOf,
+    ) =>
+        _HeartTable<T>(
+          key: key,
+          rows: () => db.select(info).get(),
+          idOf: idOf,
+          updatedOf: updatedOf,
+          toJson: (r) => r.toJson(serializer: _heartSer),
+          upsert: (row) => db
+              .into(info)
+              .insertOnConflictUpdate(toCompanion(fromJson(row, serializer: _heartSer))),
+        );
+
+    return [
+      table<HeartTask>('heartTasks', db.heartTasks, HeartTask.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<HeartDay>('heartDays', db.heartDays, HeartDay.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<HeartCheck>('heartChecks', db.heartChecks, HeartCheck.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<HeartLedgerEntry>('heartLedger', db.heartLedger, HeartLedgerEntry.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<Wish>('wishes', db.wishes, Wish.fromJson, (r) => r.toCompanion(true),
+          (r) => r.id, (r) => r.updatedAt),
+      table<WishOrder>('wishOrders', db.wishOrders, WishOrder.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<HeartNote>('heartNotes', db.heartNotes, HeartNote.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<HeartActivity>('heartActivities', db.heartActivities, HeartActivity.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+      table<HeartSeason>('heartSeasons', db.heartSeasons, HeartSeason.fromJson,
+          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+    ];
   }
 
   // ---------------- 안전한 값 읽기 (하위/상위 버전 호환) ----------------
@@ -297,6 +371,7 @@ class ExportImportService {
         'interestMultiplier': c.interestMultiplier,
         'quizReward': c.quizReward,
         'investLimitPercent': c.investLimitPercent,
+        'heartEnabled': c.heartEnabled,
         'createdAt': c.createdAt.toIso8601String(),
         'updatedAt': c.updatedAt.toIso8601String(),
         'deletedAt': c.deletedAt?.toIso8601String(),
@@ -323,6 +398,7 @@ class ExportImportService {
       interestMultiplier: Value(_double(j['interestMultiplier'], 1.0)),
       quizReward: Value(_int(j['quizReward'], 10)),
       investLimitPercent: Value(_double(j['investLimitPercent'], 10.0)),
+      heartEnabled: Value(_bool(j['heartEnabled'], false)),
       createdAt: Value(_dtOr(j['createdAt'], now)),
       updatedAt: Value(_dtOr(j['updatedAt'], now)),
       deletedAt: Value(_dt(j['deletedAt'])),
@@ -695,4 +771,38 @@ class ExportImportService {
       deletedAt: Value(_dt(j['deletedAt'])),
     );
   }
+}
+
+/// 하트 표 하나를 내보내고 합치는 데 필요한 것들.
+/// 제네릭 타입을 안에 가둬 두려고 diff/merge 호출을 이 클래스가 대신 한다.
+class _HeartTable<T> {
+  final String key;
+  final Future<List<T>> Function() rows;
+  final String Function(T) idOf;
+  final DateTime Function(T) updatedOf;
+  final Map<String, dynamic> Function(T) toJson;
+  final Future<void> Function(Map<String, dynamic>) upsert;
+
+  const _HeartTable({
+    required this.key,
+    required this.rows,
+    required this.idOf,
+    required this.updatedOf,
+    required this.toJson,
+    required this.upsert,
+  });
+
+  Future<List<Map<String, dynamic>>> toJsonList() async => [for (final r in await rows()) toJson(r)];
+
+  Future<void> diff(
+          Future<void> Function<L>(String, Future<List<L>> Function(), String Function(L),
+                  DateTime Function(L))
+              run) =>
+      run<T>(key, rows, idOf, updatedOf);
+
+  Future<void> merge(
+          Future<void> Function<L>(String, Future<List<L>> Function(), String Function(L),
+                  DateTime Function(L), Future<void> Function(Map<String, dynamic>))
+              run) =>
+      run<T>(key, rows, idOf, updatedOf, upsert);
 }
