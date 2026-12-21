@@ -10,7 +10,7 @@
 2. **고정 id.** 같은 일은 어느 폰에서 해도 같은 id → 동기화 병합에서 한 줄로 합쳐진다(이자 `int_…`와 같은 방식).
 3. **지우지 않고 표시.** 모든 표에 `updatedAt`, `deletedAt`. 체크 해제 = `deletedAt` 기록, 다시 체크 = `deletedAt` null로 되돌림.
 4. **그날의 목록을 남긴다.** 할 일 목록을 나중에 바꿔도 지난 기록이 흔들리지 않게 하루 기록에 그날 목록을 복사해 둔다.
-5. 기존 표를 쓸 수 있으면 새로 만들지 않는다: 아이의 할 일 제안은 `Requests`(type `heartTask`)를 그대로 쓴다.
+5. 기존 표를 쓸 수 있으면 새로 만들지 않는다: 아이의 할 일 제안은 `HeartNotes`(kind `suggest`)를 쓴다(하트 문서로만 오가게).
 
 ## 1. 새 표 (9개)
 
@@ -40,6 +40,7 @@ HeartActivities childId, type(english|reading|mind|made), date, title?, body?, p
                 aiHint?, parentReply?, repliedBy?, repliedAt?
 HeartSeasons    childId, power, title, startedAt, endedAt?, askedAt?
 ```
+- `HeartNotes.kind`는 praise(칭찬) · brag(자랑) · suggest(할 일 제안) · seen('봤어요')를 쓴다. seen의 id는 `hs_{대상 id}`로 고정이라 두 부모가 눌러도 한 줄이고, 답장 글이 있으면 message에 담는다.
 - `Children`에 `heartEnabled`(bool, 기본 false) 추가. 둘째는 크면 켠다.
 - 캐릭터 선택·사진첩 캐릭터 그림은 **기기 설정**(AppSettings)에 둔다. 동기화하지 않는다.
 

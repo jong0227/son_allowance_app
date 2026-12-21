@@ -45,7 +45,7 @@
 
 ## 4단계. Heartcraft 1차 (PLAN 4장의 1)
 - [ ] 오늘 화면, 할 일 관리, 칭찬하기(소원 신청 처리 포함), 하트 가게 + 테스트
-- [ ] 글 활동을 여기로 앞당길지 등 개선안 9가지 확정 — [DIRECTION-REVIEW.md](DIRECTION-REVIEW.md)
+- [x] 개선안 9가지 확정(글 활동을 첫 버전으로 앞당김) — [DIRECTION-REVIEW.md](DIRECTION-REVIEW.md)
 - [ ] 통과 기준: 두 폰에서 하트 수가 늘 같다
 
 ## 5단계. 집에서 써보기 (1~2주)
