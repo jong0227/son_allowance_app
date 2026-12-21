@@ -786,7 +786,7 @@ class AppDatabase extends _$AppDatabase {
   /// - **이름이 같은** 프로필끼리만 비교해, 그중 대표가 아니면서 완전히 빈 것만 소프트 삭제
   /// - 이름이 다르면 다른 아이(둘째)로 보고 절대 지우지 않는다.
   ///   예전엔 이름을 안 보고 "거래 0건"이면 지워서, 아직 돈 기록이 없는 둘째가 동기화 때마다 사라졌다.
-  /// - "빈" 기준: 거래·이체·목표·약속·퀴즈·모의투자·지급된 용돈이 하나도 없음
+  /// - "빈" 기준: 거래·이체·목표·약속·퀴즈·모의투자·지급된 용돈·하트 기록이 하나도 없음
   Future<String?> reconcileToSingleChild(String editedBy) async {
     final kids = await (select(children)..where((t) => t.deletedAt.isNull())).get();
     if (kids.isEmpty) return null;
@@ -852,7 +852,15 @@ class AppDatabase extends _$AppDatabase {
             allowanceSchedules,
             allowanceSchedules.childId.equals(cid) &
                 allowanceSchedules.deletedAt.isNull() &
-                allowanceSchedules.isPaid.equals(true));
+                allowanceSchedules.isPaid.equals(true)) +
+        // 하트만 쓰는 아이(돈 기록이 없는 둘째)도 빈 프로필이 아니다.
+        await count(
+            heartTasks, heartTasks.childId.equals(cid) & heartTasks.deletedAt.isNull()) +
+        await count(heartNotes, heartNotes.childId.equals(cid) & heartNotes.deletedAt.isNull()) +
+        await count(
+            heartLedger, heartLedger.childId.equals(cid) & heartLedger.deletedAt.isNull()) +
+        await count(heartActivities,
+            heartActivities.childId.equals(cid) & heartActivities.deletedAt.isNull());
   }
 
   /// 프로필이 지워지지 않고 살아 있는지.

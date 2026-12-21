@@ -66,26 +66,57 @@ class HeartService {
   // ---------------- 하루 기록 ----------------
 
   /// 그날 기록을 가져온다. 없으면 그날 할 일 목록을 복사해 만든다.
-  /// 한 번 만든 목록은 할 일을 나중에 바꿔도 그대로 둔다.
-  Future<HeartDay> ensureDay(String childId, DateTime date, {String by = ''}) async {
+  /// **지난 날**의 목록은 할 일을 나중에 바꿔도 그대로 둔다.
+  /// **오늘**은 부모가 할 일을 바꾸면 따라간다(이미 체크한 할 일은 지워져도 남긴다).
+  Future<HeartDay> ensureDay(String childId, DateTime date,
+      {String by = '', DateTime? now}) async {
     final id = dayId(childId, date);
+    final at = now ?? DateTime.now();
     final existing =
         await (db.select(db.heartDays)..where((t) => t.id.equals(id))).getSingleOrNull();
-    if (existing != null && existing.deletedAt == null) return existing;
+    final alive = existing != null && existing.deletedAt == null;
+    if (alive && dayOf(at) != dayOf(date)) return existing;
 
     final tasks = await tasksFor(childId, date);
     final snapshot =
         tasks.map((t) => DayTask(id: t.id, title: t.title, group: t.taskGroup)).toList();
+    if (alive) {
+      final done = await _doneIds(childId, date);
+      final ids = {for (final t in snapshot) t.id};
+      snapshot.addAll(DayTask.decodeList(existing.tasksSnapshot)
+          .where((t) => !ids.contains(t.id) && done.contains(t.id)));
+      final encoded = DayTask.encodeList(snapshot);
+      if (encoded == existing.tasksSnapshot) return existing;
+      await (db.update(db.heartDays)..where((t) => t.id.equals(id))).write(HeartDaysCompanion(
+          tasksSnapshot: Value(encoded), editedBy: Value(by), updatedAt: Value(at)));
+      return (db.select(db.heartDays)..where((t) => t.id.equals(id))).getSingle();
+    }
+
+    // 자동으로 만든 줄은 '지금'이 아니라 할 일 목록의 시각을 쓴다. 그래야 다른 폰에서
+    // 부모가 정한 '쉼'(아직 못 받은 것)을 나중에 만든 빈 줄이 덮어쓰지 않는다.
+    var stamp = dayOf(date);
+    for (final t in tasks) {
+      if (t.updatedAt.isAfter(stamp)) stamp = t.updatedAt;
+    }
+    if (existing != null || stamp.isAfter(at)) stamp = at;
     await db.into(db.heartDays).insertOnConflictUpdate(HeartDaysCompanion.insert(
           id: id,
           childId: childId,
           date: dayOf(date),
           tasksSnapshot: Value(DayTask.encodeList(snapshot)),
           editedBy: Value(by),
-          updatedAt: Value(DateTime.now()),
+          updatedAt: Value(stamp),
           deletedAt: const Value(null),
         ));
     return (db.select(db.heartDays)..where((t) => t.id.equals(id))).getSingle();
+  }
+
+  Future<Set<String>> _doneIds(String childId, DateTime date) async {
+    final rows = await (db.select(db.heartChecks)
+          ..where((t) =>
+              t.childId.equals(childId) & t.date.equals(dayOf(date)) & t.deletedAt.isNull()))
+        .get();
+    return rows.map((c) => c.taskId).toSet();
   }
 
   void _assertCanEdit(DateTime date, {required bool isParent, DateTime? now}) {
@@ -97,8 +128,8 @@ class HeartService {
   Future<void> check(String childId, DateTime date, String taskId,
       {String by = '', bool isParent = false, DateTime? now}) async {
     _assertCanEdit(date, isParent: isParent, now: now);
-    await ensureDay(childId, date, by: by);
     final at = now ?? DateTime.now();
+    await ensureDay(childId, date, by: by, now: at);
     await db.into(db.heartChecks).insertOnConflictUpdate(HeartChecksCompanion.insert(
           id: checkId(childId, date, taskId),
           childId: childId,
@@ -145,13 +176,9 @@ class HeartService {
         doneTaskIds: const {},
       );
     }
-    final checks = await (db.select(db.heartChecks)
-          ..where((t) =>
-              t.childId.equals(childId) & t.date.equals(day.date) & t.deletedAt.isNull()))
-        .get();
     return markDay(
       tasks: DayTask.decodeList(day.tasksSnapshot),
-      doneTaskIds: checks.map((c) => c.taskId).toSet(),
+      doneTaskIds: await _doneIds(childId, date),
       rest: day.rest,
     );
   }
@@ -258,18 +285,23 @@ class HeartService {
   // ---------------- 소원 ----------------
 
   /// 소원 신청. 신청하는 순간 하트가 빠지고, 취소·거절하면 돌아온다.
-  Future<String> requestWish(String childId, String wishId, {required String by}) async {
-    final wish = await (db.select(db.wishes)
-          ..where((t) => t.id.equals(wishId) & t.deletedAt.isNull()))
-        .getSingleOrNull();
-    if (wish == null || !wish.enabled) throw HeartRefused('지금은 신청할 수 없는 소원이에요.');
-    final have = await balance(childId);
-    if (have < wish.price) {
-      throw HeartRefused('하트가 ${wish.price - have}개 더 필요해요.');
-    }
-    final orderId = const Uuid().v4();
-    final now = DateTime.now();
-    await db.transaction(() async {
+  Future<String> requestWish(String childId, String wishId, {required String by}) {
+    // 잔액 확인과 차감을 한 트랜잭션에. 버튼을 연달아 눌러도 잔액보다 많이 쓰지 못한다.
+    return db.transaction(() async {
+      final wish = await (db.select(db.wishes)
+            ..where((t) => t.id.equals(wishId) & t.deletedAt.isNull()))
+          .getSingleOrNull();
+      if (wish == null ||
+          !wish.enabled ||
+          (wish.childId != null && wish.childId != childId)) {
+        throw HeartRefused('지금은 신청할 수 없는 소원이에요.');
+      }
+      final have = await balance(childId);
+      if (have < wish.price) {
+        throw HeartRefused('하트가 ${wish.price - have}개 더 필요해요.');
+      }
+      final orderId = const Uuid().v4();
+      final now = DateTime.now();
       await db.into(db.wishOrders).insert(WishOrdersCompanion.insert(
             id: orderId,
             childId: childId,
@@ -291,40 +323,42 @@ class HeartService {
             editedBy: Value(by),
             updatedAt: Value(now),
           ));
+      return orderId;
     });
-    return orderId;
   }
 
   /// 부모가 소원을 들어줌
-  Future<void> fulfillWish(String orderId, {required String by}) =>
-      _setOrder(orderId, 'done', by, refund: false);
+  Future<void> fulfillWish(String orderId, {required String by, DateTime? now}) =>
+      _setOrder(orderId, 'done', by, refund: false, now: now);
 
   /// 아이가 취소
-  Future<void> cancelWish(String orderId, {required String by}) =>
-      _setOrder(orderId, 'cancelled', by, refund: true);
+  Future<void> cancelWish(String orderId, {required String by, DateTime? now}) =>
+      _setOrder(orderId, 'cancelled', by, refund: true, now: now);
 
   /// 부모가 거절
-  Future<void> rejectWish(String orderId, {required String by}) =>
-      _setOrder(orderId, 'rejected', by, refund: true);
+  Future<void> rejectWish(String orderId, {required String by, DateTime? now}) =>
+      _setOrder(orderId, 'rejected', by, refund: true, now: now);
 
-  Future<void> _setOrder(String orderId, String status, String by, {required bool refund}) async {
-    final order = await (db.select(db.wishOrders)..where((t) => t.id.equals(orderId)))
-        .getSingleOrNull();
-    if (order == null || order.deletedAt != null) throw HeartRefused('없는 신청이에요.');
-    if (order.status != 'requested') throw HeartRefused('이미 처리된 신청이에요.');
-    final now = DateTime.now();
-    await db.transaction(() async {
+  Future<void> _setOrder(String orderId, String status, String by,
+      {required bool refund, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return db.transaction(() async {
+      final order = await (db.select(db.wishOrders)..where((t) => t.id.equals(orderId)))
+          .getSingleOrNull();
+      if (order == null || order.deletedAt != null) throw HeartRefused('없는 신청이에요.');
+      if (order.status != 'requested') throw HeartRefused('이미 처리된 신청이에요.');
       await (db.update(db.wishOrders)..where((t) => t.id.equals(orderId))).write(
           WishOrdersCompanion(
               status: Value(status),
               decidedBy: Value(by),
-              decidedAt: Value(now),
+              decidedAt: Value(at),
               editedBy: Value(by),
-              updatedAt: Value(now)));
-      if (refund) {
-        await (db.update(db.heartLedger)..where((t) => t.id.equals('hp_$orderId'))).write(
-            HeartLedgerCompanion(deletedAt: Value(now), editedBy: Value(by), updatedAt: Value(now)));
-      }
+              updatedAt: Value(at)));
+      // 들어줄 때도 원장 줄을 같은 시각으로 다시 적는다. 아이가 취소하고 동시에 부모가
+      // 들어줬을 때, 신청과 원장이 항상 같은 쪽으로 합쳐지게(소원도 받고 하트도 돌려받는 일 방지).
+      await (db.update(db.heartLedger)..where((t) => t.id.equals('hp_$orderId'))).write(
+          HeartLedgerCompanion(
+              deletedAt: Value(refund ? at : null), editedBy: Value(by), updatedAt: Value(at)));
     });
   }
 }

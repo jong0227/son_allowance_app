@@ -326,25 +326,27 @@ class ExportImportService {
               .insertOnConflictUpdate(toCompanion(fromJson(row, serializer: _heartSer))),
         );
 
+    // toCompanion(false): null도 그대로 써야 한다. true면 deletedAt=null이 '안 건드림'이 되어
+    // 해제했다가 다시 체크한 줄이 다른 폰에서 영영 지워진 채로 남는다.
     return [
       table<HeartTask>('heartTasks', db.heartTasks, HeartTask.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
       table<HeartDay>('heartDays', db.heartDays, HeartDay.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
       table<HeartCheck>('heartChecks', db.heartChecks, HeartCheck.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
       table<HeartLedgerEntry>('heartLedger', db.heartLedger, HeartLedgerEntry.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
-      table<Wish>('wishes', db.wishes, Wish.fromJson, (r) => r.toCompanion(true),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
+      table<Wish>('wishes', db.wishes, Wish.fromJson, (r) => r.toCompanion(false),
           (r) => r.id, (r) => r.updatedAt),
       table<WishOrder>('wishOrders', db.wishOrders, WishOrder.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
       table<HeartNote>('heartNotes', db.heartNotes, HeartNote.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
       table<HeartActivity>('heartActivities', db.heartActivities, HeartActivity.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
       table<HeartSeason>('heartSeasons', db.heartSeasons, HeartSeason.fromJson,
-          (r) => r.toCompanion(true), (r) => r.id, (r) => r.updatedAt),
+          (r) => r.toCompanion(false), (r) => r.id, (r) => r.updatedAt),
     ];
   }
 
@@ -416,7 +418,10 @@ class ExportImportService {
       interestMultiplier: Value(_double(j['interestMultiplier'], 1.0)),
       quizReward: Value(_int(j['quizReward'], 10)),
       investLimitPercent: Value(_double(j['investLimitPercent'], 10.0)),
-      heartEnabled: Value(_bool(j['heartEnabled'], false)),
+      // 예전 버전 폰이 보낸 설정에는 이 칸이 없다. 그때 false로 덮으면 하트 모드가 꺼진다.
+      heartEnabled: j['heartEnabled'] is bool
+          ? Value(j['heartEnabled'] as bool)
+          : const Value.absent(),
       createdAt: Value(_dtOr(j['createdAt'], now)),
       updatedAt: Value(_dtOr(j['updatedAt'], now)),
       deletedAt: Value(_dt(j['deletedAt'])),
