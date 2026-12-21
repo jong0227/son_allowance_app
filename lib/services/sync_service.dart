@@ -149,10 +149,20 @@ class FamilySyncService {
   }
 
   ({bool isChild, String? childId}) get _heartScope =>
-      readHeartScope?.call() ?? (isChild: false, childId: null);
+      heartScopeFor(_editedBy, readHeartScope?.call());
 
-  /// 아이 폰에서 "누구 폰인지"가 정해졌을 때 등, 하트 구독 범위를 다시 잡는다.
-  void restartHeart() {
+  /// 온보딩에서는 가족에 먼저 들어온 뒤 "아이 폰"으로 저장한다. 그 사이 설정만 믿으면
+  /// 아이 폰이 부모로 보여 형제 하트까지 받는다. 들어올 때 쓴 역할이 아이면 아이로 본다.
+  static ({bool isChild, String? childId}) heartScopeFor(
+      String editedBy, ({bool isChild, String? childId})? fromSettings) {
+    final s = fromSettings ?? (isChild: false, childId: null);
+    if (s.isChild || editedBy != AppSettings.childRole) return s;
+    return (isChild: true, childId: null);
+  }
+
+  /// 이 폰의 역할이나 "누구 폰인지"가 바뀌었을 때 하트 구독 범위를 다시 잡는다.
+  void restartHeart({String? role}) {
+    if (role != null) _editedBy = role;
     if (_familyCode != null && _heartOn) _startHeart();
   }
 
@@ -177,7 +187,8 @@ class FamilySyncService {
       q = q.where('childId', whereIn: [scope.childId, HeartSync.familyScope]);
     }
     final gen = _heartGen;
-    _heartSub = q.snapshots().listen(
+    // 메타데이터 변화도 받는다: 캐시 내용이 서버와 같으면 '서버 확인됨'은 메타데이터로만 온다.
+    _heartSub = q.snapshots(includeMetadataChanges: true).listen(
       (snap) => _heartQueue = _heartQueue.then((_) => _applyHeartRemote(snap, gen)),
       onError: (_) {
         // 보통 Firestore 규칙이 heart 칸을 막은 경우. 돈 동기화는 계속된다.
@@ -200,6 +211,9 @@ class FamilySyncService {
         if (gen != _heartGen) return;
         _heartRemote[change.doc.id] = HeartSync.versions(data);
       }
+      // 폰에 저장된 옛 내용(캐시)만 보고 올리면 그 사이 다른 폰이 올린 줄을 덮어쓴다.
+      // 서버 내용을 한 번 받은 뒤부터 올린다.
+      if (snap.metadata.isFromCache && !_heartReady) return;
       _heartReady = true;
       // 받은 문서에 이 폰의 줄이 빠져 있으면(두 폰이 같은 달을 동시에 올린 경우) 다시 올린다.
       // 합칠 것이 없으면 DB가 안 바뀌어 저절로는 올라가지 않으므로 여기서 꼭 확인한다.
