@@ -84,7 +84,7 @@ class ExportImportService {
       'quizAttempts': quizList.map(_quizAttemptToJson).toList(),
       'investments': investList.map(_investmentToJson).toList(),
       'investTrades': tradeList.map(_investTradeToJson).toList(),
-      if (includeHeart) ...await _heartToJson(db),
+      if (includeHeart) ...await heartToJson(db),
       if (settings != null) 'settings': settings,
     };
   }
@@ -224,7 +224,7 @@ class ExportImportService {
     );
   }
 
-  Future<void> applyImport(ImportPreview preview, AppDatabase db) async {
+  Future<void> applyImport(ImportPreview preview, AppDatabase db, {bool heartOnly = false}) async {
     final data = preview.rawJson;
 
     // 손상되거나 포맷이 다른 개별 레코드가 있어도 전체 Import가 중단되지 않도록
@@ -250,6 +250,8 @@ class ExportImportService {
         }
       }
     }
+
+    if (heartOnly) return _mergeHeart(data, db, merge);
 
     await merge('children', db.allChildrenRaw, (Child c) => c.id, (c) => c.updatedAt,
         (row) => db.upsertChild(_childFromJson(row)));
@@ -277,6 +279,21 @@ class ExportImportService {
         (i) => i.updatedAt, (row) => db.upsertInvestment(_investmentFromJson(row)));
     await merge('investTrades', db.allInvestTradesRaw, (InvestTrade t) => t.id,
         (t) => t.updatedAt, (row) => db.upsertInvestTrade(_investTradeFromJson(row)));
+    await _mergeHeart(data, db, merge);
+  }
+
+  /// 하트 배열만 합친다(아이별·월별 하트 문서를 받을 때). 다른 표는 건드리지 않는다.
+  Future<void> applyHeartData(Map<String, dynamic> data, AppDatabase db) =>
+      applyImport(ImportPreview(newCount: 0, updatedCount: 0, unchangedCount: 0, rawJson: data), db,
+          heartOnly: true);
+
+  Future<void> _mergeHeart(
+    Map<String, dynamic> data,
+    AppDatabase db,
+    Future<void> Function<L>(String, Future<List<L>> Function(), String Function(L),
+            DateTime Function(L), Future<void> Function(Map<String, dynamic>))
+        merge,
+  ) async {
     for (final t in _heartTables(db)) {
       await t.merge(merge);
     }
@@ -284,7 +301,8 @@ class ExportImportService {
 
   // ---------------- 하트 표 (v4) ----------------
 
-  Future<Map<String, dynamic>> _heartToJson(AppDatabase db) async => {
+  /// 하트 표 전체를 JSON 배열로(키는 [heartKeys]).
+  Future<Map<String, dynamic>> heartToJson(AppDatabase db) async => {
         for (final t in _heartTables(db)) t.key: await t.toJsonList(),
       };
 

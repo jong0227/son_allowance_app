@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../data/app_database.dart';
 import 'export_import_service.dart';
+import 'heart_sync.dart';
 import '../providers/settings_provider.dart' show AppSettings;
 
 enum SyncStatus { idle, syncing, error }
@@ -39,6 +40,18 @@ class FamilySyncService {
   /// - onRemotePasscode: 원격 문서에서 받은 부모 암호를 이 기기에 반영.
   (String hash, String salt)? Function()? readPasscode;
   Future<void> Function(String hash, String salt)? onRemotePasscode;
+
+  /// 하트 동기화 범위. 부모 폰은 (false, null) = 모든 아이.
+  /// 아이 폰은 (true, 자기 아이 id). 아직 아이를 안 골랐으면 (true, null) = 하트 동기화 안 함.
+  ({bool isChild, String? childId}) Function()? readHeartScope;
+
+  // ----- 하트(아이별·월별 문서) -----
+  StreamSubscription? _heartSub;
+  final Map<String, String> _heartSigs = {};
+
+  /// 첫 원격 목록을 받기 전에는 하트를 올리지 않는다. 안 그러면 이 폰이 가진 일부만으로
+  /// 원격 문서를 덮어써서, 다른 폰이 다시 올릴 때까지 그 줄들이 원격에서 빠져 보인다.
+  bool _heartReady = false;
 
   FamilySyncService(this.db);
 
@@ -111,6 +124,84 @@ class FamilySyncService {
         .doc(_familyCode)
         .snapshots()
         .listen((snap) => _applyRemote(snap.data()));
+    _startHeart();
+  }
+
+  ({bool isChild, String? childId}) get _heartScope =>
+      readHeartScope?.call() ?? (isChild: false, childId: null);
+
+  /// 아이 폰에서 "누구 폰인지"가 정해졌을 때 등, 하트 구독 범위를 다시 잡는다.
+  void restartHeart() {
+    if (_familyCode != null) _startHeart();
+  }
+
+  void _startHeart() {
+    _heartSub?.cancel();
+    _heartSub = null;
+    _heartReady = false;
+    _heartSigs.clear();
+    final scope = _heartScope;
+    if (scope.isChild && scope.childId == null) return;
+    Query<Map<String, dynamic>> q =
+        _firestore.collection('families').doc(_familyCode).collection('heart');
+    if (scope.isChild) {
+      // 아이 폰은 자기 문서와 가족 공통(소원 목록)만 받는다. 형제 기록은 내려오지 않는다.
+      q = q.where('childId', whereIn: [scope.childId, HeartSync.familyScope]);
+    }
+    _heartSub = q.snapshots().listen(_applyHeartRemote, onError: (_) {
+      _statusController.add(SyncStatus.error);
+    });
+  }
+
+  Future<void> _applyHeartRemote(QuerySnapshot<Map<String, dynamic>> snap) async {
+    try {
+      for (final change in snap.docChanges) {
+        if (change.type == DocumentChangeType.removed) continue;
+        final raw = change.doc.data()?['data'];
+        if (raw is! Map) continue;
+        final data = Map<String, dynamic>.from(raw);
+        final sig = HeartSync.signature(data);
+        if (_heartSigs[change.doc.id] == sig) continue; // 내가 올린 것의 반향
+        await HeartSync.applyBucket(db, data);
+        _heartSigs[change.doc.id] = sig;
+      }
+      if (!_heartReady) {
+        _heartReady = true;
+        _schedulePush(); // 받은 뒤 이 폰에만 있던 줄을 올린다
+      }
+    } catch (_) {
+      _statusController.add(SyncStatus.error);
+    }
+  }
+
+  /// 바뀐 하트 문서만 올린다.
+  Future<void> _pushHeart(String code) async {
+    if (!_heartReady) return;
+    final scope = _heartScope;
+    if (scope.isChild && scope.childId == null) return;
+    final buckets = await HeartSync.buildBuckets(
+      db,
+      onlyChildId: scope.isChild ? scope.childId : null,
+      includeFamily: !scope.isChild,
+    );
+    for (final e in buckets.entries) {
+      final data = e.value['data'] as Map<String, dynamic>;
+      final sig = HeartSync.signature(data);
+      if (_heartSigs[e.key] == sig) continue;
+      // 문서 하나는 1MiB까지. 한 달 치가 이걸 넘을 일은 거의 없지만 넘으면 올리지 않고 알린다.
+      if (utf8.encode(sig).length > 900 * 1024) {
+        _statusController.add(SyncStatus.error);
+        continue;
+      }
+      await _firestore.collection('families').doc(code).collection('heart').doc(e.key).set({
+        'childId': e.value['childId'],
+        'month': e.value['month'],
+        'data': data,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'updatedBy': _editedBy,
+      });
+      _heartSigs[e.key] = sig;
+    }
   }
 
   void _schedulePush() {
@@ -134,6 +225,7 @@ class FamilySyncService {
       if (_editedBy == AppSettings.childRole) data.remove('children');
       final signature = _signatureOf(data);
       final pass = readPasscode?.call();
+      await _pushHeart(code);
       if (!force && signature == _lastSignature) {
         _statusController.add(SyncStatus.idle);
         return;
@@ -202,6 +294,10 @@ class FamilySyncService {
   Future<void> leaveFamily() async {
     await _localSub?.cancel();
     await _remoteSub?.cancel();
+    await _heartSub?.cancel();
+    _heartSub = null;
+    _heartSigs.clear();
+    _heartReady = false;
     _pushDebounce?.cancel();
     _localSub = null;
     _remoteSub = null;
@@ -212,6 +308,7 @@ class FamilySyncService {
   void dispose() {
     _localSub?.cancel();
     _remoteSub?.cancel();
+    _heartSub?.cancel();
     _pushDebounce?.cancel();
     _statusController.close();
   }
