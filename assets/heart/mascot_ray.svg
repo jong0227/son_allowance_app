@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="ray-sky" x2="0.1" y2="1">
+      <stop stop-color="#D5CEFF"/>
+      <stop offset="1" stop-color="#9F88ED"/>
+    </linearGradient>
+    <linearGradient id="ray-cream" x2="0.2" y2="1">
+      <stop stop-color="#FFFEF4"/>
+      <stop offset="1" stop-color="#FFF0CA"/>
+    </linearGradient>
+    <linearGradient id="ray-heart" x2="0.15" y2="1">
+      <stop stop-color="#FF6381"/>
+      <stop offset="0.85" stop-color="#D1215A"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="128" cy="237" rx="56" ry="7" fill="#363345" opacity="0.12"/>
+  <g stroke="#302E40" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- A heart at the tip of a curling tail -->
+    <path fill="#A28AEE" d="M112 102C132 69 180 74 184 51C186 34 166 32 136 47L132 38C163 18 198 21 198 49C198 86 151 79 148 110Z"/>
+    <path fill="none" stroke="#DDD4FF" stroke-width="3" d="M191 43Q196 60 176 69"/>
+    <g transform="translate(-9 3) rotate(-19 119 40)">
+      <path fill="url(#ray-heart)" d="M119 25C131 6 156 13 156 32C156 48 136 61 123 69Q119 71 115 69C101 61 82 47 82 32C82 13 107 6 119 25Z"/>
+      <path fill="none" stroke="#FFCFCD" stroke-width="5" d="M92 32Q93 24 102 23"/>
+    </g>
+
+    <!-- The wings and back share a single unbroken curve -->
+    <g transform="translate(0 4) rotate(-7 128 150)">
+      <path fill="url(#ray-sky)" d="M70 109C94 76 151 74 181 103
+        C199 102 216 82 227 76C242 67 244 98 236 124
+        C229 146 217 164 192 172C179 191 154 204 120 204
+        C87 204 61 190 51 168C27 155 18 126 21 84
+        C22 70 30 68 36 76C47 91 56 108 70 109Z"/>
+      <path fill="#8067CD" stroke="none" d="M174 170Q221 157 241 96Q241 109 236 124C229 146 217 164 192 172L178 184ZM21 93Q26 145 65 152L60 169L51 168Q20 151 21 93Z"/>
+      <path fill="none" d="M227 76C242 67 244 98 236 124C229 146 217 164 192 172M51 168C27 155 18 126 21 84"/>
+      <path fill="#EBE3FF" stroke="none" d="M65 117Q46 108 29 80C35 104 46 117 65 117ZM191 112Q214 106 231 82C224 105 213 114 191 112Z"/>
+      <path fill="none" stroke="#302E40" stroke-width="4.5" d="M70 109L64 118M181 103L188 111"/>
+
+      <!-- Soft underside and two little fins -->
+      <path fill="url(#ray-cream)" d="M50 163C52 134 77 118 99 121
+        C109 122 113 127 122 127C132 127 139 121 150 121
+        C175 121 194 141 194 163C194 187 161 205 122 205C83 205 50 187 50 163Z"/>
+      <path fill="#FAD7A0" stroke="none" d="M54 159C67 205 175 204 190 158C195 183 164 202 122 202C80 202 51 183 54 159Z"/>
+      <path fill="url(#ray-cream)" d="M88 180Q89 195 78 201C64 209 51 198 54 185Q56 177 65 173M153 181Q154 198 166 202C180 208 193 197 188 184Q185 177 178 174"/>
+      <path fill="#FFD79A" stroke="none" d="M54 185Q67 201 87 189Q85 197 78 201C64 209 51 198 54 185ZM154 188Q173 201 188 184C193 197 180 208 166 202Q157 199 154 188Z"/>
+      <path fill="none" d="M88 180Q89 195 78 201C64 209 51 198 54 185M153 181Q154 198 166 202C180 208 193 197 188 184"/>
+
+      <!-- Star marking -->
+      <path fill="#FFD33D" stroke-width="3.5" d="M119 93Q121 88 123 93Q126 101 134 103Q139 105 134 107Q126 109 123 117Q121 122 119 117Q116 109 108 107Q103 105 108 103Q116 101 119 93Z"/>
+      <g fill="#FFF7CC" stroke="none">
+        <circle cx="88" cy="109" r="4"/>
+        <circle cx="153" cy="108" r="4"/>
+      </g>
+      <!-- Face -->
+      <path fill="none" stroke-width="7" d="M79 153Q88 137 99 152M143 152Q154 137 163 153"/>
+      <g stroke="none">
+        <ellipse cx="76" cy="165" rx="11" ry="6" fill="#F7A06D"/>
+        <ellipse cx="166" cy="165" rx="11" ry="6" fill="#F7A06D"/>
+        <path fill="#302E40" d="M105 157C105 152 114 155 121 155C129 155 137 152 137 157C137 168 130 178 121 178C111 178 105 168 105 157Z"/>
+        <path fill="#FF9874" d="M112 169Q121 161 130 169Q121 180 112 169Z"/>
+      </g>
+    </g>
+    <path fill="#FFD33D" stroke-width="4" d="M47 36Q50 51 61 53Q50 56 47 70Q44 56 33 53Q44 51 47 36Z"/>
+    <path fill="none" stroke="#EB9B1C" stroke-width="6" d="M211 181L219 190M218 166L230 168"/>
+  </g>
+</svg>

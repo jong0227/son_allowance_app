@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="seed-cream" x2="0.3" y2="1">
+      <stop stop-color="#FFFEF4"/>
+      <stop offset="1" stop-color="#FFE7AE"/>
+    </linearGradient>
+    <linearGradient id="seed-leaf" x2="0.3" y2="1">
+      <stop stop-color="#ABEB93"/>
+      <stop offset="1" stop-color="#55C59A"/>
+    </linearGradient>
+    <linearGradient id="seed-heart" x2="0.15" y2="1">
+      <stop stop-color="#FF6381"/>
+      <stop offset="0.85" stop-color="#D1215A"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="129" cy="237" rx="60" ry="7" fill="#363345" opacity="0.12"/>
+  <g transform="translate(2 4)" stroke="#302E40" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Boots -->
+    <path fill="#FFD33D" d="M86 192C74 190 58 198 56 209C53 220 61 229 74 227C87 225 99 212 103 204Z"/>
+    <path fill="#FFD33D" d="M140 206C142 220 156 232 169 231C182 230 187 219 179 209C174 202 166 196 159 194Z"/>
+    <path fill="#E78E20" stroke="none" d="M59 208Q70 217 89 216L97 205L70 199Q62 201 59 208ZM145 211Q158 224 180 218Q181 211 163 201Z"/>
+
+    <!-- Stem and single folded leaf -->
+    <path fill="url(#seed-leaf)" d="M127 84C115 77 101 84 87 73C76 65 71 47 74 43C76 40 99 41 111 49C123 57 126 69 127 84Z"/>
+    <path d="M96 60Q116 71 126 83Q128 64 147 49" fill="none"/>
+    <path d="M81 49Q98 49 106 55" fill="none" stroke="#E1FFC6" stroke-width="4"/>
+
+    <!-- One continuous outline for the seed and the waving arms -->
+    <path fill="url(#seed-cream)" d="M49 132C60 96 89 75 125 75C168 71 200 99 207 138
+      C219 140 234 150 232 163C230 176 216 178 202 170
+      C192 202 163 214 125 215C80 216 49 196 45 163
+      C29 159 15 139 20 125C25 111 40 115 49 132Z"/>
+    <path fill="#F1B562" opacity="0.45" stroke="none" d="M125 75C168 71 200 99 207 138Q207 170 184 188L76 191L43 155C108 199 189 176 189 131Q187 90 125 75Z"/>
+    <path fill="#FFD9A0" stroke="none" d="M45 163C29 159 15 139 20 125Q25 149 59 154L68 166ZM202 155Q221 175 232 158V163C230 176 216 178 202 170Z"/>
+    <path fill="none" d="M45 163C29 159 15 139 20 125M49 132L53 142M125 75C168 71 200 99 207 138L207 145M232 158V163C230 176 216 178 202 170"/>
+    <path fill="none" stroke="#FFF" stroke-width="7" d="M75 111Q84 99 101 94"/>
+
+    <!-- Two leaves wrap around the belly -->
+    <path fill="#48B58F" d="M45 161C66 161 104 174 135 211L113 216C73 216 44 194 45 161Z"/>
+    <path fill="url(#seed-leaf)" d="M207 161C182 159 130 175 102 214C158 225 202 205 207 161Z"/>
+    <path fill="none" stroke="#2A846F" stroke-width="4" d="M68 180Q80 191 96 195M175 181Q161 194 142 199"/>
+    <path fill="none" stroke="#D4F9A8" stroke-width="4" d="M149 184Q167 174 189 171"/>
+
+    <!-- Face -->
+    <g transform="rotate(-5 119 135)" stroke="none">
+      <g fill="#F7A06D">
+        <ellipse cx="65" cy="148" rx="11.5" ry="6.5"/>
+        <ellipse cx="172" cy="151" rx="11.5" ry="7"/>
+      </g>
+      <g fill="#302E40">
+        <ellipse cx="85" cy="133" rx="9.5" ry="13.5"/>
+        <ellipse cx="152" cy="133" rx="9.5" ry="13.5"/>
+        <path d="M102 140C102 134 111 138 118 138C127 138 135 134 135 140C135 150 128 159 118 159C109 159 102 150 102 140Z"/>
+      </g>
+      <path fill="#FF9874" d="M109 150Q118 143 128 150Q118 162 109 150Z"/>
+      <g fill="#FFF">
+        <circle cx="82" cy="128" r="3.6"/>
+        <circle cx="149" cy="128" r="3.6"/>
+      </g>
+    </g>
+
+    <!-- Heart bud -->
+    <g transform="translate(148 39) rotate(18) scale(0.96) translate(-141 -40)">
+      <path fill="url(#seed-heart)" d="M141 25C153 6 178 13 178 32C178 48 158 61 145 69Q141 71 137 69C123 61 104 47 104 32C104 13 129 6 141 25Z"/>
+      <path fill="none" stroke="#FFCFCD" stroke-width="5" d="M114 32Q115 24 124 23"/>
+    </g>
+    <path fill="#FFD33D" stroke-width="4" d="M212 73Q215 88 226 90Q215 93 212 107Q209 93 198 90Q209 88 212 73Z"/>
+    <path fill="none" stroke="#EB9B1C" stroke-width="6" d="M27 98L17 92M44 91L41 79"/>
+  </g>
+</svg>

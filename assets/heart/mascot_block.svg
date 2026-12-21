@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="block-mint" x2="0.15" y2="1">
+      <stop stop-color="#B7F6DD"/>
+      <stop offset="1" stop-color="#63D9C1"/>
+    </linearGradient>
+    <linearGradient id="block-gold" x2="0" y2="1">
+      <stop stop-color="#FFE989"/>
+      <stop offset="0.75" stop-color="#FFD33D"/>
+    </linearGradient>
+    <linearGradient id="block-heart" x2="0.15" y2="1">
+      <stop stop-color="#FF6381"/>
+      <stop offset="0.85" stop-color="#D1215A"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="127" cy="237" rx="63" ry="7" fill="#363345" opacity="0.12"/>
+  <g stroke="#302E40" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+    <g transform="rotate(-6 128 128)">
+      <!-- Mid-stride -->
+      <path fill="#397E80" d="M151 177L192 201L182 219Q160 217 133 192ZM108 192L80 218L63 203L80 177Z"/>
+      <path fill="#E99024" stroke="none" d="M176 219C173 209 181 194 190 190C199 186 211 192 210 202C209 215 198 226 188 226Q179 226 176 219Z"/>
+      <path fill="#FFD33D" stroke="none" d="M176 219C173 209 181 194 190 190Q196 187 202 191C196 206 181 211 176 219Z"/>
+      <path fill="none" d="M176 219C173 209 181 194 190 190C199 186 211 192 210 202C209 215 198 226 188 226Q179 226 176 219Z"/>
+      <path fill="#FFF2CA" d="M52 120Q28 111 19 125C10 141 29 156 52 146Z"/>
+
+      <!-- Side and top faces of the travelling block -->
+      <path fill="#40B6AE" d="M41 82Q40 62 60 53Q85 41 107 41H172Q211 41 211 77V157
+        Q211 182 190 191Q172 199 145 199H79Q42 199 42 163Z"/>
+      <path fill="#80E1C5" stroke="none" d="M54 60C70 49 90 44 109 44H173Q193 44 201 54L167 75Z"/>
+      <path fill="#27898D" stroke="none" d="M168 176Q194 175 211 151V157Q211 182 190 191Q172 199 145 199Z"/>
+      <path fill="none" d="M211 145V157Q211 182 190 191Q172 199 145 199"/>
+      <path fill="none" stroke="#287F85" stroke-width="4" d="M199 58Q191 64 191 87V95"/>
+      <path fill="#FFD33D" stroke-width="4" d="M185 85Q185 80 191 80Q197 80 197 85L199 98Q199 104 191 104Q183 104 183 98Z"/>
+      <path fill="none" stroke-width="21" d="M91 57V46Q91 23 113 23H129Q151 23 151 46V57"/>
+      <path fill="none" stroke="#FFD33D" stroke-width="11" d="M91 57V46Q91 23 113 23H129Q151 23 151 46V57"/>
+      <path fill="none" stroke="#FFF7BD" stroke-width="3.5" d="M94 32Q99 21 113 21H123"/>
+
+      <path fill="url(#block-mint)" d="M38 87Q38 56 69 56H144Q175 56 175 87V168Q175 199 144 199H69Q38 199 38 168Z"/>
+      <path fill="#41BEB0" stroke="none" d="M41 155Q49 184 75 184H135Q161 184 172 155V169Q172 196 144 196H69Q41 196 41 168Z"/>
+      <path fill="none" stroke="#EBFFF2" stroke-width="6" d="M51 85Q52 68 70 68H88"/>
+      <circle cx="100" cy="68" r="3.3" fill="#EBFFF2" stroke="none"/>
+
+      <!-- Face -->
+      <g stroke="none">
+        <ellipse cx="62" cy="121" rx="11" ry="6" fill="#FFAB76"/>
+        <ellipse cx="148" cy="121" rx="11" ry="6" fill="#FFAB76"/>
+        <ellipse cx="76" cy="103" rx="9.5" ry="13.5" fill="#302E40"/>
+        <circle cx="73" cy="98" r="3.6" fill="#FFF"/>
+      </g>
+      <path fill="none" stroke-width="7" d="M125 105Q137 94 146 105"/>
+      <path fill="none" stroke-width="6" d="M94 113Q104 126 116 112"/>
+
+      <!-- Pocket with a heart clasp -->
+      <rect x="54" y="140" width="104" height="49" rx="14" fill="#EEA225"/>
+      <path fill="url(#block-gold)" d="M54 153Q53 137 68 137H144Q159 137 158 153L158 156Q157 162 149 164L107 173L63 164Q54 162 54 153Z"/>
+      <path fill="url(#block-heart)" stroke-width="5" d="M106 141C116 126 135 131 135 146C135 158 120 169 109 176Q106 178 103 176C92 169 77 158 77 146C77 131 96 126 106 141Z"/>
+      <path fill="none" stroke="#FFCFCD" stroke-width="4.5" d="M85 146Q86 141 92 140"/>
+
+      <!-- Swinging arm and leading boot -->
+      <path fill="#FFF2CA" stroke="none" d="M192 130C195 116 212 116 224 127C236 139 229 155 217 156C205 157 189 144 192 130Z"/>
+      <path fill="#FFD79A" stroke="none" d="M192 130Q208 151 230 139Q230 155 217 156C205 157 189 144 192 130Z"/>
+      <path fill="none" d="M192 130C195 116 212 116 224 127C236 139 229 155 217 156C205 157 189 144 192 130Z"/>
+      <path fill="#FFD33D" stroke="none" d="M83 218C77 230 62 230 50 219C38 207 41 194 51 190C66 184 89 205 83 218Z"/>
+      <path fill="#F19E21" stroke="none" d="M83 218C77 230 62 230 50 219Q69 223 82 205Q86 213 83 218Z"/>
+      <path fill="none" d="M83 218C77 230 62 230 50 219C38 207 41 194 51 190C66 184 89 205 83 218Z"/>
+      <path fill="none" stroke="#FFF6B7" stroke-width="4" d="M51 203Q51 198 57 198"/>
+    </g>
+    <path fill="#FFD33D" stroke-width="4" d="M32 23Q35 37 46 40Q35 43 32 57Q29 43 18 40Q29 37 32 23Z"/>
+    <path fill="none" stroke="#EB9B1C" stroke-width="6" d="M223 69L231 60M229 84L240 81"/>
+  </g>
+</svg>
