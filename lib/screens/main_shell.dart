@@ -180,7 +180,8 @@ class _MainShellState extends ConsumerState<MainShell> {
           const SizedBox(width: AppGap.sm),
           // 하트가 켜진 아이는 이름 자리에 [하트 | 용돈] 스위치가 온다.
           if (child.heartEnabled)
-            const ModeSwitch()
+            // 배지 두 개와 나란히 서면 좁은 폰에서 넘치므로 줄어들 수 있게 둔다.
+            const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: ModeSwitch()))
           else
             Flexible(
               child: Text('${child.name}의 용돈',

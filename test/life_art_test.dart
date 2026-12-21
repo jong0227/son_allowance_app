@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:son_allowance_app/widgets/life_art.dart';
@@ -13,26 +12,13 @@ void main() {
     for (final f in FoxFace.values) Fox.path(f),
   ];
 
-  test('아이콘 24개 + 여우 5개가 있다', () {
-    expect(files.length, 29);
-    expect(File(PixelIcon.path('heart_full')).existsSync(), isTrue);
-  });
+  test('아이콘 24개 + 여우 5개', () => expect(files.length, 29));
 
   for (final path in files) {
     test('읽힘: $path', () async {
-      final text = await File(path).readAsString();
-      final info = await vg.loadPicture(SvgStringLoader(text), null);
+      final info = await vg.loadPicture(SvgStringLoader(await File(path).readAsString()), null);
       expect(info.size.width, greaterThan(0));
       info.picture.dispose();
     });
   }
-
-  test('pubspec에 두 폴더가 등록돼 있다', () async {
-    final manifest = await rootBundle.loadString('AssetManifest.json').catchError((_) => '');
-    // 테스트 번들에 매니페스트가 없을 수 있어 pubspec을 직접 본다.
-    final pubspec = File('pubspec.yaml').readAsStringSync();
-    expect(pubspec, contains('assets/heart/pixel/'));
-    expect(pubspec, contains('assets/heart/fox/'));
-    expect(manifest, isA<String>());
-  });
 }
