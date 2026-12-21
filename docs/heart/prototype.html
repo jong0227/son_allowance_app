@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하트 앱 계획안</title>
+<meta name="claude:search" content="아이들의 습관을 하트로 응원하는 가족 앱의 계획안. 아이 폰과 부모 폰으로 바꿔 눌러보는 시안, 가족회의 화면, 하루와 일주일에 모이는 하트 계산기, 소원 가격을 정하는 하트 자, 메뉴 구조와 통계 화면, 챗과 Claude Code를 잇는 방법, 만드는 순서를 담았다. 진한 분홍 바탕의 칭찬 스티커, 습관 보상 앱 기획서.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0a13);--ink:light-dark(#2b0f1a,#ffeaf1);--sub:light-dark(#6f4a58,#d3a9b9);--soft:light-dark(#ffe6ee,#3a1626);--line:light-dark(#f3c6d5,#5a2a3e);--rose:light-dark(#d1215a,#ff7fa8);--hero:light-dark(#d1215a,#8c1340);--sun:#ffd33d;--card:light-dark(#fff,#2a101c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans KR","Noto Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3{font-family:Jua,"IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.15;margin:0 0 .5em}
+h1{font-size:clamp(38px,6vw,52px)}h2{font-size:clamp(28px,4.4vw,38px)}h3{font-size:21px}
+p{margin:0 0 .9em;max-width:62ch}ul{margin:.2em 0 1em;padding-inline-start:1.15em}li{margin:.35em 0}
+.band{padding:clamp(36px,5vw,64px) max(5vw,16px)}.in{max-width:1160px;margin:0 auto}.soft{background:var(--soft)}
+button,select{font:inherit;color:inherit;cursor:pointer}button:focus-visible,select:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.h{width:1em;height:1em;fill:currentColor;vertical-align:-.12em}.note{font-size:14px;color:var(--sub)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:clamp(20px,4vw,48px)}
+html{scroll-padding-top:20px}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="h" viewBox="0 0 24 24"><path d="M12 21S2.5 15.2 2.5 8.6A5.1 5.1 0 0 1 12 6a5.1 5.1 0 0 1 9.500 2.600C21.500 15.200 12 21 12 21z"/></symbol></svg>
+
+<style>
+.hero{background:var(--hero);color:#fff}
+.hero .in{display:grid;grid-template-columns:minmax(0,1fr) 350px;gap:clamp(24px,5vw,72px);align-items:center}
+@media(max-width:800px){.hero .in{grid-template-columns:minmax(0,1fr)}.phone{margin:0 auto}}
+.hero li b{color:var(--sun)}.hero ul{list-style:none;padding:0}.hero li{padding:11px 0;margin:0;border-top:1px solid #ffffff40}
+.hero a{color:#fff}
+.phone{width:100%;max-width:350px;background:#2b0f1a;border-radius:38px;padding:11px;color:#2b0f1a}
+.scr{background:#fff8fa;border-radius:28px;height:650px;display:flex;flex-direction:column;overflow:hidden;font-size:14px;line-height:1.45}
+.view{flex:1;overflow-y:auto;padding:18px 15px 14px}
+.view p{margin:0}.view h4{font:400 18px/1.2 Jua,sans-serif;margin:0 0 10px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:1px solid #f3c6d5;background:#fff}
+.tabs button{border:0;background:none;min-height:56px;padding:4px 0;font-size:13px;color:#6f4a58}
+.tabs [aria-pressed=true]{color:#d1215a;font-weight:700}.tabs .plus span{display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;background:#d1215a;color:#fff;font-size:26px;line-height:1}
+.path{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:7px 0 3px}.path i{height:13px;border-radius:4px;background:#f6d9e2}.path i.on{background:#d1215a}
+.mk{display:grid;grid-template-columns:3fr 4fr 5fr;font-size:13px;color:#6f4a58;text-align:right;margin-bottom:12px}
+.task{display:flex;align-items:center;gap:9px;width:100%;min-height:44px;border:1px solid #f3c6d5;background:#fff;border-radius:12px;padding:7px 11px;margin:5px 0;text-align:left}
+.task b{margin-inline-start:auto;color:#d1215a;white-space:nowrap;font-weight:700}.task.on{background:#ffe0ea;border-color:#d1215a}.task.wait{border-style:dashed;border-color:#d1215a}
+.grp{font-weight:700;margin-top:10px!important}
+.meter{height:10px;border-radius:6px;background:#f6d9e2;overflow:hidden;margin:5px 0}.meter i{display:block;height:100%;background:#d1215a}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:112px;text-align:center;font-size:13px}.days i{display:block;background:#f08eac;border-radius:5px 5px 0 0}.days .now i{background:#d1215a}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-width:350px;margin:0 auto 12px}.who button{min-height:44px;border-radius:22px;border:1.5px solid #fff;background:none;color:#fff}.who [aria-pressed=true]{background:#fff;color:#8c1340;font-weight:700}
+.view small{font-size:13px;color:#6f4a58}.row{display:flex;gap:8px;align-items:center;border-top:1px solid #f3c6d5;padding:8px 0}.row>span{flex:1}.sb{min-height:44px;border:1px solid #d1215a;background:#fff;color:#d1215a;border-radius:12px;padding:4px 11px;flex:none}.sb.fill{background:#d1215a;color:#fff}
+.view input{font:16px "IBM Plex Sans KR",sans-serif;min-height:44px;border:1px solid #d99ab0;border-radius:12px;padding:0 10px;background:#fff;color:#2b0f1a;width:100%}.view input[type=time]{width:128px;flex:none;padding:0 6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips button{min-height:44px;border:1px solid #d99ab0;background:#fff;border-radius:14px;padding:4px 11px}.chips .on{background:#d1215a;border-color:#d1215a;color:#fff}
+.six{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin:6px 0 0}.six button{border:1px solid #f3c6d5;background:#fff;border-radius:12px 12px 0 0;border-bottom:0;min-height:52px;padding:4px 0;font-size:13px;line-height:1.2;color:#6f4a58}.six b{display:block;font:400 18px/1.15 Jua,sans-serif}.six [aria-selected=true]{background:#d1215a;border-color:#d1215a;color:#fff}.six .did b::after{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#d1215a;margin-inline-start:3px;vertical-align:.15em}.six .did[aria-selected=true] b::after{background:#ffd33d}
+.pan{border:2px solid #d1215a;border-radius:0 0 14px 14px;padding:10px 10px 8px;background:#fff}.base{display:grid;grid-template-columns:1fr 1fr;gap:6px}.base .task{margin:0;padding:6px 10px;line-height:1.3}
+.gr{display:grid;grid-template-columns:64px repeat(7,1fr);gap:4px;align-items:center;text-align:center;font-size:13px;margin:5px 0}.gr span:first-child{text-align:left}.gr.dy button{border:0;background:none;min-height:44px;padding:0;border-radius:10px;font-size:14px;color:#6f4a58}.gr.dy [aria-pressed=true]{background:#2b0f1a;color:#fff;font-weight:700}.gr i.now{outline:2px solid #2b0f1a;outline-offset:1px}
+.dayp{border:2px solid #2b0f1a;border-radius:14px;background:#fff;padding:10px;margin:10px 0 6px}.dl{display:grid;grid-template-columns:58px 1fr;gap:6px;border-top:1px solid #f3c6d5;padding:6px 0}.dl span{display:block;color:#6f4a58}.dl .y{color:#a8133f;font-weight:700}
+.gr i{height:24px;border-radius:7px;background:#f6d9e2}.gr i.on{background:#d1215a}
+</style>
+<header class="hero band"><div class="in">
+<div>
+<h1>하트 앱 계획안</h1>
+<p>Moneycraft에 하트 기능을 더해, 첫째가 스스로 하고 싶어지는 앱을 만들어요. 휴대폰 시안은 직접 눌러볼 수 있고, 안에 든 기록은 예시예요.</p>
+<ul>
+<li><b>기본은 다 해야 하트 3개.</b> 하나씩 주지 않고, 네 가지를 모두 마치면 한꺼번에 받아요.</li>
+<li><b>여섯 가지 마음가짐은 작은 탭으로.</b> 오늘 화면에서 1~6을 눌러 바꾸고, 기록은 가족회의에서 함께 봐요.</li>
+<li><b>하트로는 소원, 회의에서는 마인크래프트.</b> 두 보상을 섞지 않아요.</li>
+<li><b>할 일은 부모 폰에서 바꿔요.</b> 추가, 삭제, 시간, 하트 개수까지 직접 정해요.</li>
+</ul>
+</div>
+<div><div class="who" id="who"></div><div class="phone"><div class="scr"><div class="view" id="view" aria-live="off"></div><nav class="tabs" id="tabs" aria-label="앱 메뉴 시안"></nav></div></div></div>
+</div></header>
+
+<style>
+.stairs{display:grid;grid-template-columns:3fr 4fr 5fr;gap:6px;align-items:end;margin:18px 0 8px}
+.stairs div{background:var(--rose);color:light-dark(#fff,#2b0f1a);border-radius:14px 14px 0 0;padding:14px;display:flex;flex-direction:column;justify-content:space-between}
+.stairs div:nth-child(1){height:128px;background:light-dark(#ffc2d4,#7c3350);color:var(--ink)}.stairs div:nth-child(2){height:178px;background:light-dark(#f08eac,#c25a7d);color:light-dark(#2b0f1a,#fff)}.stairs div:nth-child(3){height:238px}
+.stairs strong{font:400 clamp(30px,6vw,48px)/1 Jua,sans-serif}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:14px 0}
+.wk button{border:2px solid var(--line);background:var(--card);border-radius:12px;min-height:84px;padding:6px 0;line-height:1.3}.wk strong{display:block;font:400 26px/1.2 Jua,sans-serif;color:var(--rose)}.wk small{font-size:13px;color:var(--sub)}
+.pick{display:flex;flex-wrap:wrap;gap:8px}.pick button{min-height:44px;border:1.5px solid var(--rose);background:none;border-radius:22px;padding:6px 16px}.pick [aria-pressed=true]{background:var(--rose);color:light-dark(#fff,#2b0f1a)}
+.big{font:400 clamp(48px,9vw,76px)/1 Jua,sans-serif;color:var(--rose)}
+.reach{display:grid;grid-template-columns:minmax(108px,9em) 1fr 5.500em;gap:10px;align-items:center;margin:9px 0}.reach span:nth-child(2){height:16px;border-radius:8px;background:var(--soft)}.reach i{display:block;height:100%;border-radius:8px;background:var(--rose)}.reach span:last-child{text-align:right}
+</style>
+<section class="band" id="earn"><div class="in">
+<h2>쉽게 시작하고, 다 해내면 크게 받아요</h2>
+<p>기본은 매일 하는 생활 습관이라 조금만 마음먹으면 3개를 받아요. 12개를 받으려면 노력과 도전까지 하나도 빠뜨리지 않아야 해요.</p>
+<div class="stairs">
+<div><span>기본 모두</span><strong>3</strong></div><div><span>+ 노력</span><strong>7</strong></div><div><span>+ 도전, 모두 해냄</span><strong>12</strong></div></div>
+<div class="two" style="margin-top:26px"><div>
+<h3>하루에 할 일</h3>
+<ul>
+<li><b>기본, 네 가지를 다 하면 3개:</b> 밥 잘 먹기, 가방 정리하기, 8시 30분에 방 정리하기, 양치하고 샤워하고 자기</li>
+<li><b>노력, 하나에 2개:</b> 숙제 먼저 하기, 브릴리언트 1레슨</li>
+<li><b>도전, 하나에 3개:</b> 전에 안 됐던 일 다시 해보기, 스스로 정한 어려운 일</li>
+<li><b>모두 채우면 2개 더</b></li>
+</ul>
+<p>기본의 마지막이 '자기'라서 하트는 <b>다음 날 아침</b>에 받아요. 밤에 휴대폰을 다시 켜지 않아도 되고, 하루를 기분 좋게 시작해요.</p>
+</div><div>
+<h3>꾸준함과 마음은 따로 응원해요</h3>
+<ul>
+<li><b>일주일 중 5일 이상 기본을 다 하면 가족회의에서 5개 더.</b> 하나를 빠뜨려 못 받은 날이 있어도 만회할 수 있어요.</li>
+<li><b>깜짝 하트는 부모만, 일주일에 5개까지.</b> 다른 사람 마음을 생각했거나 동생과 사이좋게 지낸 일에 줘요. 미리 약속하지 않고, 하루 12개와 따로 세요. 자랑을 올린 날에 답장과 함께 보내도 좋아요.</li>
+<li><b>하트는 빼앗지 않아요.</b> 아프거나 여행 간 날은 '쉬는 날'로 표시해요.</li>
+</ul>
+</div></div>
+</div></section>
+
+<style>
+.when{display:grid}.when div{display:grid;grid-template-columns:9em 6em 1fr;gap:16px;padding:14px 0;border-top:1px solid var(--line);align-items:baseline}.when b{font:400 20px/1.2 Jua,sans-serif}.when em{font-style:normal;color:var(--rose);font-weight:700}
+@media(max-width:600px){.when div{grid-template-columns:1fr auto}.when span{grid-column:1/-1}}
+.meet{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}.meet div{background:var(--hero);color:#fff;border-radius:16px;padding:16px}.meet b{display:block;font:400 21px/1.2 Jua,sans-serif;margin-bottom:6px;color:var(--sun)}
+@media(max-width:760px){.meet{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band soft" id="when"><div class="in">
+<h2>습관은 바로, 마음가짐은 회의에서</h2>
+<p>모든 걸 바로 하트로 주면 하트 때문에만 하게 될 수 있고, 모두 주말로 미루면 저학년 아이에게 일주일은 너무 길어요. 그래서 둘로 나누는 걸 추천해요.</p>
+<div class="when">
+<div><b>기본</b><em>다음 날 아침</em><span>네 가지를 다 했으면 하트 3개</span></div>
+<div><b>노력과 도전</b><em>그날</em><span>할 일 먼저 하기와 포기하지 않고 도전하기는 해낸 만큼 하트</span></div>
+<div><b>마음가짐</b><em>기록만</em><span>스스로 하기, 다른 사람 마음 생각하기, 건강, 사이좋게는 매일 체크만 하고 회의에서 칭찬받아요</span></div>
+<div><b>자랑하기</b><em>그날 답장</em><span>여섯 가지 중 하나를 골라 올리고, 회의에서 다시 함께 봐요</span></div>
+<div><b>한 주 전체</b><em>가족회의</em><span>칭찬, 꾸준함 하트 5개, 마인크래프트와 앱 개발 시간</span></div>
+</div>
+<p class="note" style="margin-top:12px">'기본'은 했는지를 보고, '스스로'는 시키거나 도와주지 않아도 했는지를 봐요. 그래서 밥과 양치가 두 곳에 다 있어도 뜻이 달라요.</p>
+</div></section>
+
+<section class="band" id="meeting"><div class="in">
+<h2>가족회의는 앱 화면을 보며 10분</h2>
+<p>회의 화면은 한 주 기록을 저절로 모아줘요. 순서대로 넘기며 이야기하면 돼요.</p>
+<div class="meet">
+<div><b>같이 보기</b>요일을 하나씩 눌러 그날 한 일과 안 한 일을 봐요. 가장 많이 빠진 일도 알려줘요.</div>
+<div><b>한 명씩 칭찬</b>첫째가 먼저 자랑하고, 엄마 아빠가 하나씩 칭찬해요.</div>
+<div><b>열어줄 것 정하기</b>마인크래프트, 앱 개발 시간을 함께 정해요.</div>
+<div><b>다음 주 약속</b>딱 하나만 첫째가 골라요. 다음 회의 첫 화면에 나와요.</div>
+</div>
+<div class="two"><div><h3>기준은 미리 알려줘요</h3><p>"기본을 5일 이상 다 하면 마인크래프트"처럼 기준이 보이면, 회의 때 부모 기분에 따라 바뀐다고 느끼지 않아요. 앱은 기준에 닿았는지만 알려주고, 마지막 결정은 회의에서 해요.</p></div>
+<div><h3>앱 개발은 조금 다르게</h3><p>앱 개발은 배우고 만드는 활동이에요. 아쉬운 주에도 짧게는 할 수 있게 두고, 잘한 주에 시간을 더 주는 걸 추천해요.</p></div></div>
+</div></section>
+
+<section class="band soft"><div class="in">
+<h2>일주일이면 몇 개나 모일까</h2>
+<p>요일을 누르면 쉬는 날 → 3 → 7 → 12로 바뀌어요. 아래에서 소원까지 걸리는 시간도 같이 달라져요.</p>
+<div class="pick" id="pre"></div>
+<div class="wk" id="wk"></div>
+<div class="two" style="align-items:center"><div><div class="big"><span id="sum"></span><svg class="h"><use href="#h"/></svg></div><p id="why" aria-live="polite"></p></div><div id="reach"></div></div>
+<p class="note">다른 데 쓰지 않고 모두 모을 때 걸리는 시간이에요. 깜짝 하트는 뺐어요.</p>
+</div></section>
+
+<style>
+.ruler{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:20px 0}
+.ruler div{border-top:10px solid var(--line);padding:10px 4px 0 0}.ruler strong{display:block;font:400 clamp(26px,4.500vw,44px)/1.1 Jua,sans-serif}.ruler em{font-style:normal;color:var(--rose);font-weight:700}.ruler p{font-size:14px;margin:6px 0 0}
+.ruler .sel{border-color:var(--rose)}.ruler .sel strong{color:var(--rose)}
+@media(max-width:700px){.ruler{grid-template-columns:minmax(0,1fr);gap:0}.ruler div{border-top:0;border-inline-start:10px solid var(--line);display:grid;grid-template-columns:3em 5em 1fr;gap:8px;align-items:center;padding:9px 0 9px 12px}.ruler p{margin:0}}
+.calc{background:var(--soft);border-radius:22px;padding:clamp(18px,3vw,32px);margin-top:26px}
+label{font-weight:700;display:block;margin:14px 0 6px}select{width:100%;min-height:48px;font-size:16px;border:1.5px solid var(--rose);border-radius:12px;padding:0 12px;background:var(--card)}
+</style>
+<section class="band" id="price"><div class="in">
+<h2>소원 가격은 '며칠치 노력'으로 읽어요</h2>
+<p>보통 날에 하루 7개쯤 모이니, 가격을 보면 며칠이 걸리는지 바로 알 수 있어요. 어중간한 숫자는 쓰지 않아요.</p>
+<div class="ruler" id="ruler"></div>
+<div class="calc"><div class="two" style="align-items:center"><div>
+<h3>이 소원은 몇 하트가 좋을까</h3>
+<div class="pick" id="ex"></div>
+<label for="freq">얼마나 자주 들어줘도 괜찮아요?</label><select id="freq"></select>
+<label for="cost">돈과 가족 시간은 어때요?</label><select id="cost"><option value="0">보통이에요</option><option value="-1">돈이 거의 안 들고 가족이 함께해요 (한 칸 싸게)</option><option value="1">돈이 많이 들어요 (한 칸 비싸게)</option></select>
+</div><div aria-live="polite"><div class="big"><span id="pv"></span><svg class="h"><use href="#h"/></svg></div><p id="pt" style="margin-top:12px"></p></div></div></div>
+<div class="two" style="margin-top:28px"><div><h3>가격이 흔들리지 않게</h3><ul>
+<li><b>모으기 시작한 소원은 값을 올리지 않아요.</b> 내리는 건 괜찮아요.</li>
+<li><b>한 달에 한 번만 조정해요.</b> 일주일 평균이 50개와 많이 다르면 그때 가격표를 손봐요.</li>
+</ul></div><div><h3>모으는 재미가 있게</h3><ul>
+<li><b>소원 저금통에 10개를 넣으면 1개를 더 얹어줘요.</b> 500개짜리 소원은 455개만 모아도 돼요.</li>
+<li><b>가족 소원은 다 같이 모을 수 있어요.</b> 둘째는 크면 참여해요.</li>
+</ul></div></div>
+</div></section>
+
+<style>
+.menu{display:grid;gap:0}.menu div{display:grid;grid-template-columns:7em 1fr 6.500em;gap:14px;padding:14px 0;border-top:1px solid var(--line);align-items:baseline}.menu b{font:400 20px/1.2 Jua,sans-serif;color:var(--rose)}.menu span:last-child{text-align:right}
+@media(max-width:600px){.menu div{grid-template-columns:1fr auto}.menu span:nth-child(2){grid-column:1/-1;grid-row:2}}
+</style>
+<section class="band soft" id="screen"><div class="in">
+<h2>무엇이든 세 번 안에 닿아요</h2>
+<p>앱을 열면 바로 '오늘'이에요. 가장 자주 하는 체크는 한 번만 누르면 끝나요.</p>
+<div class="menu">
+<div><b>오늘</b><span>모으는 소원, 오늘의 하트 길, 기본, 여섯 가지 작은 탭</span><span>체크 1번</span></div>
+<div><b>내 기록</b><span>요일별 점검표, 그날 한 일과 안 한 일, 자랑 모음</span><span>1번</span></div>
+<div><b>+</b><span>자랑하기, 할 일 제안하기, 소원 제안하기</span><span>2번에 시작</span></div>
+<div><b>하트 가게</b><span>살 수 있는 소원과 남은 날, 소원 저금통</span><span>신청 3번</span></div>
+<div><b>돈</b><span>지금의 Moneycraft: 용돈 홈, 내역, 주식, 경제왕</span><span>1번</span></div>
+</div>
+<h3 style="margin-top:34px">오늘 화면 안의 작은 탭 여섯 개</h3>
+<p>아래 큰 메뉴는 그대로 있고, 화면 가운데 내용만 바뀌어요. 오늘 하나라도 했으면 번호 옆에 점이 생겨요.</p>
+<div class="menu" id="six"></div>
+<p class="note" style="margin-top:12px">3번과 6번의 할 일은 제가 넣은 예시예요. 부모 폰에서 바꿀 수 있어요.</p>
+<h3 style="margin-top:34px">부모 폰은 메뉴가 세 개</h3>
+<ul>
+<li><b>승인함:</b> 밥 사진과 도전을 확인해요. 알림을 누르고 승인하면 끝나요.</li>
+<li><b>할 일 관리:</b> 할 일을 추가하거나 지우고, 이름과 시간, 하트 개수를 바꿔요. 여섯 가지도 1~6 탭으로 골라 고쳐요. 지워도 지난 기록은 남고, 바꾼 내용은 다음 날부터 적용돼요.</li>
+<li><b>가족회의:</b> 한 주 기록을 보며 칭찬하고, 열어줄 것과 다음 주 약속을 정해요.</li>
+</ul>
+<p class="note">위쪽 시안에서 '부모 폰'을 누르면 할 일을 직접 바꿔볼 수 있어요. 시안에서는 바꾼 내용이 바로 아이 폰에 보여요.</p>
+<div class="two" style="margin-top:34px"><div><h3>첫째가 보는 통계</h3><ul>
+<li><b>이번 주 하트:</b> 요일마다 몇 개까지 갔는지</li>
+<li><b>날마다 점검:</b> 요일을 누르면 그날 한 일은 ✓, 안 한 일은 –로 모두 나와요. 가족회의에도 같은 화면이 나와요</li>
+<li><b>자랑 모음:</b> 여섯 가지 중 무엇을 많이 했는지 보여줘요</li>
+<li><b>비교 상대는 지난주의 나.</b> 동생과 비교하지 않고, 못 한 날은 빨간 표시 없이 비워둬요</li>
+</ul></div><div><h3>부모가 보는 통계</h3><ul>
+<li><b>일주일에 모은 하트:</b> 50개 근처인지 보고 가격이 맞는지 판단해요</li>
+<li><b>자주 빠지는 할 일:</b> 2주 넘게 빠지면 너무 어렵거나 시간이 안 맞는 일이에요</li>
+<li><b>매일 해내는 할 일:</b> 습관이 됐으니 새 할 일로 바꿔줄 때예요</li>
+<li><b>모은 하트와 쓴 하트:</b> 쌓이기만 하면 갖고 싶은 소원이 없다는 뜻이에요</li>
+</ul></div></div>
+</div></section>
+
+<style>
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 26px}.flow div{background:var(--soft);border-radius:16px;padding:16px}.flow b{display:block;font:400 20px/1.2 Jua,sans-serif;margin-bottom:6px}.flow .hub{background:var(--hero);color:#fff}
+@media(max-width:760px){.flow{grid-template-columns:minmax(0,1fr)}}
+.say{display:flex;gap:12px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);padding:12px 0}.say button{min-height:44px;flex:none;border:1.5px solid var(--rose);background:none;border-radius:22px;padding:0 16px}
+details{border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:700;min-height:32px}
+</style>
+<section class="band" id="link"><div class="in">
+<h2>아이디어는 챗에서, 만들기는 Claude Code에서</h2>
+<p>Moneycraft 저장소를 두 곳이 함께 보는 게시판으로 써요. Claude Code는 이미 이 저장소에서 일하고 있어서 새로 설치할 게 거의 없어요.</p>
+<div class="flow">
+<div><b>챗</b>떠오른 생각을 말하면 다듬어서 등록해요.</div>
+<div class="hub"><b>GitHub 이슈</b>아이디어 하나에 글 하나. '하트-아이디어' 표시를 달아요.</div>
+<div><b>Claude Code</b>이슈를 읽고 만든 뒤, 끝나면 닫아요.</div>
+<div><b>다시 챗</b>무엇이 끝났는지 읽고 다음을 이야기해요.</div>
+</div>
+<div class="two"><div><h3>한 번만 준비해요</h3><ul>
+<li>이 계획을 저장소의 <code>docs/heart/PLAN.md</code>에 넣어요. 확정된 규칙은 여기에만 적어요.</li>
+<li><code>CLAUDE.md</code>에 "하트 작업 전에 계획 문서와 열린 이슈를 먼저 읽기"를 한 줄 더해요. Claude Code가 시작할 때 읽는 파일이에요.</li>
+</ul>
+<p><b>⚠ 이 저장소는 누구나 볼 수 있어요.</b> 이슈에는 아이 이름과 사진, 가족 코드를 쓰지 말고 '첫째', '둘째'로 적어요. 비공개로 바꾸면 지금 방식의 앱 안 업데이트 확인이 멈추니, 그 방식부터 고쳐야 해요.</p>
+</div><div id="say"><h3>이렇게 말하면 돼요</h3></div></div>
+</div></section>
+
+<style>
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:20px 0}.steps div{border-top:8px solid var(--rose);padding-top:12px}.steps p{margin:0 0 8px}
+@media(max-width:800px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:460px){.steps{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="band soft" id="plan"><div class="in">
+<h2>종이로 일주일 해보고 만들기 시작해요</h2>
+<p>숫자는 써봐야 맞는지 알아요. 냉장고에 할 일 표를 붙여 일주일만 해보면, 앱을 다 만든 뒤 규칙을 갈아엎는 일을 줄일 수 있어요.</p>
+<div class="steps">
+<div><h3>종이로 연습</h3><p>할 일 표와 소원 5개로 일주일 하고, 주말 회의까지 해봐요.</p><p class="note"><b>통과:</b> 30~70개가 모이고, 첫째가 먼저 표를 찾아요</p></div>
+<div><h3>1단계 하트 기본</h3><p>오늘 화면, 부모의 할 일 관리와 승인, 하트 가게를 만들어요.</p><p class="note"><b>통과:</b> 폰 두 대에서 하트 수가 늘 같아요</p></div>
+<div><h3>2단계 기록과 사진</h3><p>자랑, 밥 사진, 통계, 가족회의 화면을 넣어요.</p><p class="note"><b>통과:</b> 가족만 사진을 볼 수 있어요</p></div>
+<div><h3>3단계 연결</h3><p>Moneycraft 약속·이자, 둘째 메뉴를 이어요.</p><p class="note"><b>통과:</b> 둘째는 하트 메뉴만 보여요</p></div>
+</div>
+<h3 style="margin-top:30px">정할 것</h3>
+<ul>
+<li><b>마인크래프트 기준은 '기본 5일 이상'이 맞을까요?</b> 지금 회의에서 쓰는 기준이 있으면 그걸로 바꿀게요.</li>
+<li><b>노력과 도전에 넣을 일은요?</b> 브릴리언트 말고는 제가 제안한 예시예요.</li>
+<li><b>소원 다섯 가지의 빈도가 맞나요?</b> 가격은 '얼마나 자주 괜찮은지'를 제가 짐작해서 매겼어요.</li>
+</ul>
+<details><summary>승인과 예외 규칙</summary><ul>
+<li>기본은 네 가지가 모두 체크돼야 하트가 들어가요. 하나가 빠지면 하트는 없지만, 한 일은 기록에 남아요.</li>
+<li>밥 잘 먹기와 도전은 부모가 승인해야 체크돼요. 하루가 지나도 답이 없으면 자동으로 승인돼요. 나머지는 첫째가 누르면 바로 체크되고, 부모가 되돌릴 수 있어요.</li>
+<li>스스로, 마음, 건강, 사이좋게와 자랑하기에는 정해진 하트가 없어요. 부모가 원하면 할 일마다 하트를 붙일 수 있어요.</li>
+<li>마인크래프트와 앱 개발은 하트로 살 수 없고, 가족회의에서만 열려요.</li>
+<li>브릴리언트는 하루 1레슨까지만 세고, 틀린 개수는 보지 않아요.</li>
+<li>밥 잘 먹기는 다 먹었는지가 아니라 여러 가지를 한 입씩 먹었는지 봐요.</li>
+<li>소원을 신청하면 하트를 먼저 맡아두고, 부모가 날짜를 잡으면 쓴 걸로 해요. 못 들어주면 그대로 돌려줘요.</li>
+<li>하트는 돈으로 바꿀 수 없어요.</li></ul></details>
+<details><summary>Claude Code에 전할 개발 메모</summary><ul>
+<li>하트는 받은 기록과 쓴 기록만 쌓고, 잔액은 그 기록을 더해서 계산해요.</li>
+<li>받은 기록의 번호를 '아이 + 날짜 + 할 일'로 고정해요. 폰 두 대에서 동시에 눌러도 한 번만 들어가요. 이자 지급에서 이미 쓰는 방식이에요.</li>
+<li>소원 신청에는 신청할 때의 가격을 같이 저장해요.</li>
+<li>할 일 목록은 코드에 고정하지 말고 표로 저장해요. 묶음(기본, 여섯 가지 중 하나), 이름, 시간, 요일, 하트, 확인 방식, 순서를 담아요.</li>
+<li>기본 하트는 할 일마다가 아니라 '아이 + 날짜 + 기본 묶음'으로 한 번만 기록해요. 그날의 할 일 목록도 함께 남겨야, 나중에 목록을 바꿔도 지난 기록이 안 흔들려요.</li>
+<li>자랑에는 여섯 가지 중 하나를 꼭 고르게 해요. 가족회의 기록은 칭찬, 열어준 것, 다음 주 약속을 저장해요.</li>
+<li>지금은 아이 모드가 '아들' 하나예요. 1단계부터 아이를 구분하는 값으로 바꿔야 나중에 둘째를 넣기 쉬워요.</li>
+<li>가족 데이터가 문서 하나에 통째로 들어가니, 사진은 줄여서 따로 저장해요. 그 전에 가족만 접근하도록 규칙을 고쳐요.</li>
+<li>DB는 지금 v17이라 하트 표를 추가하면 v18이 돼요. 내보내기·동기화 코드에도 같이 넣어야 해요.</li></ul></details>
+</div></section>
+
+<script>
+{
+const $=i=>document.getElementById(i),H='<svg class="h" aria-hidden="true"><use href="#h"/></svg>';
+const P=[10,25,50,100,200,500],SP=['이틀','나흘','일주일','2주','한 달','두 달 반'];
+const W=[['거실에서 다 같이 자기',25,2,-1],['무비데이',50,3,-1],['외식 메뉴 고르기',100,3,0],['점핑배틀',200,4,0],['에버랜드',500,5,0]];
+const K=['스스로 하기','할 일 먼저 하기','다른 사람 입장에서 생각하기','포기하지 않고 도전하기','건강하게 자라기','오빠 동생 사이좋게'];
+const pre={'힘든 주':[3,3,0,3,3,0,3],'보통 주':[7,7,3,7,12,7,3],'최고의 주':[12,12,12,12,12,12,12]};
+let S={who:0,tab:0,w:pre['보통 주'].slice(),f:3,c:-1,bh:3,
+B:[{n:'밥 잘 먹기',h:[1,1,1,1],t:'',a:1,s:1},{n:'가방 정리하기',h:[1,1,1,1],t:'',s:2},{n:'방 정리하기',h:[1,1,0,1],t:'20:30',s:0},{n:'양치하고 샤워하고 자기',h:[1,1,1,1],t:'',s:0}],
+L:[[{n:'밥 스스로 먹기',h:[1,1,0,1],s:2},{n:'샤워 스스로 하기',h:[1,0,1,0],s:0},{n:'양치 스스로 하기',h:[0,1,1,0],s:0}],
+[{n:'숙제 먼저 하기',h:[1,1,1,1],p:2,s:2},{n:'브릴리언트 1레슨',h:[1,1,1,1],p:2,s:0}],
+[{n:'친구나 가족 기분 물어보기',h:[0,1,0,0],s:0},{n:'부탁받기 전에 도와주기',h:[0,0,0,0],s:0}],
+[{n:'줄넘기 다시 해보기',h:[0,0,0,1],p:3,a:1,s:0}],
+[{n:'골고루 먹기',h:[1,1,0,1],s:0},{n:'시간 맞춰 자기',h:[1,1,0,1],s:0}],
+[{n:'동생과 같이 놀기',h:[0,1,1,1],s:2},{n:'양보하거나 나눠 쓰기',h:[0,0,0,1],s:0}]],cv:0,day:4,
+cat:3,txt:'',mode:0,sug:['영어책 2권 읽기'],brag:[[5,'동생 신발 신겨주기'],[3,'줄넘기 다시 해보기']],open:[1,0],next:0};
+const BANK=87,D='월화수목금토일',X=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const KS=['스스로','먼저','마음','도전','건강','사이'],E=()=>S.L.flat().filter(x=>x.p),at=c=>c[0]=='B'?[S.B,+c.slice(1)]:[S.L[c[1]],+c.slice(2)];
+const six=()=>`<div class="six" role="tablist" aria-label="여섯 가지">${KS.map((x,i)=>`<button role="tab" data-z="${i}" aria-selected="${S.cv==i}" aria-label="${i+1}. ${K[i]}" class="${S.L[i].some(q=>q.s==2)?'did':''}"><b>${i+1}</b>${x}</button>`).join('')}</div>`;
+const full=()=>S.B.length>0&&S.B.every(x=>x.s==2),max=()=>S.bh+E().reduce((a,x)=>a+x.p,0)+2;
+const today=()=>{const e=E().reduce((a,x)=>a+(x.s==2?x.p:0),0)+(full()?S.bh:0);return full()&&E().every(x=>x.s==2)?e+2:e};
+const bal=()=>BANK+today()-(full()?S.bh:0);
+const weekSum=w=>w.reduce((a,b)=>a+b,0)+(w.filter(x=>x>=3).length>=5?5:0);
+const dur=(p,w)=>{const d=p/(w/7);return !w?'못 모아요':d<10?'약 '+Math.ceil(d)+'일':'약 '+Math.round(d/7)+'주'};
+const top_=(t,b)=>`<div style="display:flex;justify-content:space-between"><h4>${t}</h4><b style="color:#d1215a;font-size:18px">${H} ${b}</b></div>`;
+const tk=(g,x,i)=>`<button class="task ${x.s==2?'on':x.s==1?'wait':''}" data-t="${g}${i}"><span>${x.t?`<small>${x.t}</small> `:''}${X(x.n)}</span><b>${x.s==1?'확인 중':x.s==2?(x.p?'받았어요':'했어요'):x.p?H+' '+x.p:''}</b></button>`;
+const did=(x,d)=>d==4?x.s==2:d<4?!!(x.h&&x.h[d]):false,any=(l,d)=>l.some(x=>did(x,d)),allB=d=>S.B.length>0&&S.B.every(x=>did(x,d));
+const items=()=>[['기본',S.B],...S.L.map((l,i)=>[(i+1)+' '+KS[i],l])];
+const grid=()=>{const d=S.day,T=items(),tot=T.flatMap(t=>t[1]),n=tot.filter(x=>did(x,d)).length,ms=S.B.map(x=>[x.n,[0,1,2,3].filter(k=>x.h&&!did(x,k)).length]).sort((a,b)=>b[1]-a[1])[0];
+return `<small>요일을 누르면 그날 한 일이 나와요</small><div class="gr dy"><span></span>${[...D].map((x,i)=>`<button data-day="${i}" aria-pressed="${d==i}" aria-label="${x}요일 보기">${x}</button>`).join('')}</div>`+T.map(([m,l],k)=>`<div class="gr"><span>${k?m:'기본 모두'}</span>${[...D].map((_,i)=>`<i class="${(k?any(l,i):allB(i))?'on':''} ${d==i?'now':''}"></i>`).join('')}</div>`).join('')
++`<div class="dayp"><p style="font-weight:700">${D[d]}요일${d==4?' (오늘)':''} ${d>4?'':`${tot.length}개 중 ${n}개 했어요`}</p>${d>4?'<small>아직 오지 않은 날이에요.</small>':T.map(([m,l])=>`<div class="dl"><small>${m}</small><div>${l.map(x=>`<span class="${did(x,d)?'y':''}">${did(x,d)?'✓':'–'} ${X(x.n)}</span>`).join('')}</div></div>`).join('')}</div>`
++(ms&&ms[1]?`<small>이번 주 기본에서 가장 많이 빠진 일: ${X(ms[0])} ${ms[1]}번</small>`:'')};
+const brags=()=>S.brag.map(([k,t])=>`<div style="border-top:1px solid #f3c6d5;padding:8px 0"><small>${K[k]}</small><br>${X(t)}</div>`).join('');
+const kid=[
+()=>{const n=today(),b=bal(),g=200,m=max(),d=S.B.filter(x=>x.s==2).length;return top_('나의 오늘',b)+`<p>점핑배틀까지 ${g-b}개</p><div class="meter"><i style="width:${b/g*100}%"></i></div>
+<p class="grp">오늘의 하트 길 ${n} / ${m}</p><div class="path" style="grid-template-columns:repeat(${m},1fr)">${[...Array(m)].map((_,i)=>`<i class="${i<n?'on':''}"></i>`).join('')}</div>
+<p class="grp">기본, 다 하면 ${H} ${S.bh}</p><div class="base">${S.B.map((x,i)=>tk('B',x,i)).join('')}</div><small>${full()?`기본을 모두 해냈어요! 하트 ${S.bh}개는 내일 아침에 열려요.`:`${S.B.length}개 중 ${d}개 했어요`}</small>
+<p class="grp">여섯 가지 마음가짐</p>${six()}<div class="pan" role="tabpanel"><p style="font-weight:700">${K[S.cv]}</p>${S.L[S.cv].map((x,i)=>tk('L'+S.cv,x,i)).join('')||'<p>아직 할 일이 없어요.</p>'}<button class="task" style="justify-content:center;color:#d1215a" data-go="1">이걸로 자랑하기</button><small>${S.L[S.cv].some(x=>x.p)?'해내면 하트를 받아요':'하트 없이 기록해요. 가족회의에서 함께 봐요'}</small></div>`},
+()=>{const a=[7,7,4,12,today(),0,0],k=[0,1,2,3,4].filter(allB).length;return `<h4>나의 한 주</h4><p>이번 주 하트 ${H} ${a.reduce((x,y)=>x+y)}</p><div class="days">${a.map((v,i)=>`<div class="${i==4?'now':''}">${v||''}<i style="height:${Math.min(v,14)*5}px"></i>${D[i]}</div>`).join('')}</div><p class="grp">기본을 모두 한 날</p><p>지난주 2일 → 이번 주 <b style="color:#d1215a">${k}일</b></p>${grid()}<p class="grp">자랑 모음 ${S.brag.length}개</p>${brags()}<p class="grp">다음 주 약속</p><p>${N[S.next]}</p>`},
+()=>`<div class="chips">${['자랑하기','할 일 제안하기'].map((x,i)=>`<button data-v="${i}" aria-pressed="${S.mode==i}" class="${S.mode==i?'on':''}">${x}</button>`).join('')}</div>`+(S.mode?`<h4>어떤 일을 해보고 싶어?</h4><input id="bt" aria-label="제안할 일" maxlength="20" placeholder="예: 영어책 읽기" value="${X(S.txt)}"><button class="task on" style="justify-content:center;margin-top:10px" data-b="1">부모님께 보내기</button><small>부모님이 노력이나 도전으로 정해주면 '오늘'에 나와요.</small>${S.sug.map(x=>`<div class="row"><span>${X(x)}</span><small>기다리는 중</small></div>`).join('')}`:`<h4>오늘 자랑하고 싶은 일은?</h4><small>어떤 일인지 하나 골라요</small><div class="chips">${K.map((x,i)=>`<button data-k="${i}" aria-pressed="${S.cat==i}" class="${S.cat==i?'on':''}">${x}</button>`).join('')}</div><input id="bt" aria-label="자랑할 일" maxlength="40" placeholder="무엇을 했나요?" value="${X(S.txt)}"><button class="task on" style="justify-content:center;margin-top:10px" data-b="1">자랑 올리기</button><small>실제 앱에서는 사진도 붙일 수 있어요. 올리면 '내 기록'과 가족회의에 나와요.</small>`),
+()=>{const b=bal();return top_('하트 가게',b)+[['잠들기 전 책 한 권 더',10],...W].map(([n,p])=>`<div style="border-top:1px solid #f3c6d5;padding:10px 0"><div style="display:flex;justify-content:space-between"><span>${n}</span><b style="color:#d1215a">${H} ${p}</b></div>${b>=p?'<small>지금 신청할 수 있어요</small>':`<div class="meter"><i style="width:${b/p*100}%"></i></div><small>${p-b}개 남았어요, ${dur(p-b,51)}</small>`}</div>`).join('')},
+()=>`<h4>돈</h4><p>지금 쓰는 Moneycraft가 이 안에 그대로 들어와요.</p>${['용돈 홈','내역','주식','경제왕'].map(x=>`<div class="task">${x}</div>`).join('')}`];
+const N=['저녁 먹고 바로 가방 정리하기','동생에게 먼저 양보해보기','숙제 끝내고 놀기'];
+const edit=(g,t)=>{const a=g=='B'?S.B:S.L[g[1]];return `${t?`<p class="grp">${t}</p>`:''}${a.map((x,i)=>`<div class="row"><span>${X(x.n)}</span>${g=='B'?`<input type="time" id="tm${i}" data-m="${i}" aria-label="${X(x.n)} 시간" value="${x.t}">`:`<button class="sb" data-q2="${g}${i}" aria-label="${X(x.n)} 하트 바꾸기">${x.p?H+' '+x.p:'기록만'}</button>`}<button class="sb" data-x="${g}${i}" aria-label="${X(x.n)} 삭제">삭제</button></div>`).join('')}<div class="row"><input id="add${g}" aria-label="추가할 일" placeholder="새 할 일" maxlength="20"><button class="sb fill" data-n="${g}">추가</button></div>`};
+const par=[
+()=>{const a=[...S.B.map((x,i)=>['B',i,x]),...S.L.flatMap((l,k)=>l.map((x,i)=>['L'+k,i,x]))].filter(q=>q[2].s==1);return `<h4>승인함</h4>${a.length?a.map(([g,i,x])=>`<div class="row"><span>${X(x.n)}<br><small>첫째가 했다고 했어요</small></span><button class="sb fill" data-ok="${g}${i}">승인</button></div>`).join(''):'<p>확인할 일이 없어요.</p>'}${S.sug.length?`<p class="grp">첫째의 제안</p>`+S.sug.map((x,i)=>`<div class="row"><span>${X(x)}</span><button class="sb" data-j="${i}" data-c="2">노력 2</button><button class="sb" data-j="${i}" data-c="3">도전 3</button></div>`).join('')+'<small>하나를 넣으면 비슷한 일 하나는 빼주세요.</small>':''}<p class="grp">오늘 올린 자랑</p>${brags()}`},
+()=>`<h4>할 일 관리</h4><div class="row"><span>기본을 다 하면</span><button class="sb" data-h="-1" aria-label="하트 줄이기">−</button><b>${H} ${S.bh}</b><button class="sb" data-h="1" aria-label="하트 늘리기">+</button></div><small>하루 최대 ${max()}개${max()>12?'. 12개를 넘으면 소원 가격도 다시 맞춰야 해요':''}</small>${edit('B','기본')}<p class="grp">여섯 가지 마음가짐</p>${six()}<div class="pan"><p style="font-weight:700">${K[S.cv]}</p>${edit('L'+S.cv)}</div><small>'기록만'을 누르면 하트 2개, 3개로 바뀌어요.</small>`,
+()=>{const k=[0,1,2,3,4].filter(allB).length;return `<h4>이번 주 가족회의</h4>${grid()}<p style="margin-top:8px">기본을 모두 한 날 ${k}일. ${k>=5?'기준 5일을 채웠어요.':`토·일까지 ${5-k}일 더 하면 기준 5일이에요.`}</p><p class="grp">함께 볼 자랑</p>${brags()}<p class="grp">이번 주에 열어줄 것</p><div class="chips">${['마인크래프트','앱 개발 시간'].map((x,i)=>`<button data-o="${i}" aria-pressed="${!!S.open[i]}" class="${S.open[i]?'on':''}">${x}</button>`).join('')}</div><p class="grp">다음 주 약속 하나</p><div class="chips">${N.map((x,i)=>`<button data-y="${i}" aria-pressed="${S.next==i}" class="${S.next==i?'on':''}">${x}</button>`).join('')}</div>`}];
+const TB=[['오늘','내 기록','+','하트 가게','돈'],['승인함','할 일 관리','가족회의']];
+function app(){const v=$('view'),y=v.scrollTop,t=TB[S.who];v.innerHTML=(S.who?par:kid)[S.tab]();v.scrollTop=y;$('who').innerHTML=['아이 폰','부모 폰'].map((x,i)=>`<button data-u="${i}" aria-pressed="${S.who==i}">${x}</button>`).join('');$('tabs').style.gridTemplateColumns=`repeat(${t.length},1fr)`;$('tabs').innerHTML=t.map((x,i)=>`<button data-i="${i}" aria-pressed="${S.tab==i}" class="${x=='+'?'plus':''}" ${x=='+'?'aria-label="자랑하기"':''}>${x=='+'?'<span>+</span>':x}</button>`).join('')}
+function week(){const s=weekSum(S.w),b=S.w.filter(x=>x>=3).length>=5;
+$('pre').innerHTML=Object.keys(pre).map(k=>`<button data-p="${k}" aria-pressed="${pre[k].join()==S.w.join()}">${k}</button>`).join('');
+$('wk').innerHTML=S.w.map((v,i)=>`<button data-d="${i}" aria-label="${D[i]}요일 하트 ${v}개, 눌러서 바꾸기"><small>${D[i]}</small><strong>${v||'–'}</strong><small>${{0:'쉼',3:'기본',7:'노력',12:'모두'}[v]}</small></button>`).join('');
+$('sum').textContent=s;$('why').textContent=b?`매일 모은 ${s-5}개에 가족회의의 꾸준함 5개를 더했어요.`:'기본을 다 한 날이 5일이 안 돼서 꾸준함 하트는 없어요.';
+$('reach').innerHTML=W.map(([n,p])=>`<div class="reach"><span>${n}</span><span><i style="width:${s?Math.min(100,Math.max(3,p/s/12*100)):0}%"></i></span><span>${dur(p,s)}</span></div>`).join('')}
+const F=['이틀에 한 번도 좋아요','일주일에 두 번쯤','일주일에 한 번','2주에 한 번','한 달에 한 번','계절에 한 번'];
+$('freq').innerHTML=F.map((x,i)=>`<option value="${i}">${x}</option>`).join('');
+function price(){const k=Math.max(0,Math.min(5,S.f+S.c)),p=P[k];$('freq').value=S.f;$('cost').value=S.c;$('pv').textContent=p;
+$('pt').textContent=`보통 주라면 ${dur(p,51)}, 힘든 주만 이어지면 ${dur(p,20)} 걸려요. 하트를 이 소원에만 모을 때의 이야기예요.`;
+$('ex').innerHTML=W.map((w,i)=>`<button data-w="${i}" aria-pressed="${w[2]==S.f&&w[3]==S.c}">${w[0]}</button>`).join('');
+$('ruler').innerHTML=P.map((x,i)=>`<div class="${i==k?'sel':''}"><strong>${x}</strong><em>${SP[i]}</em><p>${i?W[i-1][0]:'잠들기 전 책 한 권 더'}</p></div>`).join('')}
+const Q=[['챗에서 아이디어를 낼 때','하트 앱 아이디어로 등록해줘: '],['Claude Code에서 시작할 때','하트-아이디어 이슈를 읽고, 다음에 할 일 하나를 골라 계획부터 보여줘'],['Claude Code에서 끝낼 때','한 일을 이슈에 적고 닫아줘. 바뀐 규칙은 docs/heart/PLAN.md에도 반영해줘'],['챗에서 이어갈 때','하트 앱 어디까지 됐는지 저장소에서 확인해줘']];
+$('say').insertAdjacentHTML('beforeend',Q.map(([a,b],i)=>`<div class="say"><span><span class="note">${a}</span><br>${b}</span><button data-q="${i}">복사</button></div>`).join(''));
+document.addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.i){S.tab=+d.i;app();$('view').scrollTop=0}
+else if(d.u){S.who=+d.u;S.tab=0;app();$('view').scrollTop=0}
+else if(d.t){const [l,i]=at(d.t),x=l[i];x.s=x.s?0:x.a?1:2;app()}
+else if(d.z){S.cv=+d.z;app();document.querySelector(`[data-z="${d.z}"]`).focus({preventScroll:true})}
+else if(d.go){S.cat=S.cv;S.mode=0;S.tab=2;app();$('view').scrollTop=0}
+else if(d.q2){const [l,i]=at(d.q2),x=l[i];x.p={0:2,2:3,3:0}[x.p||0];x.a=x.p==3?1:0;app()}
+else if(d.day){S.day=+d.day;app();document.querySelector(`[data-day="${d.day}"]`).focus({preventScroll:true})}
+else if(d.v){S.mode=+d.v;S.txt='';app()}
+else if(d.j){const n=S.sug.splice(+d.j,1)[0];S.cv=d.c=='3'?3:1;S.L[S.cv].push({n,p:+d.c,a:d.c=='3'?1:0,s:0});app()}
+else if(d.k){S.cat=+d.k;app()}
+else if(d.b){const t=S.txt.trim();if(!t){$('bt').focus();return}S.txt='';if(S.mode)S.sug.push(t);else{S.brag.unshift([S.cat,t]);S.tab=1}app();$('view').scrollTop=0}
+else if(d.ok){const [l,i]=at(d.ok);l[i].s=2;app()}
+else if(d.x){const [l,i]=at(d.x);l.splice(i,1);app()}
+else if(d.n){const e=$('add'+d.n),t=e.value.trim();if(!t){e.focus();return}(d.n=='B'?S.B:S.L[d.n[1]]).push({n:t,t:'',s:0});app()}
+else if(d.h){S.bh=Math.max(1,Math.min(6,S.bh+ +d.h));app()}
+else if(d.o){S.open[d.o]=S.open[d.o]?0:1;app()}
+else if(d.y){S.next=+d.y;app()}
+else if(d.p){S.w=pre[d.p].slice();week()}
+else if(d.d){const i=+d.d,c=[0,3,7,12];S.w[i]=c[(c.indexOf(S.w[i])+1)%4];week();document.querySelector(`[data-d="${i}"]`).focus()}
+else if(d.w){S.f=W[d.w][2];S.c=W[d.w][3];price()}
+else if(d.q){try{await navigator.clipboard.writeText(Q[d.q][1]);b.textContent='복사됨'}catch{b.textContent='길게 눌러 복사'}}});
+$('freq').onchange=e=>{S.f=+e.target.value;price()};$('cost').onchange=e=>{S.c=+e.target.value;price()};
+$('view').addEventListener('input',e=>{const t=e.target;if(t.id=='bt')S.txt=t.value;else if(t.dataset.m)S.B[t.dataset.m].t=t.value});
+$('six').innerHTML=S.L.map((l,i)=>`<div><b>${i+1} ${KS[i]}</b><span>${K[i]}: ${l.map(x=>x.n).join(', ')}</span><span>${l[0].p?'하트':'기록만'}</span></div>`).join('');
+const start=d=>{if(d&&d.L)S=d;app();week();price()};const h=window.claude?.hot;h?.snapshot?.(()=>S);h?.ready?h.ready(start):start(h?.data);
+}
+</script>
+</body>
+</html>
