@@ -16,6 +16,7 @@ import '../widgets/release_notes_sheet.dart';
 import '../widgets/responsive_scaffold.dart';
 import '../widgets/tier_widgets.dart';
 import 'economy_screen.dart';
+import 'life_shell.dart';
 import 'ledger_screen.dart';
 import 'overview_screen.dart';
 import 'settings_screen.dart';
@@ -26,7 +27,10 @@ final mainTabIndexProvider = StateProvider<int>((ref) => 0);
 
 class MainShell extends ConsumerStatefulWidget {
   final Child child;
-  const MainShell({super.key, required this.child});
+
+  /// 지금 용돈 모드가 보이는지(하트 모드일 땐 뒤에 살아만 있다). 안 보이면 뒤로가기를 처리하지 않는다.
+  final bool active;
+  const MainShell({super.key, required this.child, this.active = true});
 
   @override
   ConsumerState<MainShell> createState() => _MainShellState();
@@ -38,6 +42,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   DateTime? _lastBackAt;
 
   void _handleBack() {
+    if (!widget.active) return;
     // 홈이 아니면 먼저 홈 탭으로 돌아간다(일반적인 안드로이드 동작).
     if (ref.read(mainTabIndexProvider) != 0) {
       ref.read(mainTabIndexProvider.notifier).state = 0;
@@ -173,11 +178,15 @@ class _MainShellState extends ConsumerState<MainShell> {
         children: [
           ChildAvatar(child: child, size: 36),
           const SizedBox(width: AppGap.sm),
-          Flexible(
-            child: Text('${child.name}의 용돈',
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4)),
-          ),
+          // 하트가 켜진 아이는 이름 자리에 [하트 | 용돈] 스위치가 온다.
+          if (child.heartEnabled)
+            const ModeSwitch()
+          else
+            Flexible(
+              child: Text('${child.name}의 용돈',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4)),
+            ),
           if (savingsTier != null) ...[
             const SizedBox(width: AppGap.snug),
             TierEasterEggTap(tier: savingsTier, child: TierBadge(tier: savingsTier)),
