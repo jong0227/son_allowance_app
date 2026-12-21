@@ -68,7 +68,7 @@ void main() {
   });
 
   test('아이 폰은 자기 문서만 만든다(형제·가족 공통 없음)', () async {
-    final b = await HeartSync.buildBuckets(db, onlyChildId: 'k1', includeFamily: false);
+    final b = await HeartSync.buildBuckets(db, onlyChildId: 'k1');
     expect(b.keys.toSet(), {'k1_202611', 'k1_202612', 'k1_meta'});
   });
 
@@ -82,13 +82,15 @@ void main() {
     expect((await other.select(other.heartChecks).get()).length, 3);
     expect((await other.select(other.wishes).get()).length, 2);
 
-    // 같은 내용을 다시 나누면 서명이 같다 → 다시 올리지 않는다
+    // 합친 뒤에는 서로 올릴 것이 없다 → 두 폰이 끝없이 다시 올리지 않는다
     final a = await HeartSync.buildBuckets(db);
     final c = await HeartSync.buildBuckets(other);
+    expect(c.keys.toSet(), a.keys.toSet());
     for (final id in a.keys) {
-      expect(HeartSync.signature(c[id]!['data'] as Map<String, dynamic>),
-          HeartSync.signature(a[id]!['data'] as Map<String, dynamic>),
-          reason: id);
+      final x = a[id]!['data'] as Map<String, dynamic>;
+      final y = c[id]!['data'] as Map<String, dynamic>;
+      expect(HeartSync.needsUpload(x, HeartSync.versions(y)), isFalse, reason: id);
+      expect(HeartSync.needsUpload(y, HeartSync.versions(x)), isFalse, reason: id);
     }
   });
 
@@ -128,20 +130,24 @@ void main() {
     expect(await HeartService(other).balance('k1'), 6);
   });
 
-  test('서명은 줄 순서·키 순서·1.0 같은 표기와 상관없다', () {
-    final a = {
-      'heartLedger': [
-        {'id': 'a', 'amount': 1},
-        {'id': 'b', 'amount': 2},
-      ],
-    };
-    final b = {
-      'heartLedger': [
-        {'amount': 2.0, 'id': 'b'},
-        {'amount': 1, 'id': 'a'},
-      ],
-    };
-    expect(HeartSync.signature(a), HeartSync.signature(b));
+  test('원격에 없거나 더 새로운 줄이 있을 때만 올린다', () {
+    Map<String, dynamic> doc(Map<String, String> rows) => {
+          'heartLedger': [
+            for (final e in rows.entries) <String, dynamic>{'id': e.key, 'updatedAt': e.value},
+          ],
+        };
+    final both = doc({'a': '2026-12-01T10:00:00.000', 'b': '2026-12-01T10:00:00.000'});
+    final onlyA = doc({'a': '2026-12-01T10:00:00.000'});
+    final newerA = doc({'a': '2026-12-01T11:00:00.000'});
+    expect(HeartSync.needsUpload(both, null), isTrue); // 원격 문서가 아직 없음
+    expect(HeartSync.needsUpload(both, HeartSync.versions(onlyA)), isTrue); // 다른 폰이 덮어써 b가 빠짐
+    expect(HeartSync.needsUpload(onlyA, HeartSync.versions(both)), isFalse);
+    expect(HeartSync.needsUpload(newerA, HeartSync.versions(onlyA)), isTrue);
+    expect(HeartSync.needsUpload(onlyA, HeartSync.versions(newerA)), isFalse);
+    // 다른 버전 앱이 칸을 더 붙였어도 시각이 같으면 다시 올리지 않는다
+    final extra = doc({'a': '2026-12-01T10:00:00.000'});
+    ((extra['heartLedger'] as List).first as Map)['newField'] = 1;
+    expect(HeartSync.needsUpload(onlyA, HeartSync.versions(extra)), isFalse);
   });
 
   test('날짜가 깨진 줄은 잃지 않고 meta 문서로 간다', () {

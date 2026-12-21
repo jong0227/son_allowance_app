@@ -1,4 +1,3 @@
-import 'dart:convert';
 import '../data/app_database.dart';
 import 'export_import_service.dart';
 
@@ -47,12 +46,11 @@ class HeartSync {
 
   /// 하트 표 전체를 문서별로 나눈다. 반환: docId → {childId, month, data}
   ///
-  /// [onlyChildId]가 있으면 그 아이 문서만 만든다(아이 폰은 자기 것만 올린다).
-  /// [includeFamily]가 false면 가족 공통 문서를 빼다(아이 폰은 소원 목록을 고치지 않는다).
+  /// [onlyChildId]가 있으면 그 아이 문서만 만든다. 아이 폰은 자기 것만 올리고
+  /// 가족 공통 문서(소원 목록)도 고치지 않는다.
   static Future<Map<String, Map<String, dynamic>>> buildBuckets(
     AppDatabase db, {
     String? onlyChildId,
-    bool includeFamily = true,
   }) async {
     final all = await const ExportImportService().heartToJson(db);
     final buckets = <String, Map<String, dynamic>>{};
@@ -62,8 +60,7 @@ class HeartSync {
       for (final r in rows) {
         final row = Map<String, dynamic>.from(r as Map);
         final (scope, month) = bucketOf(key, row);
-        if (onlyChildId != null && scope != onlyChildId && scope != familyScope) continue;
-        if (scope == familyScope && (!includeFamily || onlyChildId != null)) continue;
+        if (onlyChildId != null && scope != onlyChildId) continue;
         final b = buckets.putIfAbsent(
             docId(scope, month), () => {'childId': scope, 'month': month, 'data': <String, dynamic>{}});
         ((b['data'] as Map<String, dynamic>).putIfAbsent(key, () => <dynamic>[]) as List).add(row);
@@ -76,22 +73,32 @@ class HeartSync {
   static Future<void> applyBucket(AppDatabase db, Map<String, dynamic> data) =>
       const ExportImportService().applyHeartData(data, db);
 
-  /// 같은 내용이면 같은 문자열. 줄 순서·맵 키 순서는 따지지 않는다
-  /// (Firestore를 거치면 순서가 바뀔 수 있어서, 내가 올린 걸 되받았을 때 다시 올리지 않게).
-  static String signature(Map<String, dynamic> data) => jsonEncode(_canon(data));
+  /// 문서에 든 줄들의 시각: '표/id' → updatedAt
+  static Map<String, DateTime> versions(Map<String, dynamic> data) {
+    final out = <String, DateTime>{};
+    for (final key in ExportImportService.heartKeys) {
+      final rows = data[key];
+      if (rows is! List) continue;
+      for (final r in rows.whereType<Map>()) {
+        final id = r['id'];
+        if (id is! String) continue;
+        final at = r['updatedAt'];
+        out['$key/$id'] = (at is String ? DateTime.tryParse(at) : null) ??
+            DateTime.fromMillisecondsSinceEpoch(0);
+      }
+    }
+    return out;
+  }
 
-  static dynamic _canon(dynamic v) {
-    if (v is Map) {
-      final keys = v.keys.map((k) => k.toString()).toList()..sort();
-      return {for (final k in keys) k: _canon(v[k])};
-    }
-    if (v is List) {
-      final items = v.map(_canon).toList();
-      items.sort((a, b) => jsonEncode(a).compareTo(jsonEncode(b)));
-      return items;
-    }
-    // Firestore는 정수를 그대로 돌려주지만, 혹시 1.0처럼 오면 1로 맞춘다.
-    if (v is double && v == v.roundToDouble()) return v.toInt();
-    return v;
+  /// 이 폰에 **원격에 없거나 더 새로운 줄**이 있는지. 그럴 때만 올린다.
+  ///
+  /// 내용 전체를 비교하지 않는 이유: 앱 버전이 다르면 같은 줄도 칸 수가 달라서, 두 폰이
+  /// 서로 자기 것을 끝없이 다시 올리게 된다. 시각만 보면 합쳐진 뒤 반드시 멈춘다.
+  static bool needsUpload(Map<String, dynamic> local, Map<String, DateTime>? remote) {
+    if (remote == null) return true;
+    return versions(local).entries.any((e) {
+      final r = remote[e.key];
+      return r == null || e.value.isAfter(r);
+    });
   }
 }
