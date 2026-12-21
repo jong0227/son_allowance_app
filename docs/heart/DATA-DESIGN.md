@@ -9,7 +9,7 @@
 
 **구현 상태 (2026-12-21, `heart-db` 브랜치):** 표·마이그레이션·계산·소원·백업까지 만들었다.
 코드는 `lib/data/heart_tables.dart`, `lib/services/heart_calc.dart`, `lib/services/heart_service.dart`.
-아이별·월별 동기화(3-3)와 화면은 아직이다. 만들면서 바뀐 점:
+아이별·월별 동기화도 만들었다(`lib/services/heart_sync.dart`, 문서 `families/{code}/heart/{childId}_{yyyyMM}`·`{childId}_meta`·`family_meta`). 화면은 아직이다. 만들면서 바뀐 점:
 - 표 이름: `Notes`→`HeartNotes`, `Activities`→`HeartActivities`, `Seasons`→`HeartSeasons`(다른 기능과 헷갈리지 않게).
   할 일 묶음 열은 SQL 예약어를 피해 `group`→`taskGroup`. 작성자 열은 다른 표와 같게 `editedBy`.
 - `HeartDays.settledAt` 추가: 아침 지급을 끝낸 시각. 이후 그날 체크는 잠긴다.
