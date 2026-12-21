@@ -87,8 +87,12 @@ class _MainShellState extends ConsumerState<MainShell> {
         await prefs.setBool('interestNormalizedV1', true);
       }
       // 앱 시작 시 중복 프로필 정리 + 데이터 있는 프로필 자동 선택(동기화 후 self-heal)
+      // 보고 있던 아이가 정리로 지워졌을 때만 대표 프로필로 옮긴다
+      // (아이가 둘이면 대표로 자동 전환하면 안 된다 — 보고 있던 아이 화면이 바뀌어 버림).
       final primary = await db.reconcileToSingleChild(owner);
-      if (primary != null && primary != widget.child.id) {
+      if (primary != null &&
+          primary != widget.child.id &&
+          !await db.isChildAlive(widget.child.id)) {
         ref.read(selectedChildIdProvider.notifier).state = primary;
       }
       const BackupService().autoBackupIfNeeded(db, editedBy: owner);

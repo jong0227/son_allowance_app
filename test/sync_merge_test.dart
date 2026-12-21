@@ -84,4 +84,82 @@ void main() {
     final dadSummary = await dadDb.computeSummary(dadChild.id);
     expect(dadSummary['balance'], 1100);
   });
+
+  group('reconcileToSingleChild: 둘째는 지우지 않는다', () {
+    late AppDatabase db;
+    setUp(() => db = AppDatabase.forTesting(NativeDatabase.memory()));
+    tearDown(() => db.close());
+
+    Future<void> addKid(String id, String name) => db.upsertChild(
+        ChildrenCompanion.insert(id: id, name: name, weeklyAllowanceDefault: const Value(5000)));
+    Future<void> addTx(String id, String childId) => db.upsertTransaction(
+          TransactionEntriesCompanion.insert(
+            id: id,
+            childId: childId,
+            date: DateTime.now(),
+            flow: 'income',
+            category: '이월잔액',
+            amount: 1000,
+            updatedAt: Value(DateTime.now()),
+          ),
+        );
+    Future<List<String>> alive() async =>
+        (await db.allChildrenRaw()).where((c) => c.deletedAt == null).map((c) => c.id).toList();
+
+    test('이름이 다른 둘째는 기록이 하나도 없어도 남는다', () async {
+      await addKid('first', '첫째');
+      await addTx('tx1', 'first');
+      await addKid('second', '둘째');
+
+      final primary = await db.reconcileToSingleChild('엄마');
+      expect(primary, 'first');
+      expect((await alive()).toSet(), {'first', 'second'});
+
+      // 동기화가 여러 번 돌아도 그대로
+      await db.reconcileToSingleChild('아빠');
+      expect((await alive()).toSet(), {'first', 'second'});
+    });
+
+    test('같은 이름이라도 퀴즈 기록이 있으면 지우지 않는다', () async {
+      await addKid('a', '첫째');
+      await addTx('tx1', 'a');
+      await addKid('b', '첫째');
+      await db.into(db.quizAttempts).insert(QuizAttemptsCompanion.insert(
+            id: 'quiz_b_q1',
+            childId: 'b',
+            questionId: 'q1',
+            weekStart: DateTime(2026, 12, 21),
+          ));
+
+      await db.reconcileToSingleChild('엄마');
+      expect((await alive()).toSet(), {'a', 'b'});
+    });
+
+    test('같은 이름의 빈 복제본은 정리된다(앞뒤 공백 무시)', () async {
+      await addKid('a', '첫째');
+      await addTx('tx1', 'a');
+      await addKid('b', ' 첫째 ');
+      await addKid('c', '둘째');
+
+      await db.reconcileToSingleChild('엄마');
+      expect((await alive()).toSet(), {'a', 'c'});
+      expect(await db.isChildAlive('b'), false);
+    });
+
+    test('아직 지급 안 된 용돈 일정만 있는 프로필은 빈 것으로 본다', () async {
+      await addKid('a', '첫째');
+      await addTx('tx1', 'a');
+      await addKid('b', '첫째');
+      await db.into(db.allowanceSchedules).insert(AllowanceSchedulesCompanion.insert(
+            id: 'as_b',
+            childId: 'b',
+            scheduledDate: DateTime(2026, 12, 21),
+            amount: 5000,
+          ));
+      expect(await db.childDataCount('b'), 0);
+
+      await db.reconcileToSingleChild('엄마');
+      expect(await alive(), ['a']);
+    });
+  });
 }
