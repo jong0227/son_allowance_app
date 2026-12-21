@@ -5,6 +5,7 @@ import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/services/export_import_service.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
+import 'package:son_allowance_app/services/sync_service.dart';
 
 /// 2026-12-22 재검토에서 찾은 버그들의 회귀 테스트.
 void main() {
@@ -131,5 +132,14 @@ void main() {
     await send(mom, kid);
     expect(await HeartService(mom).mark('k', day), DayMark.rest);
     expect(await HeartService(kid).mark('k', day), DayMark.rest);
+  });
+
+  test('아이 폰이 가족에 들어오는 중(역할 저장 전)에도 형제 하트를 받는 범위가 되지 않는다', () {
+    const parent = (isChild: false, childId: null);
+    expect(FamilySyncService.heartScopeFor('아들', parent), (isChild: true, childId: null));
+    expect(FamilySyncService.heartScopeFor('아들', null), (isChild: true, childId: null));
+    expect(FamilySyncService.heartScopeFor('아들', (isChild: true, childId: 'k')),
+        (isChild: true, childId: 'k'));
+    expect(FamilySyncService.heartScopeFor('엄마', parent), parent);
   });
 }

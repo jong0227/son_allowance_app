@@ -20,8 +20,8 @@ final familySyncServiceProvider = Provider<FamilySyncService>((ref) {
     final s = ref.read(settingsProvider);
     return (isChild: s.isChild, childId: s.isChild ? s.deviceChildId : null);
   };
-  ref.listen(settingsProvider.select((s) => (s.isChild, s.deviceChildId)),
-      (_, __) => service.restartHeart());
+  ref.listen(settingsProvider.select((s) => (s.deviceOwner, s.deviceChildId)),
+      (_, now) => service.restartHeart(role: now.$1));
   ref.onDispose(service.dispose);
   return service;
 });
