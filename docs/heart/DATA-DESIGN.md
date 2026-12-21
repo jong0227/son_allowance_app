@@ -1,6 +1,16 @@
-# Heartcraft 데이터 설계 (DB v18 초안)
+# Heartcraft 데이터 설계 (DB v18)
 
-규칙은 [PLAN.md](PLAN.md), 지금 구조는 [SCHEMA-NOW.md](SCHEMA-NOW.md). 이 문서는 **초안**이다. 굵은 ❓는 사람이 정할 것.
+규칙은 [PLAN.md](PLAN.md), 지금 구조는 [SCHEMA-NOW.md](SCHEMA-NOW.md).
+
+**구현 상태 (2026-12-21, `heart-db` 브랜치):** 표·마이그레이션·계산·소원·백업까지 만들었다.
+코드는 `lib/data/heart_tables.dart`, `lib/services/heart_calc.dart`, `lib/services/heart_service.dart`.
+아이별·월별 동기화(3-3)와 화면은 아직이다. 만들면서 바뀐 점:
+- 표 이름: `Notes`→`HeartNotes`, `Activities`→`HeartActivities`, `Seasons`→`HeartSeasons`(다른 기능과 헷갈리지 않게).
+  할 일 묶음 열은 SQL 예약어를 피해 `group`→`taskGroup`. 작성자 열은 다른 표와 같게 `editedBy`.
+- `HeartDays.settledAt` 추가: 아침 지급을 끝낸 시각. 이후 그날 체크는 잠긴다.
+- 노력·도전도 **승인 즉시가 아니라 다음 날 아침에** 기본과 함께 준다. 지급·잠금 시점이 하나라 단순하다.
+- '전부 해냄'(+2)은 기본 말고 노력·도전이 있는 날에만. 기본만 있는 날은 '기본 넷 다'(+1)로 끝난다(기본 최대 5 유지).
+- 소원 신청 상태에 `rejected`(부모 거절) 추가.
 
 ## 0. 설계 원칙
 1. **원장이 진실.** 하트 잔액은 저장하지 않고 `HeartLedger`를 더해서 계산한다(모의 투자 InvestTrades와 같은 방식).
@@ -19,9 +29,9 @@
 | `HeartLedger` | 하트 받기·쓰기 원장 | 아래 2장 |
 | `Wishes` | 소원 목록과 가격 | uuid |
 | `WishOrders` | 소원 신청(신청 당시 이름·가격 저장) | uuid |
-| `Notes` | 칭찬 카드·자랑·고마워 한마디 | uuid |
-| `Activities` | 영어 일기·독서 기록·마음 일기·만든 것 | uuid |
-| `Seasons` | 시즌 주제(키울 마음)와 기간 | uuid |
+| `HeartNotes` | 칭찬 카드·자랑·고마워 한마디 | uuid |
+| `HeartActivities` | 영어 일기·독서 기록·마음 일기·만든 것 | uuid |
+| `HeartSeasons` | 시즌 주제(키울 마음)와 기간 | uuid |
 
 ```text
 HeartTasks   childId, group(basic|effort|challenge|power), power?(1~6), title, timeLabel?,
@@ -49,7 +59,7 @@ Seasons      childId, power(1~6), title, startedAt, endedAt?, askedAt?(바꿀지
 |---|---|---|---|
 | 기본 할 일 하나 | basic | `hg_{child}_{yyyyMMdd}_{taskId}` | 다음 날 아침, 승인된 체크마다 |
 | 기본 넷 다 | basicAll | `hb_{child}_{yyyyMMdd}` | 다음 날 아침 |
-| 노력·도전 | effort, challenge | `hg_{child}_{yyyyMMdd}_{taskId}` | 승인되면(도전은 시도에) |
+| 노력·도전 | effort, challenge | `hg_{child}_{yyyyMMdd}_{taskId}` | 다음 날 아침(도전은 시도에) |
 | 전부 해냄 | allDone | `ha_{child}_{yyyyMMdd}` | 다음 날 아침 |
 | 이번 주 5일 이상 | week | `hw_{child}_{월요일}` | 가족회의에서 부모가 |
 | 깜짝 하트 | surprise | uuid | 부모가 줄 때(칭찬 카드·활동에 붙일 수 있음) |
