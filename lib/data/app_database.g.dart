@@ -9399,26 +9399,6 @@ class $HeartTasksTable extends HeartTasks
     requiredDuringInsert: false,
     defaultValue: const Constant(127),
   );
-  static const VerificationMeta _heartsMeta = const VerificationMeta('hearts');
-  @override
-  late final GeneratedColumn<int> hearts = GeneratedColumn<int>(
-    'hearts',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
-  );
-  static const VerificationMeta _verifyMeta = const VerificationMeta('verify');
-  @override
-  late final GeneratedColumn<String> verify = GeneratedColumn<String>(
-    'verify',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('self'),
-  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -9453,18 +9433,6 @@ class $HeartTasksTable extends HeartTasks
     true,
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
-  );
-  static const VerificationMeta _fadeStepMeta = const VerificationMeta(
-    'fadeStep',
-  );
-  @override
-  late final GeneratedColumn<int> fadeStep = GeneratedColumn<int>(
-    'fade_step',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: false,
-    defaultValue: const Constant(0),
   );
   static const VerificationMeta _editedByMeta = const VerificationMeta(
     'editedBy',
@@ -9510,12 +9478,9 @@ class $HeartTasksTable extends HeartTasks
     title,
     timeLabel,
     weekdays,
-    hearts,
-    verify,
     sortOrder,
     startedAt,
     graduatedAt,
-    fadeStep,
     editedBy,
     updatedAt,
     deletedAt,
@@ -9579,18 +9544,6 @@ class $HeartTasksTable extends HeartTasks
         weekdays.isAcceptableOrUnknown(data['weekdays']!, _weekdaysMeta),
       );
     }
-    if (data.containsKey('hearts')) {
-      context.handle(
-        _heartsMeta,
-        hearts.isAcceptableOrUnknown(data['hearts']!, _heartsMeta),
-      );
-    }
-    if (data.containsKey('verify')) {
-      context.handle(
-        _verifyMeta,
-        verify.isAcceptableOrUnknown(data['verify']!, _verifyMeta),
-      );
-    }
     if (data.containsKey('sort_order')) {
       context.handle(
         _sortOrderMeta,
@@ -9610,12 +9563,6 @@ class $HeartTasksTable extends HeartTasks
           data['graduated_at']!,
           _graduatedAtMeta,
         ),
-      );
-    }
-    if (data.containsKey('fade_step')) {
-      context.handle(
-        _fadeStepMeta,
-        fadeStep.isAcceptableOrUnknown(data['fade_step']!, _fadeStepMeta),
       );
     }
     if (data.containsKey('edited_by')) {
@@ -9673,14 +9620,6 @@ class $HeartTasksTable extends HeartTasks
         DriftSqlType.int,
         data['${effectivePrefix}weekdays'],
       )!,
-      hearts: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}hearts'],
-      )!,
-      verify: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}verify'],
-      )!,
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sort_order'],
@@ -9693,10 +9632,6 @@ class $HeartTasksTable extends HeartTasks
         DriftSqlType.dateTime,
         data['${effectivePrefix}graduated_at'],
       ),
-      fadeStep: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}fade_step'],
-      )!,
       editedBy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}edited_by'],
@@ -9722,7 +9657,7 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
   final String id;
   final String childId;
 
-  /// 'basic'(기본) | 'effort'(노력) | 'challenge'(도전) | 'power'(여섯 가지 힘, 기록만)
+  /// 'basic'(기본) | 'effort'(노력) | 'challenge'(도전) | 'power'(여섯 가지 힘). 화면 묶음용.
   final String taskGroup;
 
   /// 여섯 가지 힘 중 어디에 속하는지(1~6). 없으면 null.
@@ -9734,18 +9669,13 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
 
   /// 하는 요일. 비트 0=월 … 6=일. 기본 127 = 매일.
   final int weekdays;
-  final int hearts;
-
-  /// 'self'(스스로 체크로 끝) | 'parent'(부모 승인, 하루 지나면 자동 승인)
-  final String verify;
   final int sortOrder;
 
   /// 시작일. 8~10주 지나면 "졸업할까요?"를 묻는 기준.
   final DateTime startedAt;
-  final DateTime? graduatedAt;
 
-  /// 졸업 단계: 0=그대로, 1=하트 반, 2=기록만(하트 0)
-  final int fadeStep;
+  /// 졸업한 날. 이후로는 매일 목록에서 빠진다(크게 축하하고 새 도전을 넣는다).
+  final DateTime? graduatedAt;
   final String editedBy;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -9757,12 +9687,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
     required this.title,
     this.timeLabel,
     required this.weekdays,
-    required this.hearts,
-    required this.verify,
     required this.sortOrder,
     required this.startedAt,
     this.graduatedAt,
-    required this.fadeStep,
     required this.editedBy,
     required this.updatedAt,
     this.deletedAt,
@@ -9781,14 +9708,11 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
       map['time_label'] = Variable<String>(timeLabel);
     }
     map['weekdays'] = Variable<int>(weekdays);
-    map['hearts'] = Variable<int>(hearts);
-    map['verify'] = Variable<String>(verify);
     map['sort_order'] = Variable<int>(sortOrder);
     map['started_at'] = Variable<DateTime>(startedAt);
     if (!nullToAbsent || graduatedAt != null) {
       map['graduated_at'] = Variable<DateTime>(graduatedAt);
     }
-    map['fade_step'] = Variable<int>(fadeStep);
     map['edited_by'] = Variable<String>(editedBy);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -9810,14 +9734,11 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
           ? const Value.absent()
           : Value(timeLabel),
       weekdays: Value(weekdays),
-      hearts: Value(hearts),
-      verify: Value(verify),
       sortOrder: Value(sortOrder),
       startedAt: Value(startedAt),
       graduatedAt: graduatedAt == null && nullToAbsent
           ? const Value.absent()
           : Value(graduatedAt),
-      fadeStep: Value(fadeStep),
       editedBy: Value(editedBy),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -9839,12 +9760,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
       title: serializer.fromJson<String>(json['title']),
       timeLabel: serializer.fromJson<String?>(json['timeLabel']),
       weekdays: serializer.fromJson<int>(json['weekdays']),
-      hearts: serializer.fromJson<int>(json['hearts']),
-      verify: serializer.fromJson<String>(json['verify']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       startedAt: serializer.fromJson<DateTime>(json['startedAt']),
       graduatedAt: serializer.fromJson<DateTime?>(json['graduatedAt']),
-      fadeStep: serializer.fromJson<int>(json['fadeStep']),
       editedBy: serializer.fromJson<String>(json['editedBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -9861,12 +9779,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
       'title': serializer.toJson<String>(title),
       'timeLabel': serializer.toJson<String?>(timeLabel),
       'weekdays': serializer.toJson<int>(weekdays),
-      'hearts': serializer.toJson<int>(hearts),
-      'verify': serializer.toJson<String>(verify),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'startedAt': serializer.toJson<DateTime>(startedAt),
       'graduatedAt': serializer.toJson<DateTime?>(graduatedAt),
-      'fadeStep': serializer.toJson<int>(fadeStep),
       'editedBy': serializer.toJson<String>(editedBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -9881,12 +9796,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
     String? title,
     Value<String?> timeLabel = const Value.absent(),
     int? weekdays,
-    int? hearts,
-    String? verify,
     int? sortOrder,
     DateTime? startedAt,
     Value<DateTime?> graduatedAt = const Value.absent(),
-    int? fadeStep,
     String? editedBy,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -9898,12 +9810,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
     title: title ?? this.title,
     timeLabel: timeLabel.present ? timeLabel.value : this.timeLabel,
     weekdays: weekdays ?? this.weekdays,
-    hearts: hearts ?? this.hearts,
-    verify: verify ?? this.verify,
     sortOrder: sortOrder ?? this.sortOrder,
     startedAt: startedAt ?? this.startedAt,
     graduatedAt: graduatedAt.present ? graduatedAt.value : this.graduatedAt,
-    fadeStep: fadeStep ?? this.fadeStep,
     editedBy: editedBy ?? this.editedBy,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -9917,14 +9826,11 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
       title: data.title.present ? data.title.value : this.title,
       timeLabel: data.timeLabel.present ? data.timeLabel.value : this.timeLabel,
       weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
-      hearts: data.hearts.present ? data.hearts.value : this.hearts,
-      verify: data.verify.present ? data.verify.value : this.verify,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
       graduatedAt: data.graduatedAt.present
           ? data.graduatedAt.value
           : this.graduatedAt,
-      fadeStep: data.fadeStep.present ? data.fadeStep.value : this.fadeStep,
       editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -9941,12 +9847,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
           ..write('title: $title, ')
           ..write('timeLabel: $timeLabel, ')
           ..write('weekdays: $weekdays, ')
-          ..write('hearts: $hearts, ')
-          ..write('verify: $verify, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('startedAt: $startedAt, ')
           ..write('graduatedAt: $graduatedAt, ')
-          ..write('fadeStep: $fadeStep, ')
           ..write('editedBy: $editedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -9963,12 +9866,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
     title,
     timeLabel,
     weekdays,
-    hearts,
-    verify,
     sortOrder,
     startedAt,
     graduatedAt,
-    fadeStep,
     editedBy,
     updatedAt,
     deletedAt,
@@ -9984,12 +9884,9 @@ class HeartTask extends DataClass implements Insertable<HeartTask> {
           other.title == this.title &&
           other.timeLabel == this.timeLabel &&
           other.weekdays == this.weekdays &&
-          other.hearts == this.hearts &&
-          other.verify == this.verify &&
           other.sortOrder == this.sortOrder &&
           other.startedAt == this.startedAt &&
           other.graduatedAt == this.graduatedAt &&
-          other.fadeStep == this.fadeStep &&
           other.editedBy == this.editedBy &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -10003,12 +9900,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
   final Value<String> title;
   final Value<String?> timeLabel;
   final Value<int> weekdays;
-  final Value<int> hearts;
-  final Value<String> verify;
   final Value<int> sortOrder;
   final Value<DateTime> startedAt;
   final Value<DateTime?> graduatedAt;
-  final Value<int> fadeStep;
   final Value<String> editedBy;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -10021,12 +9915,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
     this.title = const Value.absent(),
     this.timeLabel = const Value.absent(),
     this.weekdays = const Value.absent(),
-    this.hearts = const Value.absent(),
-    this.verify = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.graduatedAt = const Value.absent(),
-    this.fadeStep = const Value.absent(),
     this.editedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -10040,12 +9931,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
     required String title,
     this.timeLabel = const Value.absent(),
     this.weekdays = const Value.absent(),
-    this.hearts = const Value.absent(),
-    this.verify = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.startedAt = const Value.absent(),
     this.graduatedAt = const Value.absent(),
-    this.fadeStep = const Value.absent(),
     this.editedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -10062,12 +9950,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
     Expression<String>? title,
     Expression<String>? timeLabel,
     Expression<int>? weekdays,
-    Expression<int>? hearts,
-    Expression<String>? verify,
     Expression<int>? sortOrder,
     Expression<DateTime>? startedAt,
     Expression<DateTime>? graduatedAt,
-    Expression<int>? fadeStep,
     Expression<String>? editedBy,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -10081,12 +9966,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
       if (title != null) 'title': title,
       if (timeLabel != null) 'time_label': timeLabel,
       if (weekdays != null) 'weekdays': weekdays,
-      if (hearts != null) 'hearts': hearts,
-      if (verify != null) 'verify': verify,
       if (sortOrder != null) 'sort_order': sortOrder,
       if (startedAt != null) 'started_at': startedAt,
       if (graduatedAt != null) 'graduated_at': graduatedAt,
-      if (fadeStep != null) 'fade_step': fadeStep,
       if (editedBy != null) 'edited_by': editedBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -10102,12 +9984,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
     Value<String>? title,
     Value<String?>? timeLabel,
     Value<int>? weekdays,
-    Value<int>? hearts,
-    Value<String>? verify,
     Value<int>? sortOrder,
     Value<DateTime>? startedAt,
     Value<DateTime?>? graduatedAt,
-    Value<int>? fadeStep,
     Value<String>? editedBy,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -10121,12 +10000,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
       title: title ?? this.title,
       timeLabel: timeLabel ?? this.timeLabel,
       weekdays: weekdays ?? this.weekdays,
-      hearts: hearts ?? this.hearts,
-      verify: verify ?? this.verify,
       sortOrder: sortOrder ?? this.sortOrder,
       startedAt: startedAt ?? this.startedAt,
       graduatedAt: graduatedAt ?? this.graduatedAt,
-      fadeStep: fadeStep ?? this.fadeStep,
       editedBy: editedBy ?? this.editedBy,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -10158,12 +10034,6 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
     if (weekdays.present) {
       map['weekdays'] = Variable<int>(weekdays.value);
     }
-    if (hearts.present) {
-      map['hearts'] = Variable<int>(hearts.value);
-    }
-    if (verify.present) {
-      map['verify'] = Variable<String>(verify.value);
-    }
     if (sortOrder.present) {
       map['sort_order'] = Variable<int>(sortOrder.value);
     }
@@ -10172,9 +10042,6 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
     }
     if (graduatedAt.present) {
       map['graduated_at'] = Variable<DateTime>(graduatedAt.value);
-    }
-    if (fadeStep.present) {
-      map['fade_step'] = Variable<int>(fadeStep.value);
     }
     if (editedBy.present) {
       map['edited_by'] = Variable<String>(editedBy.value);
@@ -10201,12 +10068,9 @@ class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
           ..write('title: $title, ')
           ..write('timeLabel: $timeLabel, ')
           ..write('weekdays: $weekdays, ')
-          ..write('hearts: $hearts, ')
-          ..write('verify: $verify, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('startedAt: $startedAt, ')
           ..write('graduatedAt: $graduatedAt, ')
-          ..write('fadeStep: $fadeStep, ')
           ..write('editedBy: $editedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -10276,17 +10140,6 @@ class $HeartDaysTable extends HeartDays
     requiredDuringInsert: false,
     defaultValue: const Constant('[]'),
   );
-  static const VerificationMeta _settledAtMeta = const VerificationMeta(
-    'settledAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> settledAt = GeneratedColumn<DateTime>(
-    'settled_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
   static const VerificationMeta _editedByMeta = const VerificationMeta(
     'editedBy',
   );
@@ -10329,7 +10182,6 @@ class $HeartDaysTable extends HeartDays
     date,
     rest,
     tasksSnapshot,
-    settledAt,
     editedBy,
     updatedAt,
     deletedAt,
@@ -10382,12 +10234,6 @@ class $HeartDaysTable extends HeartDays
         ),
       );
     }
-    if (data.containsKey('settled_at')) {
-      context.handle(
-        _settledAtMeta,
-        settledAt.isAcceptableOrUnknown(data['settled_at']!, _settledAtMeta),
-      );
-    }
     if (data.containsKey('edited_by')) {
       context.handle(
         _editedByMeta,
@@ -10435,10 +10281,6 @@ class $HeartDaysTable extends HeartDays
         DriftSqlType.string,
         data['${effectivePrefix}tasks_snapshot'],
       )!,
-      settledAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}settled_at'],
-      ),
       editedBy: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}edited_by'],
@@ -10465,14 +10307,11 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
   final String childId;
   final DateTime date;
 
-  /// 아프거나 여행 가는 날. 하트도 없고 '해낸 날'에도 세지 않는다.
+  /// 아프거나 여행 가는 날. '해낸 날'에 세지 않고 회색으로도 표시하지 않는다.
   final bool rest;
 
-  /// JSON 배열: [{id, title, group, hearts, verify}]. hearts는 졸업 단계를 반영한 값.
+  /// JSON 배열: [{id, title, group}]
   final String tasksSnapshot;
-
-  /// 아침 지급을 끝낸 시각. 이후 그날 체크는 잠긴다(정정은 fix 줄로만).
-  final DateTime? settledAt;
   final String editedBy;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -10482,7 +10321,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
     required this.date,
     required this.rest,
     required this.tasksSnapshot,
-    this.settledAt,
     required this.editedBy,
     required this.updatedAt,
     this.deletedAt,
@@ -10495,9 +10333,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
     map['date'] = Variable<DateTime>(date);
     map['rest'] = Variable<bool>(rest);
     map['tasks_snapshot'] = Variable<String>(tasksSnapshot);
-    if (!nullToAbsent || settledAt != null) {
-      map['settled_at'] = Variable<DateTime>(settledAt);
-    }
     map['edited_by'] = Variable<String>(editedBy);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -10513,9 +10348,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
       date: Value(date),
       rest: Value(rest),
       tasksSnapshot: Value(tasksSnapshot),
-      settledAt: settledAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(settledAt),
       editedBy: Value(editedBy),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -10535,7 +10367,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
       date: serializer.fromJson<DateTime>(json['date']),
       rest: serializer.fromJson<bool>(json['rest']),
       tasksSnapshot: serializer.fromJson<String>(json['tasksSnapshot']),
-      settledAt: serializer.fromJson<DateTime?>(json['settledAt']),
       editedBy: serializer.fromJson<String>(json['editedBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -10550,7 +10381,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
       'date': serializer.toJson<DateTime>(date),
       'rest': serializer.toJson<bool>(rest),
       'tasksSnapshot': serializer.toJson<String>(tasksSnapshot),
-      'settledAt': serializer.toJson<DateTime?>(settledAt),
       'editedBy': serializer.toJson<String>(editedBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -10563,7 +10393,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
     DateTime? date,
     bool? rest,
     String? tasksSnapshot,
-    Value<DateTime?> settledAt = const Value.absent(),
     String? editedBy,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -10573,7 +10402,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
     date: date ?? this.date,
     rest: rest ?? this.rest,
     tasksSnapshot: tasksSnapshot ?? this.tasksSnapshot,
-    settledAt: settledAt.present ? settledAt.value : this.settledAt,
     editedBy: editedBy ?? this.editedBy,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -10587,7 +10415,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
       tasksSnapshot: data.tasksSnapshot.present
           ? data.tasksSnapshot.value
           : this.tasksSnapshot,
-      settledAt: data.settledAt.present ? data.settledAt.value : this.settledAt,
       editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -10602,7 +10429,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
           ..write('date: $date, ')
           ..write('rest: $rest, ')
           ..write('tasksSnapshot: $tasksSnapshot, ')
-          ..write('settledAt: $settledAt, ')
           ..write('editedBy: $editedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -10617,7 +10443,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
     date,
     rest,
     tasksSnapshot,
-    settledAt,
     editedBy,
     updatedAt,
     deletedAt,
@@ -10631,7 +10456,6 @@ class HeartDay extends DataClass implements Insertable<HeartDay> {
           other.date == this.date &&
           other.rest == this.rest &&
           other.tasksSnapshot == this.tasksSnapshot &&
-          other.settledAt == this.settledAt &&
           other.editedBy == this.editedBy &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -10643,7 +10467,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
   final Value<DateTime> date;
   final Value<bool> rest;
   final Value<String> tasksSnapshot;
-  final Value<DateTime?> settledAt;
   final Value<String> editedBy;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -10654,7 +10477,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
     this.date = const Value.absent(),
     this.rest = const Value.absent(),
     this.tasksSnapshot = const Value.absent(),
-    this.settledAt = const Value.absent(),
     this.editedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -10666,7 +10488,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
     required DateTime date,
     this.rest = const Value.absent(),
     this.tasksSnapshot = const Value.absent(),
-    this.settledAt = const Value.absent(),
     this.editedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -10680,7 +10501,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
     Expression<DateTime>? date,
     Expression<bool>? rest,
     Expression<String>? tasksSnapshot,
-    Expression<DateTime>? settledAt,
     Expression<String>? editedBy,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -10692,7 +10512,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
       if (date != null) 'date': date,
       if (rest != null) 'rest': rest,
       if (tasksSnapshot != null) 'tasks_snapshot': tasksSnapshot,
-      if (settledAt != null) 'settled_at': settledAt,
       if (editedBy != null) 'edited_by': editedBy,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -10706,7 +10525,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
     Value<DateTime>? date,
     Value<bool>? rest,
     Value<String>? tasksSnapshot,
-    Value<DateTime?>? settledAt,
     Value<String>? editedBy,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -10718,7 +10536,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
       date: date ?? this.date,
       rest: rest ?? this.rest,
       tasksSnapshot: tasksSnapshot ?? this.tasksSnapshot,
-      settledAt: settledAt ?? this.settledAt,
       editedBy: editedBy ?? this.editedBy,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -10744,9 +10561,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
     if (tasksSnapshot.present) {
       map['tasks_snapshot'] = Variable<String>(tasksSnapshot.value);
     }
-    if (settledAt.present) {
-      map['settled_at'] = Variable<DateTime>(settledAt.value);
-    }
     if (editedBy.present) {
       map['edited_by'] = Variable<String>(editedBy.value);
     }
@@ -10770,7 +10584,6 @@ class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
           ..write('date: $date, ')
           ..write('rest: $rest, ')
           ..write('tasksSnapshot: $tasksSnapshot, ')
-          ..write('settledAt: $settledAt, ')
           ..write('editedBy: $editedBy, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -10836,53 +10649,6 @@ class $HeartChecksTable extends HeartChecks
     requiredDuringInsert: false,
     defaultValue: currentDateAndTime,
   );
-  static const VerificationMeta _statusMeta = const VerificationMeta('status');
-  @override
-  late final GeneratedColumn<String> status = GeneratedColumn<String>(
-    'status',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    defaultValue: const Constant('done'),
-  );
-  static const VerificationMeta _decidedByMeta = const VerificationMeta(
-    'decidedBy',
-  );
-  @override
-  late final GeneratedColumn<String> decidedBy = GeneratedColumn<String>(
-    'decided_by',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _decidedAtMeta = const VerificationMeta(
-    'decidedAt',
-  );
-  @override
-  late final GeneratedColumn<DateTime> decidedAt = GeneratedColumn<DateTime>(
-    'decided_at',
-    aliasedName,
-    true,
-    type: DriftSqlType.dateTime,
-    requiredDuringInsert: false,
-  );
-  static const VerificationMeta _autoApprovedMeta = const VerificationMeta(
-    'autoApproved',
-  );
-  @override
-  late final GeneratedColumn<bool> autoApproved = GeneratedColumn<bool>(
-    'auto_approved',
-    aliasedName,
-    false,
-    type: DriftSqlType.bool,
-    requiredDuringInsert: false,
-    defaultConstraints: GeneratedColumn.constraintIsAlways(
-      'CHECK ("auto_approved" IN (0, 1))',
-    ),
-    defaultValue: const Constant(false),
-  );
   static const VerificationMeta _memoMeta = const VerificationMeta('memo');
   @override
   late final GeneratedColumn<String> memo = GeneratedColumn<String>(
@@ -10934,10 +10700,6 @@ class $HeartChecksTable extends HeartChecks
     date,
     taskId,
     checkedAt,
-    status,
-    decidedBy,
-    decidedAt,
-    autoApproved,
     memo,
     editedBy,
     updatedAt,
@@ -10988,33 +10750,6 @@ class $HeartChecksTable extends HeartChecks
       context.handle(
         _checkedAtMeta,
         checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
-      );
-    }
-    if (data.containsKey('status')) {
-      context.handle(
-        _statusMeta,
-        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
-      );
-    }
-    if (data.containsKey('decided_by')) {
-      context.handle(
-        _decidedByMeta,
-        decidedBy.isAcceptableOrUnknown(data['decided_by']!, _decidedByMeta),
-      );
-    }
-    if (data.containsKey('decided_at')) {
-      context.handle(
-        _decidedAtMeta,
-        decidedAt.isAcceptableOrUnknown(data['decided_at']!, _decidedAtMeta),
-      );
-    }
-    if (data.containsKey('auto_approved')) {
-      context.handle(
-        _autoApprovedMeta,
-        autoApproved.isAcceptableOrUnknown(
-          data['auto_approved']!,
-          _autoApprovedMeta,
-        ),
       );
     }
     if (data.containsKey('memo')) {
@@ -11070,22 +10805,6 @@ class $HeartChecksTable extends HeartChecks
         DriftSqlType.dateTime,
         data['${effectivePrefix}checked_at'],
       )!,
-      status: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}status'],
-      )!,
-      decidedBy: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}decided_by'],
-      ),
-      decidedAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.dateTime,
-        data['${effectivePrefix}decided_at'],
-      ),
-      autoApproved: attachedDatabase.typeMapping.read(
-        DriftSqlType.bool,
-        data['${effectivePrefix}auto_approved'],
-      )!,
       memo: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}memo'],
@@ -11117,12 +10836,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
   final DateTime date;
   final String taskId;
   final DateTime checkedAt;
-
-  /// 'done'(스스로 확인) | 'waiting'(부모 승인 대기) | 'approved' | 'rejected'
-  final String status;
-  final String? decidedBy;
-  final DateTime? decidedAt;
-  final bool autoApproved;
   final String? memo;
   final String editedBy;
   final DateTime updatedAt;
@@ -11133,10 +10846,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
     required this.date,
     required this.taskId,
     required this.checkedAt,
-    required this.status,
-    this.decidedBy,
-    this.decidedAt,
-    required this.autoApproved,
     this.memo,
     required this.editedBy,
     required this.updatedAt,
@@ -11150,14 +10859,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
     map['date'] = Variable<DateTime>(date);
     map['task_id'] = Variable<String>(taskId);
     map['checked_at'] = Variable<DateTime>(checkedAt);
-    map['status'] = Variable<String>(status);
-    if (!nullToAbsent || decidedBy != null) {
-      map['decided_by'] = Variable<String>(decidedBy);
-    }
-    if (!nullToAbsent || decidedAt != null) {
-      map['decided_at'] = Variable<DateTime>(decidedAt);
-    }
-    map['auto_approved'] = Variable<bool>(autoApproved);
     if (!nullToAbsent || memo != null) {
       map['memo'] = Variable<String>(memo);
     }
@@ -11176,14 +10877,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
       date: Value(date),
       taskId: Value(taskId),
       checkedAt: Value(checkedAt),
-      status: Value(status),
-      decidedBy: decidedBy == null && nullToAbsent
-          ? const Value.absent()
-          : Value(decidedBy),
-      decidedAt: decidedAt == null && nullToAbsent
-          ? const Value.absent()
-          : Value(decidedAt),
-      autoApproved: Value(autoApproved),
       memo: memo == null && nullToAbsent ? const Value.absent() : Value(memo),
       editedBy: Value(editedBy),
       updatedAt: Value(updatedAt),
@@ -11204,10 +10897,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
       date: serializer.fromJson<DateTime>(json['date']),
       taskId: serializer.fromJson<String>(json['taskId']),
       checkedAt: serializer.fromJson<DateTime>(json['checkedAt']),
-      status: serializer.fromJson<String>(json['status']),
-      decidedBy: serializer.fromJson<String?>(json['decidedBy']),
-      decidedAt: serializer.fromJson<DateTime?>(json['decidedAt']),
-      autoApproved: serializer.fromJson<bool>(json['autoApproved']),
       memo: serializer.fromJson<String?>(json['memo']),
       editedBy: serializer.fromJson<String>(json['editedBy']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
@@ -11223,10 +10912,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
       'date': serializer.toJson<DateTime>(date),
       'taskId': serializer.toJson<String>(taskId),
       'checkedAt': serializer.toJson<DateTime>(checkedAt),
-      'status': serializer.toJson<String>(status),
-      'decidedBy': serializer.toJson<String?>(decidedBy),
-      'decidedAt': serializer.toJson<DateTime?>(decidedAt),
-      'autoApproved': serializer.toJson<bool>(autoApproved),
       'memo': serializer.toJson<String?>(memo),
       'editedBy': serializer.toJson<String>(editedBy),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
@@ -11240,10 +10925,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
     DateTime? date,
     String? taskId,
     DateTime? checkedAt,
-    String? status,
-    Value<String?> decidedBy = const Value.absent(),
-    Value<DateTime?> decidedAt = const Value.absent(),
-    bool? autoApproved,
     Value<String?> memo = const Value.absent(),
     String? editedBy,
     DateTime? updatedAt,
@@ -11254,10 +10935,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
     date: date ?? this.date,
     taskId: taskId ?? this.taskId,
     checkedAt: checkedAt ?? this.checkedAt,
-    status: status ?? this.status,
-    decidedBy: decidedBy.present ? decidedBy.value : this.decidedBy,
-    decidedAt: decidedAt.present ? decidedAt.value : this.decidedAt,
-    autoApproved: autoApproved ?? this.autoApproved,
     memo: memo.present ? memo.value : this.memo,
     editedBy: editedBy ?? this.editedBy,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -11270,12 +10947,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
       date: data.date.present ? data.date.value : this.date,
       taskId: data.taskId.present ? data.taskId.value : this.taskId,
       checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
-      status: data.status.present ? data.status.value : this.status,
-      decidedBy: data.decidedBy.present ? data.decidedBy.value : this.decidedBy,
-      decidedAt: data.decidedAt.present ? data.decidedAt.value : this.decidedAt,
-      autoApproved: data.autoApproved.present
-          ? data.autoApproved.value
-          : this.autoApproved,
       memo: data.memo.present ? data.memo.value : this.memo,
       editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
@@ -11291,10 +10962,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
           ..write('date: $date, ')
           ..write('taskId: $taskId, ')
           ..write('checkedAt: $checkedAt, ')
-          ..write('status: $status, ')
-          ..write('decidedBy: $decidedBy, ')
-          ..write('decidedAt: $decidedAt, ')
-          ..write('autoApproved: $autoApproved, ')
           ..write('memo: $memo, ')
           ..write('editedBy: $editedBy, ')
           ..write('updatedAt: $updatedAt, ')
@@ -11310,10 +10977,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
     date,
     taskId,
     checkedAt,
-    status,
-    decidedBy,
-    decidedAt,
-    autoApproved,
     memo,
     editedBy,
     updatedAt,
@@ -11328,10 +10991,6 @@ class HeartCheck extends DataClass implements Insertable<HeartCheck> {
           other.date == this.date &&
           other.taskId == this.taskId &&
           other.checkedAt == this.checkedAt &&
-          other.status == this.status &&
-          other.decidedBy == this.decidedBy &&
-          other.decidedAt == this.decidedAt &&
-          other.autoApproved == this.autoApproved &&
           other.memo == this.memo &&
           other.editedBy == this.editedBy &&
           other.updatedAt == this.updatedAt &&
@@ -11344,10 +11003,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
   final Value<DateTime> date;
   final Value<String> taskId;
   final Value<DateTime> checkedAt;
-  final Value<String> status;
-  final Value<String?> decidedBy;
-  final Value<DateTime?> decidedAt;
-  final Value<bool> autoApproved;
   final Value<String?> memo;
   final Value<String> editedBy;
   final Value<DateTime> updatedAt;
@@ -11359,10 +11014,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
     this.date = const Value.absent(),
     this.taskId = const Value.absent(),
     this.checkedAt = const Value.absent(),
-    this.status = const Value.absent(),
-    this.decidedBy = const Value.absent(),
-    this.decidedAt = const Value.absent(),
-    this.autoApproved = const Value.absent(),
     this.memo = const Value.absent(),
     this.editedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -11375,10 +11026,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
     required DateTime date,
     required String taskId,
     this.checkedAt = const Value.absent(),
-    this.status = const Value.absent(),
-    this.decidedBy = const Value.absent(),
-    this.decidedAt = const Value.absent(),
-    this.autoApproved = const Value.absent(),
     this.memo = const Value.absent(),
     this.editedBy = const Value.absent(),
     this.updatedAt = const Value.absent(),
@@ -11394,10 +11041,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
     Expression<DateTime>? date,
     Expression<String>? taskId,
     Expression<DateTime>? checkedAt,
-    Expression<String>? status,
-    Expression<String>? decidedBy,
-    Expression<DateTime>? decidedAt,
-    Expression<bool>? autoApproved,
     Expression<String>? memo,
     Expression<String>? editedBy,
     Expression<DateTime>? updatedAt,
@@ -11410,10 +11053,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
       if (date != null) 'date': date,
       if (taskId != null) 'task_id': taskId,
       if (checkedAt != null) 'checked_at': checkedAt,
-      if (status != null) 'status': status,
-      if (decidedBy != null) 'decided_by': decidedBy,
-      if (decidedAt != null) 'decided_at': decidedAt,
-      if (autoApproved != null) 'auto_approved': autoApproved,
       if (memo != null) 'memo': memo,
       if (editedBy != null) 'edited_by': editedBy,
       if (updatedAt != null) 'updated_at': updatedAt,
@@ -11428,10 +11067,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
     Value<DateTime>? date,
     Value<String>? taskId,
     Value<DateTime>? checkedAt,
-    Value<String>? status,
-    Value<String?>? decidedBy,
-    Value<DateTime?>? decidedAt,
-    Value<bool>? autoApproved,
     Value<String?>? memo,
     Value<String>? editedBy,
     Value<DateTime>? updatedAt,
@@ -11444,10 +11079,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
       date: date ?? this.date,
       taskId: taskId ?? this.taskId,
       checkedAt: checkedAt ?? this.checkedAt,
-      status: status ?? this.status,
-      decidedBy: decidedBy ?? this.decidedBy,
-      decidedAt: decidedAt ?? this.decidedAt,
-      autoApproved: autoApproved ?? this.autoApproved,
       memo: memo ?? this.memo,
       editedBy: editedBy ?? this.editedBy,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -11473,18 +11104,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
     }
     if (checkedAt.present) {
       map['checked_at'] = Variable<DateTime>(checkedAt.value);
-    }
-    if (status.present) {
-      map['status'] = Variable<String>(status.value);
-    }
-    if (decidedBy.present) {
-      map['decided_by'] = Variable<String>(decidedBy.value);
-    }
-    if (decidedAt.present) {
-      map['decided_at'] = Variable<DateTime>(decidedAt.value);
-    }
-    if (autoApproved.present) {
-      map['auto_approved'] = Variable<bool>(autoApproved.value);
     }
     if (memo.present) {
       map['memo'] = Variable<String>(memo.value);
@@ -11512,10 +11131,6 @@ class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
           ..write('date: $date, ')
           ..write('taskId: $taskId, ')
           ..write('checkedAt: $checkedAt, ')
-          ..write('status: $status, ')
-          ..write('decidedBy: $decidedBy, ')
-          ..write('decidedAt: $decidedAt, ')
-          ..write('autoApproved: $autoApproved, ')
           ..write('memo: $memo, ')
           ..write('editedBy: $editedBy, ')
           ..write('updatedAt: $updatedAt, ')
@@ -11813,7 +11428,7 @@ class HeartLedgerEntry extends DataClass
   /// 'earn' | 'spend' | 'fix'
   final String kind;
 
-  /// basic | basicAll | effort | challenge | allDone | week | surprise | wish | fix
+  /// 'praise'(칭찬 카드와 함께 받은 하트) | 'wish'(소원에 씀) | 'fix'(부모 정정)
   final String source;
   final int amount;
 
@@ -13783,7 +13398,7 @@ class HeartNote extends DataClass implements Insertable<HeartNote> {
   /// 사진은 Storage에 두고 키만 남긴다.
   final String? photoKey;
 
-  /// 깜짝 하트를 같이 줬으면 그 원장 id
+  /// 칭찬 카드에 하트를 같이 줬으면 그 원장 id
   final String? ledgerId;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -20025,12 +19640,9 @@ typedef $$HeartTasksTableCreateCompanionBuilder =
       required String title,
       Value<String?> timeLabel,
       Value<int> weekdays,
-      Value<int> hearts,
-      Value<String> verify,
       Value<int> sortOrder,
       Value<DateTime> startedAt,
       Value<DateTime?> graduatedAt,
-      Value<int> fadeStep,
       Value<String> editedBy,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -20045,12 +19657,9 @@ typedef $$HeartTasksTableUpdateCompanionBuilder =
       Value<String> title,
       Value<String?> timeLabel,
       Value<int> weekdays,
-      Value<int> hearts,
-      Value<String> verify,
       Value<int> sortOrder,
       Value<DateTime> startedAt,
       Value<DateTime?> graduatedAt,
-      Value<int> fadeStep,
       Value<String> editedBy,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -20101,16 +19710,6 @@ class $$HeartTasksTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get hearts => $composableBuilder(
-    column: $table.hearts,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get verify => $composableBuilder(
-    column: $table.verify,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnFilters(column),
@@ -20123,11 +19722,6 @@ class $$HeartTasksTableFilterComposer
 
   ColumnFilters<DateTime> get graduatedAt => $composableBuilder(
     column: $table.graduatedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get fadeStep => $composableBuilder(
-    column: $table.fadeStep,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20191,16 +19785,6 @@ class $$HeartTasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get hearts => $composableBuilder(
-    column: $table.hearts,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get verify => $composableBuilder(
-    column: $table.verify,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -20213,11 +19797,6 @@ class $$HeartTasksTableOrderingComposer
 
   ColumnOrderings<DateTime> get graduatedAt => $composableBuilder(
     column: $table.graduatedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get fadeStep => $composableBuilder(
-    column: $table.fadeStep,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -20267,12 +19846,6 @@ class $$HeartTasksTableAnnotationComposer
   GeneratedColumn<int> get weekdays =>
       $composableBuilder(column: $table.weekdays, builder: (column) => column);
 
-  GeneratedColumn<int> get hearts =>
-      $composableBuilder(column: $table.hearts, builder: (column) => column);
-
-  GeneratedColumn<String> get verify =>
-      $composableBuilder(column: $table.verify, builder: (column) => column);
-
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
 
@@ -20283,9 +19856,6 @@ class $$HeartTasksTableAnnotationComposer
     column: $table.graduatedAt,
     builder: (column) => column,
   );
-
-  GeneratedColumn<int> get fadeStep =>
-      $composableBuilder(column: $table.fadeStep, builder: (column) => column);
 
   GeneratedColumn<String> get editedBy =>
       $composableBuilder(column: $table.editedBy, builder: (column) => column);
@@ -20335,12 +19905,9 @@ class $$HeartTasksTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String?> timeLabel = const Value.absent(),
                 Value<int> weekdays = const Value.absent(),
-                Value<int> hearts = const Value.absent(),
-                Value<String> verify = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<DateTime?> graduatedAt = const Value.absent(),
-                Value<int> fadeStep = const Value.absent(),
                 Value<String> editedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20353,12 +19920,9 @@ class $$HeartTasksTableTableManager
                 title: title,
                 timeLabel: timeLabel,
                 weekdays: weekdays,
-                hearts: hearts,
-                verify: verify,
                 sortOrder: sortOrder,
                 startedAt: startedAt,
                 graduatedAt: graduatedAt,
-                fadeStep: fadeStep,
                 editedBy: editedBy,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20373,12 +19937,9 @@ class $$HeartTasksTableTableManager
                 required String title,
                 Value<String?> timeLabel = const Value.absent(),
                 Value<int> weekdays = const Value.absent(),
-                Value<int> hearts = const Value.absent(),
-                Value<String> verify = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<DateTime> startedAt = const Value.absent(),
                 Value<DateTime?> graduatedAt = const Value.absent(),
-                Value<int> fadeStep = const Value.absent(),
                 Value<String> editedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20391,12 +19952,9 @@ class $$HeartTasksTableTableManager
                 title: title,
                 timeLabel: timeLabel,
                 weekdays: weekdays,
-                hearts: hearts,
-                verify: verify,
                 sortOrder: sortOrder,
                 startedAt: startedAt,
                 graduatedAt: graduatedAt,
-                fadeStep: fadeStep,
                 editedBy: editedBy,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20431,7 +19989,6 @@ typedef $$HeartDaysTableCreateCompanionBuilder =
       required DateTime date,
       Value<bool> rest,
       Value<String> tasksSnapshot,
-      Value<DateTime?> settledAt,
       Value<String> editedBy,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -20444,7 +20001,6 @@ typedef $$HeartDaysTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<bool> rest,
       Value<String> tasksSnapshot,
-      Value<DateTime?> settledAt,
       Value<String> editedBy,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -20482,11 +20038,6 @@ class $$HeartDaysTableFilterComposer
 
   ColumnFilters<String> get tasksSnapshot => $composableBuilder(
     column: $table.tasksSnapshot,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get settledAt => $composableBuilder(
-    column: $table.settledAt,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20540,11 +20091,6 @@ class $$HeartDaysTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<DateTime> get settledAt => $composableBuilder(
-    column: $table.settledAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get editedBy => $composableBuilder(
     column: $table.editedBy,
     builder: (column) => ColumnOrderings(column),
@@ -20586,9 +20132,6 @@ class $$HeartDaysTableAnnotationComposer
     column: $table.tasksSnapshot,
     builder: (column) => column,
   );
-
-  GeneratedColumn<DateTime> get settledAt =>
-      $composableBuilder(column: $table.settledAt, builder: (column) => column);
 
   GeneratedColumn<String> get editedBy =>
       $composableBuilder(column: $table.editedBy, builder: (column) => column);
@@ -20633,7 +20176,6 @@ class $$HeartDaysTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<bool> rest = const Value.absent(),
                 Value<String> tasksSnapshot = const Value.absent(),
-                Value<DateTime?> settledAt = const Value.absent(),
                 Value<String> editedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20644,7 +20186,6 @@ class $$HeartDaysTableTableManager
                 date: date,
                 rest: rest,
                 tasksSnapshot: tasksSnapshot,
-                settledAt: settledAt,
                 editedBy: editedBy,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20657,7 +20198,6 @@ class $$HeartDaysTableTableManager
                 required DateTime date,
                 Value<bool> rest = const Value.absent(),
                 Value<String> tasksSnapshot = const Value.absent(),
-                Value<DateTime?> settledAt = const Value.absent(),
                 Value<String> editedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -20668,7 +20208,6 @@ class $$HeartDaysTableTableManager
                 date: date,
                 rest: rest,
                 tasksSnapshot: tasksSnapshot,
-                settledAt: settledAt,
                 editedBy: editedBy,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -20703,10 +20242,6 @@ typedef $$HeartChecksTableCreateCompanionBuilder =
       required DateTime date,
       required String taskId,
       Value<DateTime> checkedAt,
-      Value<String> status,
-      Value<String?> decidedBy,
-      Value<DateTime?> decidedAt,
-      Value<bool> autoApproved,
       Value<String?> memo,
       Value<String> editedBy,
       Value<DateTime> updatedAt,
@@ -20720,10 +20255,6 @@ typedef $$HeartChecksTableUpdateCompanionBuilder =
       Value<DateTime> date,
       Value<String> taskId,
       Value<DateTime> checkedAt,
-      Value<String> status,
-      Value<String?> decidedBy,
-      Value<DateTime?> decidedAt,
-      Value<bool> autoApproved,
       Value<String?> memo,
       Value<String> editedBy,
       Value<DateTime> updatedAt,
@@ -20762,26 +20293,6 @@ class $$HeartChecksTableFilterComposer
 
   ColumnFilters<DateTime> get checkedAt => $composableBuilder(
     column: $table.checkedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get status => $composableBuilder(
-    column: $table.status,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get decidedBy => $composableBuilder(
-    column: $table.decidedBy,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<DateTime> get decidedAt => $composableBuilder(
-    column: $table.decidedAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<bool> get autoApproved => $composableBuilder(
-    column: $table.autoApproved,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -20840,26 +20351,6 @@ class $$HeartChecksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get status => $composableBuilder(
-    column: $table.status,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get decidedBy => $composableBuilder(
-    column: $table.decidedBy,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<DateTime> get decidedAt => $composableBuilder(
-    column: $table.decidedAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<bool> get autoApproved => $composableBuilder(
-    column: $table.autoApproved,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get memo => $composableBuilder(
     column: $table.memo,
     builder: (column) => ColumnOrderings(column),
@@ -20904,20 +20395,6 @@ class $$HeartChecksTableAnnotationComposer
 
   GeneratedColumn<DateTime> get checkedAt =>
       $composableBuilder(column: $table.checkedAt, builder: (column) => column);
-
-  GeneratedColumn<String> get status =>
-      $composableBuilder(column: $table.status, builder: (column) => column);
-
-  GeneratedColumn<String> get decidedBy =>
-      $composableBuilder(column: $table.decidedBy, builder: (column) => column);
-
-  GeneratedColumn<DateTime> get decidedAt =>
-      $composableBuilder(column: $table.decidedAt, builder: (column) => column);
-
-  GeneratedColumn<bool> get autoApproved => $composableBuilder(
-    column: $table.autoApproved,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<String> get memo =>
       $composableBuilder(column: $table.memo, builder: (column) => column);
@@ -20968,10 +20445,6 @@ class $$HeartChecksTableTableManager
                 Value<DateTime> date = const Value.absent(),
                 Value<String> taskId = const Value.absent(),
                 Value<DateTime> checkedAt = const Value.absent(),
-                Value<String> status = const Value.absent(),
-                Value<String?> decidedBy = const Value.absent(),
-                Value<DateTime?> decidedAt = const Value.absent(),
-                Value<bool> autoApproved = const Value.absent(),
                 Value<String?> memo = const Value.absent(),
                 Value<String> editedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -20983,10 +20456,6 @@ class $$HeartChecksTableTableManager
                 date: date,
                 taskId: taskId,
                 checkedAt: checkedAt,
-                status: status,
-                decidedBy: decidedBy,
-                decidedAt: decidedAt,
-                autoApproved: autoApproved,
                 memo: memo,
                 editedBy: editedBy,
                 updatedAt: updatedAt,
@@ -21000,10 +20469,6 @@ class $$HeartChecksTableTableManager
                 required DateTime date,
                 required String taskId,
                 Value<DateTime> checkedAt = const Value.absent(),
-                Value<String> status = const Value.absent(),
-                Value<String?> decidedBy = const Value.absent(),
-                Value<DateTime?> decidedAt = const Value.absent(),
-                Value<bool> autoApproved = const Value.absent(),
                 Value<String?> memo = const Value.absent(),
                 Value<String> editedBy = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
@@ -21015,10 +20480,6 @@ class $$HeartChecksTableTableManager
                 date: date,
                 taskId: taskId,
                 checkedAt: checkedAt,
-                status: status,
-                decidedBy: decidedBy,
-                decidedAt: decidedAt,
-                autoApproved: autoApproved,
                 memo: memo,
                 editedBy: editedBy,
                 updatedAt: updatedAt,

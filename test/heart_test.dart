@@ -6,11 +6,11 @@ import 'package:son_allowance_app/services/export_import_service.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 
-/// 하트 원장: 체크 → 아침 지급 → 잔액, 두 폰 병합, 소원.
+/// 하트: 할 일은 기록만, 하트는 칭찬 카드로만. 소원·정정·백업.
 void main() {
   const io = ExportImportService();
   final mon = DateTime(2026, 12, 14);
-  DateTime morningAfter(DateTime d) => DateTime(d.year, d.month, d.day + 1, 7);
+  final monNight = DateTime(2026, 12, 14, 21);
 
   late AppDatabase db;
   late HeartService hs;
@@ -21,148 +21,132 @@ void main() {
     return d;
   }
 
-  Future<void> addTask(AppDatabase d, String id, String group, int hearts,
-      {String verify = 'self', int fadeStep = 0}) =>
+  Future<void> addTask(AppDatabase d, String id,
+          {String group = 'basic', DateTime? startedAt, int weekdays = 127}) =>
       d.into(d.heartTasks).insert(HeartTasksCompanion.insert(
             id: id,
             childId: 'k',
             taskGroup: group,
             title: id,
-            hearts: Value(hearts),
-            verify: Value(verify),
-            fadeStep: Value(fadeStep),
-            startedAt: Value(DateTime(2026, 12, 1)),
+            weekdays: Value(weekdays),
+            startedAt: Value(startedAt ?? DateTime(2026, 12, 1)),
           ));
 
-  Future<void> addBasics(AppDatabase d) async {
-    await addTask(d, 'b1', 'basic', 1, verify: 'parent');
-    for (final id in ['b2', 'b3', 'b4']) {
-      await addTask(d, id, 'basic', 1);
+  Future<void> checkAll(DateTime d) async {
+    for (final t in ['b1', 'b2', 'b3', 'b4']) {
+      await hs.check('k', d, t, now: d.add(const Duration(hours: 21)));
     }
   }
 
   setUp(() async {
     db = await newDb();
     hs = HeartService(db);
-    await addBasics(db);
+    for (final id in ['b1', 'b2', 'b3', 'b4']) {
+      await addTask(db, id);
+    }
   });
   tearDown(() => db.close());
 
-  test('넷 다 체크 → 다음 날 아침 5개, 다시 불러도 그대로', () async {
-    for (final t in ['b1', 'b2', 'b3', 'b4']) {
-      await hs.check('k', mon, t);
-    }
-    expect(await hs.settleDue('k', now: DateTime(2026, 12, 14, 22)), 0, reason: '당일엔 지급 안 함');
-    expect(await hs.settleDue('k', now: morningAfter(mon)), 1);
-    expect(await hs.balance('k'), 5);
-
-    expect(await hs.settleDue('k', now: morningAfter(mon)), 0);
-    expect(await hs.balance('k'), 5);
-  });
-
-  test('체크 → 해제 → 다시 체크 → 지급: 한 번만. 지급 뒤엔 해제 불가', () async {
-    await hs.check('k', mon, 'b2');
-    await hs.uncheck('k', mon, 'b2');
-    await hs.check('k', mon, 'b2');
-    await hs.settleDue('k', now: morningAfter(mon));
-    expect(await hs.balance('k'), 1);
-
-    expect(() => hs.uncheck('k', mon, 'b2'), throwsA(isA<HeartDayLocked>()));
-    expect(() => hs.check('k', mon, 'b3'), throwsA(isA<HeartDayLocked>()));
-  });
-
-  test('해제한 체크는 하트가 없다', () async {
-    await hs.check('k', mon, 'b2');
-    await hs.check('k', mon, 'b3');
-    await hs.uncheck('k', mon, 'b3');
-    await hs.settleDue('k', now: morningAfter(mon));
-    expect(await hs.balance('k'), 1);
-  });
-
-  test('부모 승인 대기는 아침에 자동 승인, 거절은 하트 없음', () async {
-    await hs.check('k', mon, 'b1'); // 부모 확인 → waiting
-    await hs.settleDue('k', now: morningAfter(mon));
-    expect(await hs.balance('k'), 1);
-    final c = await (db.select(db.heartChecks)).getSingle();
-    expect(c.status, 'approved');
-    expect(c.autoApproved, true);
-
-    final tue = mon.add(const Duration(days: 1));
-    await hs.check('k', tue, 'b1');
-    await hs.decide('k', tue, 'b1', approve: false, by: '엄마');
-    await hs.settleDue('k', now: morningAfter(tue));
-    expect(await hs.balance('k'), 1);
-  });
-
-  test('쉼인 날은 하트 없음', () async {
-    await hs.check('k', mon, 'b2');
-    await hs.setRest('k', mon, true, by: '엄마');
-    await hs.settleDue('k', now: morningAfter(mon));
+  test('할 일을 다 체크해도 하트는 생기지 않는다(기록만)', () async {
+    await checkAll(mon);
     expect(await hs.balance('k'), 0);
+    expect(await hs.ledger('k'), isEmpty);
+    expect(await hs.mark('k', mon), DayMark.full);
   });
 
-  test('할 일을 바꿔도 이미 시작한 날의 목록과 하트는 그대로', () async {
-    await hs.check('k', mon, 'b2');
-    // 그날 체크한 뒤 부모가 할 일 하트를 3으로 바꾸고 새 할 일을 추가
-    await (db.update(db.heartTasks)..where((t) => t.id.equals('b2')))
-        .write(const HeartTasksCompanion(hearts: Value(3)));
-    await addTask(db, 'new', 'basic', 1);
-    await hs.settleDue('k', now: morningAfter(mon));
-    expect(await hs.balance('k'), 1);
+  test('이번 주 해낸 날 수: 다 한 날만, 쉼은 빼고', () async {
+    await checkAll(mon);
+    await checkAll(mon.add(const Duration(days: 1)));
+    await hs.check('k', mon.add(const Duration(days: 2)), 'b1',
+        now: DateTime(2026, 12, 16, 21)); // 일부
+    await checkAll(mon.add(const Duration(days: 3)));
+    await hs.setRest('k', mon.add(const Duration(days: 3)), true, by: '엄마');
+    expect(await hs.fullDaysInWeek('k', mon), 2);
+    expect(await hs.mark('k', mon.add(const Duration(days: 2))), DayMark.partial);
+    expect(await hs.mark('k', mon.add(const Duration(days: 4))), DayMark.none);
+  });
 
+  test('체크 → 해제 → 다시 체크하면 다시 살아난다', () async {
+    await hs.check('k', mon, 'b2', now: monNight);
+    await hs.uncheck('k', mon, 'b2', now: monNight);
+    expect(await hs.mark('k', mon), DayMark.none);
+    await hs.check('k', mon, 'b2', now: monNight);
+    expect(await hs.mark('k', mon), DayMark.partial);
+  });
+
+  test('아이는 다음 날 아침이 지나면 못 고치고, 부모는 고칠 수 있다', () async {
+    final tueNoon = DateTime(2026, 12, 15, 12);
+    expect(() => hs.check('k', mon, 'b1', now: tueNoon), throwsA(isA<HeartDayLocked>()));
+    await hs.check('k', mon, 'b1', isParent: true, by: '엄마', now: tueNoon);
+    expect(await hs.mark('k', mon), DayMark.partial);
+  });
+
+  test('할 일을 바꿔도 이미 시작한 날의 목록은 그대로', () async {
+    await hs.check('k', mon, 'b2', now: monNight);
+    await addTask(db, 'new');
     final day = await hs.ensureDay('k', mon);
     expect(DayTask.decodeList(day.tasksSnapshot).map((t) => t.id), ['b1', 'b2', 'b3', 'b4']);
   });
 
-  test('졸업 단계 2(기록만)인 할 일은 하트 0', () async {
-    await addTask(db, 'g', 'effort', 2, fadeStep: 2);
-    await hs.check('k', mon, 'g');
-    await hs.settleDue('k', now: morningAfter(mon));
-    expect(await hs.balance('k'), 0);
+  test('졸업한 할 일은 그날부터 목록에서 빠지고, 8주 지나면 졸업 후보', () async {
+    await (db.update(db.heartTasks)..where((t) => t.id.equals('b4')))
+        .write(HeartTasksCompanion(graduatedAt: Value(DateTime(2026, 12, 15))));
+    expect((await hs.tasksFor('k', mon)).map((t) => t.id), contains('b4'));
+    expect((await hs.tasksFor('k', DateTime(2026, 12, 15))).map((t) => t.id),
+        isNot(contains('b4')));
+
+    final cands = await hs.graduationCandidates('k', now: DateTime(2027, 1, 26));
+    expect(cands.map((t) => t.id).toSet(), {'b1', 'b2', 'b3'});
+    expect(await hs.graduationCandidates('k', now: DateTime(2027, 1, 25)), isEmpty);
   });
 
-  test('두 폰이 같은 날을 각자 지급하고 합쳐도 하트는 한 번만', () async {
-    final other = await newDb();
-    addTearDown(other.close);
-    await addBasics(other);
-    final hs2 = HeartService(other);
+  group('칭찬 카드와 하트', () {
+    test('하트는 칭찬 카드와 함께만 생기고, 이유가 같이 남는다', () async {
+      final noteId =
+          await hs.praise('k', message: '동생한테 장난감을 먼저 양보했어', hearts: 3, power: 6, by: '엄마');
+      expect(await hs.balance('k'), 3);
+      final note = await (db.select(db.heartNotes)..where((t) => t.id.equals(noteId))).getSingle();
+      final entry = (await hs.ledger('k')).single;
+      expect(note.ledgerId, entry.id);
+      expect(entry.refId, noteId);
+      expect(entry.reason, '동생한테 장난감을 먼저 양보했어');
+      expect(entry.source, 'praise');
+    });
 
-    for (final t in ['b1', 'b2', 'b3', 'b4']) {
-      await hs.check('k', mon, t);
-    }
-    // 아빠 폰으로 체크 기록이 넘어간 뒤 두 폰이 각자 아침 지급
-    final blob = await io.serializeAll(db, '엄마');
-    await io.applyImport(await io.previewImportData(blob, other), other);
-    await hs.settleDue('k', now: morningAfter(mon));
-    await hs2.settleDue('k', now: morningAfter(mon));
+    test('무엇을 잘했는지 없이는 하트를 줄 수 없다', () async {
+      expect(() => hs.praise('k', message: '  ', hearts: 2, by: '아빠'),
+          throwsA(isA<HeartRefused>()));
+      expect(await hs.balance('k'), 0);
+    });
 
-    // 서로 주고받기
-    final a = await io.serializeAll(db, '엄마');
-    final b = await io.serializeAll(other, '아빠');
-    await io.applyImport(await io.previewImportData(b, db), db);
-    await io.applyImport(await io.previewImportData(a, other), other);
+    test('하트 없이 칭찬 카드만 남길 수 있다', () async {
+      await hs.praise('k', message: '혼자 가방 챙겼네', by: '아빠');
+      expect(await hs.balance('k'), 0);
+      expect((await db.select(db.heartNotes).get()).length, 1);
+    });
 
-    expect(await hs.balance('k'), 5);
-    expect(await hs2.balance('k'), 5);
+    test('한도는 없고, 이번 주 준 양만 센다(안내용)', () async {
+      final wed = DateTime(2026, 12, 16, 20);
+      await hs.praise('k', message: 'a', hearts: 40, by: '아빠', now: wed);
+      await hs.praise('k', message: 'b', hearts: 30, by: '엄마', now: wed);
+      await hs.praise('k', message: 'c', hearts: 5, by: '엄마', now: DateTime(2026, 12, 21, 9));
+      expect(await hs.praiseHeartsThisWeek('k', now: wed), 70);
+      expect(await hs.balance('k'), 75);
+    });
   });
 
   group('소원', () {
     setUp(() async {
-      await db.into(db.wishes).insert(
-          WishesCompanion.insert(id: 'movie', title: '무비데이', price: 4));
-      for (final t in ['b1', 'b2', 'b3', 'b4']) {
-        await hs.check('k', mon, t);
-      }
-      await hs.settleDue('k', now: morningAfter(mon)); // 5개
+      await db.into(db.wishes).insert(WishesCompanion.insert(id: 'movie', title: '무비데이', price: 4));
+      await hs.praise('k', message: '숙제 먼저 끝냄', hearts: 5, by: '엄마');
     });
 
-    test('신청하면 바로 빠지고, 취소하면 돌아온다', () async {
+    test('신청하면 바로 빠지고, 취소하면 돌아온다(두 번은 안 됨)', () async {
       final order = await hs.requestWish('k', 'movie', by: '아들');
       expect(await hs.balance('k'), 1);
       await hs.cancelWish(order, by: '아들');
       expect(await hs.balance('k'), 5);
-      expect(() => hs.cancelWish(order, by: '아들'), throwsA(isA<HeartRefused>()),
-          reason: '두 번 돌려받으면 안 됨');
+      expect(() => hs.cancelWish(order, by: '아들'), throwsA(isA<HeartRefused>()));
     });
 
     test('거절하면 돌아오고, 들어주면 그대로 빠져 있다', () async {
@@ -175,7 +159,7 @@ void main() {
     });
 
     test('하트가 모자라면 신청할 수 없다', () async {
-      await hs.requestWish('k', 'movie', by: '아들'); // 남은 1
+      await hs.requestWish('k', 'movie', by: '아들');
       expect(() => hs.requestWish('k', 'movie', by: '아들'), throwsA(isA<HeartRefused>()));
       expect(await hs.balance('k'), 1);
     });
@@ -184,71 +168,61 @@ void main() {
       final o = await hs.requestWish('k', 'movie', by: '아들');
       await (db.update(db.wishes)..where((t) => t.id.equals('movie')))
           .write(const WishesCompanion(price: Value(50), title: Value('영화관')));
-      final order =
-          await (db.select(db.wishOrders)..where((t) => t.id.equals(o))).getSingle();
+      final order = await (db.select(db.wishOrders)..where((t) => t.id.equals(o))).getSingle();
       expect(order.titleAtOrder, '무비데이');
       expect(order.priceAtOrder, 4);
     });
   });
 
-  test('깜짝 하트는 일주일 5개까지', () async {
-    final wed = DateTime(2026, 12, 16, 20);
-    await hs.grantSurprise('k', 3, by: '아빠', now: wed);
-    await hs.grantSurprise('k', 2, by: '엄마', now: wed);
-    expect(() => hs.grantSurprise('k', 1, by: '엄마', now: wed), throwsA(isA<HeartRefused>()));
-    // 다음 주는 다시 된다
-    await hs.grantSurprise('k', 1, by: '엄마', now: DateTime(2026, 12, 21, 9));
-    expect(await hs.balance('k'), 6);
-  });
-
-  test('주간 하트: 기본을 다 한 날 5일부터, 한 번만', () async {
-    for (var i = 0; i < 4; i++) {
-      final d = mon.add(Duration(days: i));
-      for (final t in ['b1', 'b2', 'b3', 'b4']) {
-        await hs.check('k', d, t);
-      }
-    }
-    await hs.settleDue('k', now: DateTime(2026, 12, 19, 7));
-    expect(() => hs.grantWeekBonus('k', mon, by: '엄마'), throwsA(isA<HeartRefused>()));
-
-    final fri = mon.add(const Duration(days: 4));
-    for (final t in ['b1', 'b2', 'b3', 'b4']) {
-      await hs.check('k', fri, t);
-    }
-    await hs.settleDue('k', now: DateTime(2026, 12, 20, 7));
-    final before = await hs.balance('k');
-    await hs.grantWeekBonus('k', mon, by: '엄마');
-    await hs.grantWeekBonus('k', mon, by: '아빠');
-    expect(await hs.balance('k'), before + HeartRules.weekBonus);
-  });
-
-  test('정정은 이유가 있어야 하고 원래 줄은 남는다', () async {
-    await hs.check('k', mon, 'b2');
-    await hs.settleDue('k', now: morningAfter(mon));
+  test('정정은 이유가 있어야 하고 원래 줄은 남는다. 빼앗기는 칭찬으로 못 한다', () async {
+    await hs.praise('k', message: '양치 스스로', hearts: 2, by: '엄마');
+    expect(() => hs.praise('k', message: 'x', hearts: -1, by: '엄마'), throwsA(isA<HeartRefused>()));
     expect(() => hs.fix('k', -1, reason: ' ', by: '엄마'), throwsA(isA<HeartRefused>()));
-    await hs.fix('k', -1, reason: '체크를 잘못 누름', by: '엄마');
-    expect(await hs.balance('k'), 0);
+    await hs.fix('k', -1, reason: '두 번 눌렀음', by: '엄마');
+    expect(await hs.balance('k'), 1);
     expect((await hs.ledger('k')).length, 2);
   });
 
+  test('두 폰에서 기록하고 합치면 둘 다 남고 하트도 한 번씩만', () async {
+    final other = await newDb();
+    addTearDown(other.close);
+    final hs2 = HeartService(other);
+    await hs.check('k', mon, 'b1', now: monNight);
+    await hs.praise('k', message: '엄마 폰 칭찬', hearts: 2, by: '엄마');
+    for (final id in ['b1', 'b2', 'b3', 'b4']) {
+      await addTask(other, id);
+    }
+    await hs2.check('k', mon, 'b2', now: monNight);
+    await hs2.praise('k', message: '아빠 폰 칭찬', hearts: 3, by: '아빠');
+
+    for (var i = 0; i < 2; i++) {
+      final a = await io.serializeAll(db, '엄마');
+      final b = await io.serializeAll(other, '아빠');
+      await io.applyImport(await io.previewImportData(b, db), db);
+      await io.applyImport(await io.previewImportData(a, other), other);
+    }
+    expect(await hs.balance('k'), 5);
+    expect(await hs2.balance('k'), 5);
+    expect((await (db.select(db.heartChecks)).get()).map((c) => c.taskId).toSet(), {'b1', 'b2'});
+  });
+
   test('백업에는 하트가 들어가고, 가족 동기화 문서에는 안 들어간다', () async {
-    await hs.check('k', mon, 'b2');
+    await hs.check('k', mon, 'b2', now: monNight);
     final backup = await io.serializeAll(db, '엄마');
     final sync = await io.serializeAll(db, '엄마', includeHeart: false);
     for (final key in ExportImportService.heartKeys) {
       expect(backup.containsKey(key), true, reason: key);
       expect(sync.containsKey(key), false, reason: key);
     }
-    expect((backup['heartChecks'] as List).length, 1);
     expect(backup['version'], 4);
 
-    // 하트 배열이 없는 옛 백업(v3)을 가져와도 문제없다
+    // 하트 배열이 없는 옛 백업을 가져와도 문제없다
     final fresh = await newDb();
     addTearDown(fresh.close);
     await io.applyImport(await io.previewImportData(sync, fresh), fresh);
     expect(await HeartService(fresh).balance('k'), 0);
 
-    // 백업을 새 폰에 복원하면 하트 기록이 그대로
+    // 백업을 새 폰에 복원하면 기록이 그대로
     await io.applyImport(await io.previewImportData(backup, fresh), fresh);
     final restored = await (fresh.select(fresh.heartChecks)).getSingle();
     expect(restored.taskId, 'b2');

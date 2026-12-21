@@ -2,18 +2,24 @@ import 'package:drift/drift.dart';
 
 // Heartcraft(하트) 표. 설계: docs/heart/DATA-DESIGN.md (heart-plan 브랜치)
 //
+// 기본 원칙 (2026-12-21 확정)
+// - 할 일은 **기록만** 한다. 체크해도 하트가 생기지 않는다.
+// - 하트는 부모가 **칭찬 카드(무엇을 잘했는지)와 함께**만 준다. 아이는 언제 받을지 모른다.
+//   미리 정해진 보상은 스스로 하려는 마음을 깎고(Deci 1999), 예상 못 한 보상과
+//   구체적인 칭찬 말은 그렇지 않다는 근거를 따른 것(docs/heart/EDU-REVIEW.md).
+//
 // 공통 규칙
 // - 원장이 진실: 하트 잔액은 저장하지 않고 HeartLedger를 더해서 얻는다.
 // - 고정 id: 같은 일은 어느 폰에서 해도 같은 id → 동기화 병합에서 한 줄로 합쳐진다.
 // - 지우지 않고 표시: 모든 표에 updatedAt/deletedAt. 체크 해제 = deletedAt 기록.
 // - 하트는 돈과 섞지 않는다(computeSummary에 들어가지 않는다).
 
-/// 할 일 정의. 부모가 관리한다.
+/// 할 일 정의. 부모가 관리한다. 하트는 붙지 않는다(기록만).
 class HeartTasks extends Table {
   TextColumn get id => text()();
   TextColumn get childId => text()();
 
-  /// 'basic'(기본) | 'effort'(노력) | 'challenge'(도전) | 'power'(여섯 가지 힘, 기록만)
+  /// 'basic'(기본) | 'effort'(노력) | 'challenge'(도전) | 'power'(여섯 가지 힘). 화면 묶음용.
   TextColumn get taskGroup => text()();
 
   /// 여섯 가지 힘 중 어디에 속하는지(1~6). 없으면 null.
@@ -25,18 +31,13 @@ class HeartTasks extends Table {
 
   /// 하는 요일. 비트 0=월 … 6=일. 기본 127 = 매일.
   IntColumn get weekdays => integer().withDefault(const Constant(127))();
-  IntColumn get hearts => integer().withDefault(const Constant(0))();
-
-  /// 'self'(스스로 체크로 끝) | 'parent'(부모 승인, 하루 지나면 자동 승인)
-  TextColumn get verify => text().withDefault(const Constant('self'))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
 
   /// 시작일. 8~10주 지나면 "졸업할까요?"를 묻는 기준.
   DateTimeColumn get startedAt => dateTime().withDefault(currentDateAndTime)();
-  DateTimeColumn get graduatedAt => dateTime().nullable()();
 
-  /// 졸업 단계: 0=그대로, 1=하트 반, 2=기록만(하트 0)
-  IntColumn get fadeStep => integer().withDefault(const Constant(0))();
+  /// 졸업한 날. 이후로는 매일 목록에서 빠진다(크게 축하하고 새 도전을 넣는다).
+  DateTimeColumn get graduatedAt => dateTime().nullable()();
   TextColumn get editedBy => text().withDefault(const Constant(''))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -48,20 +49,17 @@ class HeartTasks extends Table {
 /// 하루 묶음. id = hd_{childId}_{yyyyMMdd}
 ///
 /// 그날의 할 일 목록을 [tasksSnapshot]에 복사해 둔다. 나중에 할 일을 바꿔도
-/// 지난 기록과 하트가 흔들리지 않게 하려는 것이다.
+/// 지난 기록(기록 격자, '이번 주 해낸 날 수')이 흔들리지 않게 하려는 것이다.
 class HeartDays extends Table {
   TextColumn get id => text()();
   TextColumn get childId => text()();
   DateTimeColumn get date => dateTime()();
 
-  /// 아프거나 여행 가는 날. 하트도 없고 '해낸 날'에도 세지 않는다.
+  /// 아프거나 여행 가는 날. '해낸 날'에 세지 않고 회색으로도 표시하지 않는다.
   BoolColumn get rest => boolean().withDefault(const Constant(false))();
 
-  /// JSON 배열: [{id, title, group, hearts, verify}]. hearts는 졸업 단계를 반영한 값.
+  /// JSON 배열: [{id, title, group}]
   TextColumn get tasksSnapshot => text().withDefault(const Constant('[]'))();
-
-  /// 아침 지급을 끝낸 시각. 이후 그날 체크는 잠긴다(정정은 fix 줄로만).
-  DateTimeColumn get settledAt => dateTime().nullable()();
   TextColumn get editedBy => text().withDefault(const Constant(''))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -77,12 +75,6 @@ class HeartChecks extends Table {
   DateTimeColumn get date => dateTime()();
   TextColumn get taskId => text()();
   DateTimeColumn get checkedAt => dateTime().withDefault(currentDateAndTime)();
-
-  /// 'done'(스스로 확인) | 'waiting'(부모 승인 대기) | 'approved' | 'rejected'
-  TextColumn get status => text().withDefault(const Constant('done'))();
-  TextColumn get decidedBy => text().nullable()();
-  DateTimeColumn get decidedAt => dateTime().nullable()();
-  BoolColumn get autoApproved => boolean().withDefault(const Constant(false))();
   TextColumn get memo => text().nullable()();
   TextColumn get editedBy => text().withDefault(const Constant(''))();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
@@ -102,7 +94,7 @@ class HeartLedger extends Table {
   /// 'earn' | 'spend' | 'fix'
   TextColumn get kind => text()();
 
-  /// basic | basicAll | effort | challenge | allDone | week | surprise | wish | fix
+  /// 'praise'(칭찬 카드와 함께 받은 하트) | 'wish'(소원에 씀) | 'fix'(부모 정정)
   TextColumn get source => text()();
   IntColumn get amount => integer()();
 
@@ -175,7 +167,7 @@ class HeartNotes extends Table {
   /// 사진은 Storage에 두고 키만 남긴다.
   TextColumn get photoKey => text().nullable()();
 
-  /// 깜짝 하트를 같이 줬으면 그 원장 id
+  /// 칭찬 카드에 하트를 같이 줬으면 그 원장 id
   TextColumn get ledgerId => text().nullable()();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -184,7 +176,7 @@ class HeartNotes extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// 아이가 앱에서 직접 하는 활동. 정해진 하트가 없다(부모가 보고 깜짝 하트).
+/// 아이가 앱에서 직접 하는 활동. 정해진 하트가 없다(부모가 보고 칭찬 카드로).
 @DataClassName('HeartActivity')
 class HeartActivities extends Table {
   TextColumn get id => text()();
