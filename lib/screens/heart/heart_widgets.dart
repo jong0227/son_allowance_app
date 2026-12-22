@@ -219,16 +219,29 @@ class PillButton extends StatelessWidget {
 }
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.title, {super.key, this.trailing});
+  const SectionTitle(this.title, {super.key, this.trailing, this.action});
   final String title;
+
+  /// 제목 바로 옆에 붙는 작은 버튼
+  final Widget? action;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(
-        child: Text(title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
-      ),
+      if (action != null) ...[
+        Text(title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+        const SizedBox(width: AppGap.sm),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(fit: BoxFit.scaleDown, child: action),
+          ),
+        ),
+      ] else
+        Expanded(
+          child: Text(title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+        ),
       ?trailing,
     ],
   );
@@ -524,7 +537,9 @@ class HeartFormPage extends StatelessWidget {
         body: SafeArea(
           child: Column(
             children: [
-              Expanded(child: HeartBody(gap: gap, children: children)),
+              Expanded(
+                child: HeartBody(gap: gap, children: children),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: ConstrainedBox(
@@ -538,6 +553,31 @@ class HeartFormPage extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// 하트 모드 바탕의 안쪽 화면(도감, 이야기 책, 추천 소원)
+class HeartSubPage extends StatelessWidget {
+  const HeartSubPage({super.key, required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: heartTheme,
+    child: Container(
+      decoration: const BoxDecoration(gradient: LifeColors.heartBackground),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: Text(title),
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
+        ),
+        body: SafeArea(child: child),
       ),
     ),
   );
@@ -558,7 +598,13 @@ Future<void> showHeartSheet(BuildContext context, Widget child) => showModalBott
     child: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.85),
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.paddingOf(c).bottom),
+        // 글을 쓰는 창에서는 키보드 위로 올라와야 한다.
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          20 + MediaQuery.paddingOf(c).bottom + MediaQuery.viewInsetsOf(c).bottom,
+        ),
         child: child,
       ),
     ),
@@ -1012,6 +1058,10 @@ class DaySheet extends ConsumerWidget {
     if (day == null) return const SizedBox(height: 120);
     final editable = !day.rest && (isParent || childCanEdit(date, DateTime.now()));
     final seen = ref.watch(seenProvider(childId))[HeartService.dayId(childId, date)];
+    final dids = [
+      for (final n in ref.watch(didsProvider(childId)))
+        if (dayOf(n.date) == dayOf(date) && (only == null || only!.no == n.power)) n,
+    ];
     final groups = [
       if (only == null) ('기본 할 일', day.basics),
       for (final p in HeartPower.values)
@@ -1043,7 +1093,7 @@ class DaySheet extends ConsumerWidget {
           Text('지난 기록은 엄마 아빠가 고칠 수 있어요.', style: sub),
         if (seen != null && only == null)
           Text('${seen.author}가 봤어요', style: lifeText(AppText.body, color: LifeColors.lav)),
-        if (groups.isEmpty)
+        if (groups.isEmpty && dids.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text('등록된 할 일이 없어요.', style: sub),
@@ -1068,6 +1118,21 @@ class DaySheet extends ConsumerWidget {
                     TickMark(day.done.contains(t.id)),
                   ],
                 ),
+              ),
+            ),
+        ],
+        if (dids.isNotEmpty) ...[
+          const SizedBox(height: AppGap.md),
+          SectionTitle('또 한 일', trailing: Text('${dids.length}', style: sub)),
+          for (final n in dids)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  PixelIcon(HeartPower.of(n.power)?.icon ?? 'day_record', size: PixelSize.sm),
+                  const SizedBox(width: AppGap.cozy),
+                  Expanded(child: Text(n.message, style: lifeText(AppText.title))),
+                ],
               ),
             ),
         ],

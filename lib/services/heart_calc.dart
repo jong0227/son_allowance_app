@@ -62,6 +62,25 @@ enum HeartPower {
   }
 }
 
+/// 아이가 적은 글에 어울리는 힘을 짐작한다. 아이가 바꿀 수 있으니 틀려도 괜찮다.
+HeartPower? guessPower(String text) {
+  const words = {
+    HeartPower.siblings: ['동생', '오빠', '언니', '누나', '형이', '형한테', '형이랑'],
+    HeartPower.first: ['먼저', '전에', '미루지'],
+    HeartPower.self: ['스스로', '혼자', '알아서'],
+    HeartPower.challenge: ['끝까지', '도전', '어려', '처음', '다시 해'],
+    HeartPower.health: ['운동', '줄넘기', '달리기', '자전거', '채소', '골고루', '스트레칭'],
+    HeartPower.others: ['도와', '도왔', '양보', '고맙', '고마', '위로', '나눠'],
+  };
+  for (final MapEntry(:key, :value) in words.entries) {
+    if (value.any(text.contains)) return key;
+  }
+  return null;
+}
+
+/// 영어 낱말 수
+int englishWords(String text) => RegExp(r"[A-Za-z]+(?:['’][A-Za-z]+)*").allMatches(text).length;
+
 /// 할 일 이름에 어울리는 픽셀 아이콘. 못 고르면 힘 아이콘, 그것도 없으면 기록장.
 String taskIcon(String title, {int? power}) {
   bool has(List<String> words) => words.any(title.contains);

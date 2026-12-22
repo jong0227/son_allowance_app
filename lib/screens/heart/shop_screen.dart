@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/wish_ideas.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
@@ -56,9 +57,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
 
   List<Widget> _wishes(List<Wish> wishes, int balance) {
     if (wishes.isEmpty) {
-      return const [
-        FoxNote(FoxFace.sleepy, '아직 소원이 없어요', body: '엄마 아빠에게 넣고 싶은 소원을 말해 봐!'),
-      ];
+      return const [FoxNote(FoxFace.sleepy, '아직 소원이 없어요', body: '엄마 아빠에게 넣고 싶은 소원을 말해 봐!')];
     }
     final goalId = ref.watch(wishGoalProvider(_id));
     final goal = wishes.where((w) => w.id == goalId).firstOrNull;
@@ -80,16 +79,9 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
                       children: [
                         Text(
                           '모으는 소원',
-                          style: lifeText(
-                            AppText.label,
-                            weight: FontWeight.w800,
-                            color: warmInk,
-                          ),
+                          style: lifeText(AppText.label, weight: FontWeight.w800, color: warmInk),
                         ),
-                        Text(
-                          goal.title,
-                          style: lifeText(AppText.titleLg, weight: FontWeight.w800),
-                        ),
+                        Text(goal.title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
                       ],
                     ),
                   ),
@@ -108,10 +100,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           ),
         )
       else
-        Text(
-          '모으고 싶은 소원을 눌러 골라 봐!',
-          style: lifeText(AppText.body, color: LifeColors.sub),
-        ),
+        Text('모으고 싶은 소원을 눌러 골라 봐!', style: lifeText(AppText.body, color: LifeColors.sub)),
       for (var i = 0; i < wishes.length; i += 2)
         IntrinsicHeight(
           child: Row(
@@ -155,8 +144,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   );
 
   List<Widget> _waiting(List<WishOrder> orders) => [
-    if (orders.isEmpty)
-      const FoxNote(FoxFace.normal, '기다리는 소원이 없어요', body: '신청한 소원은 여기에 모여요.'),
+    if (orders.isEmpty) const FoxNote(FoxFace.normal, '기다리는 소원이 없어요', body: '신청한 소원은 여기에 모여요.'),
     for (final o in orders)
       LifeCard(
         child: Row(
@@ -231,7 +219,9 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
           style: lifeText(AppText.numSm, weight: FontWeight.w800),
         ),
         const SizedBox(height: AppGap.xs),
-        Center(child: HeartCount(wish.price, size: AppText.numSm, icon: PixelSize.sm)),
+        Center(
+          child: HeartCount(wish.price, size: AppText.numSm, icon: PixelSize.sm),
+        ),
         if (coupons.isNotEmpty && !waiting) ...[
           const SizedBox(height: AppGap.md),
           Wrap(
@@ -273,9 +263,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
             ),
             if (enough && !waiting) ...[
               const SizedBox(width: AppGap.sm),
-              Expanded(
-                child: PillButton('신청하기', onPressed: _busy ? null : () => _request(wish)),
-              ),
+              Expanded(child: PillButton('신청하기', onPressed: _busy ? null : () => _request(wish))),
             ],
           ],
         ),
@@ -369,35 +357,34 @@ class HeartHistory extends ConsumerWidget {
     final ledger = ref.watch(heartLedgerProvider(childId)).valueOrNull ?? const [];
     final orders = ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const <WishOrder>[];
     final byId = {for (final o in orders) o.id: o};
-    final rows =
-        <({DateTime date, String icon, String kind, String text, int amount})>[
-          for (final e in ledger)
-            (
-              date: e.date,
-              icon: switch (e.source) {
-                'praise' => 'praise_card',
-                'wish' || 'spin' => 'ticket',
-                _ => 'day_record',
-              },
-              kind: switch (e.source) {
-                'praise' => '받은 칭찬 · ${e.editedBy}',
-                'wish' => byId[e.refId]?.status == 'done' ? '이루어진 소원' : '기다리는 소원',
-                'spin' => '하트 룰렛',
-                _ => '바로잡음 · ${e.editedBy}',
-              },
-              text: e.source == 'wish' ? byId[e.refId]?.titleAtOrder ?? '소원' : e.reason ?? '',
-              amount: e.amount,
-            ),
-          for (final o in orders)
-            if (o.status == 'cancelled' || o.status == 'rejected')
-              (
-                date: o.decidedAt ?? o.requestedAt,
-                icon: 'heart_empty',
-                kind: o.status == 'cancelled' ? '취소해서 돌아옴' : '다음에 하기로 해서 돌아옴',
-                text: '${o.titleAtOrder} (${o.priceAtOrder}개)',
-                amount: 0,
-              ),
-        ]..sort((a, b) => b.date.compareTo(a.date));
+    final rows = <({DateTime date, String icon, String kind, String text, int amount})>[
+      for (final e in ledger)
+        (
+          date: e.date,
+          icon: switch (e.source) {
+            'praise' => 'praise_card',
+            'wish' || 'spin' => 'ticket',
+            _ => 'day_record',
+          },
+          kind: switch (e.source) {
+            'praise' => '받은 칭찬 · ${e.editedBy}',
+            'wish' => byId[e.refId]?.status == 'done' ? '이루어진 소원' : '기다리는 소원',
+            'spin' => '하트 룰렛',
+            _ => '바로잡음 · ${e.editedBy}',
+          },
+          text: e.source == 'wish' ? byId[e.refId]?.titleAtOrder ?? '소원' : e.reason ?? '',
+          amount: e.amount,
+        ),
+      for (final o in orders)
+        if (o.status == 'cancelled' || o.status == 'rejected')
+          (
+            date: o.decidedAt ?? o.requestedAt,
+            icon: 'heart_empty',
+            kind: o.status == 'cancelled' ? '취소해서 돌아옴' : '다음에 하기로 해서 돌아옴',
+            text: '${o.titleAtOrder} (${o.priceAtOrder}개)',
+            amount: 0,
+          ),
+    ]..sort((a, b) => b.date.compareTo(a.date));
     if (rows.isEmpty) {
       return const FoxNote(FoxFace.normal, '아직 하트 내역이 없어요');
     }
@@ -478,10 +465,24 @@ class WishManage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        PillButton(
-          '소원 추가',
-          dark: wishes.isNotEmpty,
-          onPressed: () => openHeartPage(context, const WishPage()),
+        Row(
+          children: [
+            Expanded(
+              child: PillButton(
+                '소원 추가',
+                dark: wishes.isNotEmpty,
+                onPressed: () => openHeartPage(context, const WishPage()),
+              ),
+            ),
+            const SizedBox(width: AppGap.sm),
+            Expanded(
+              child: PillButton(
+                '추천 소원',
+                dark: false,
+                onPressed: () => openHeartPage(context, WishIdeasPage(childId: child.id)),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: AppGap.md),
         LifeCard(
@@ -508,11 +509,11 @@ class WishManage extends ConsumerWidget {
           FoxNote(
             FoxFace.encourage,
             '소원을 넣고 시작할까요?',
-            body: '책 한 권 더(10개)부터 에버랜드(500개)까지\n${HeartService.wishStarters.length}가지예요. 넣은 뒤에 고칠 수 있어요.',
+            body:
+                '책 한 권 더(10개)부터 에버랜드(500개)까지\n${HeartService.wishStarters.length}가지예요. 넣은 뒤에 고칠 수 있어요.',
             action: PillButton(
               '소원 한 번에 넣기',
-              onPressed: () =>
-                  ref.read(heartServiceProvider).addWishStarters(by: editorName(ref)),
+              onPressed: () => ref.read(heartServiceProvider).addWishStarters(by: editorName(ref)),
             ),
           )
         else ...[
@@ -551,6 +552,70 @@ class WishManage extends ConsumerWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// 추천 소원. 누르면 바로 가게에 들어가고, 다시 누르면 빠진다.
+class WishIdeasPage extends ConsumerWidget {
+  const WishIdeasPage({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wishes = ref.watch(wishesProvider(childId)).valueOrNull ?? const <Wish>[];
+    return HeartSubPage(
+      title: '추천 소원',
+      child: HeartBody(
+        gap: AppGap.md,
+        children: [
+          Text(
+            '누르면 바로 가게에 들어가요. 이름과 하트 수는 넣은 뒤에 고칠 수 있어요.',
+            style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+          ),
+          for (final (title, ideas) in wishIdeas) ...[
+            SectionTitle(title),
+            LifeCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Column(children: [for (final i in ideas) _row(context, ref, i, wishes)]),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, WidgetRef ref, WishIdea idea, List<Wish> wishes) {
+    // 부모가 같은 이름으로 직접 넣은 소원도 이미 있는 것으로 본다.
+    final have = wishes
+        .where((w) => w.id == HeartService.ideaId(idea) || w.title == idea.title)
+        .firstOrNull;
+    final service = ref.read(heartServiceProvider);
+    return Semantics(
+      checked: have != null,
+      child: InkWell(
+        onTap: () => heartTry(
+          context,
+          () => have == null
+              ? service.addIdea(idea, by: editorName(ref))
+              : service.deleteWish(have.id, by: editorName(ref)),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 11),
+          child: Row(
+            children: [
+              PixelIcon(idea.icon, size: PixelSize.sm),
+              const SizedBox(width: AppGap.cozy),
+              Expanded(
+                child: Text(idea.title, style: lifeText(AppText.title, weight: FontWeight.w700)),
+              ),
+              HeartCount(have?.price ?? idea.price),
+              const SizedBox(width: AppGap.cozy),
+              TickMark(have != null),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -602,12 +667,7 @@ class _WishPageState extends ConsumerState<WishPage> {
   }
 
   Future<void> _delete() async {
-    final yes = await heartConfirm(
-      context,
-      '소원을 지울까요?',
-      '가게에서 사라져요. 이미 신청한 소원은 그대로 남아요.',
-      '지우기',
-    );
+    final yes = await heartConfirm(context, '소원을 지울까요?', '가게에서 사라져요. 이미 신청한 소원은 그대로 남아요.', '지우기');
     if (!yes) return;
     await ref.read(heartServiceProvider).deleteWish(widget.editing!.id, by: editorName(ref));
     if (mounted) Navigator.of(context).pop();
@@ -660,8 +720,7 @@ class _WishPageState extends ConsumerState<WishPage> {
               ),
           ],
         ),
-        if (widget.editing != null)
-          PillButton('지우기', small: true, dark: false, onPressed: _delete),
+        if (widget.editing != null) PillButton('지우기', small: true, dark: false, onPressed: _delete),
       ],
     );
   }

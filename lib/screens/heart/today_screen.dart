@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
 import '../life_shell.dart';
+import 'did_sheet.dart';
 import 'heart_shell.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
@@ -245,22 +246,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (list.length > 4)
-                  Text('전체 보기  ', style: lifeText(AppText.label, color: LifeColors.sub)),
                 Text(
                   day.rest ? '쉼' : '$done / ${list.length}',
                   style: lifeText(AppText.body, weight: FontWeight.w800),
                 ),
                 if (list.isNotEmpty && !day.rest) ...[
                   const SizedBox(width: AppGap.snug),
-                  SizedBox(width: 56, child: LifeBar(done / list.length)),
+                  SizedBox(width: 40, child: LifeBar(done / list.length)),
                 ],
                 const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
               ],
             ),
           ),
+          action: _canAdd(date) ? _didButton(date) : null,
         ),
-        const SizedBox(height: AppGap.snug),
+        const SizedBox(height: AppGap.xxs),
         if (day.rest)
           _note('푹 쉬는 날이에요.')
         else if (list.isEmpty)
@@ -283,6 +283,26 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       ],
     );
   }
+
+  bool _canAdd(DateTime date) => childCanEdit(date, DateTime.now());
+
+  /// 정해 둔 할 일에 없는 일을 했을 때
+  Widget _didButton(DateTime date) => LifeCard(
+    color: LifeColors.lav,
+    radius: AppRadius.xl,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    onTap: () => showDidSheet(context, _id, date, power: _power?.no),
+    child: Text(
+      '+ 또 한 일',
+      maxLines: 1,
+      style: lifeText(AppText.label, weight: FontWeight.w800, color: Colors.white),
+    ),
+  );
+
+  List<HeartNote> _dids(DateTime date) => [
+    for (final n in ref.watch(didsProvider(_id)))
+      if (dayOf(n.date) == date) n,
+  ];
 
   Widget _note(String text) => LifeCard(
     child: Text(
@@ -513,7 +533,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           const SizedBox(height: AppGap.xs),
           Expanded(
             child: power == null
-                ? (roomy ? _overview(day) : _overviewLine(day))
+                ? (roomy ? _overview(day, date) : _overviewLine(day, date))
                 : Padding(
                     padding: const EdgeInsets.all(AppGap.xs),
                     child: power.byStory
@@ -553,15 +573,24 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   /// 힘 하나의 요약: 할 일은 '1/2'와 그 비율, 마음 셋은 이번 주 이야기 수(비율 없음)
-  ({String text, bool some, double ratio}) _stat(HeartPower p, DayView day) {
+  ({String text, bool some, double ratio}) _stat(HeartPower p, DayView day, DateTime date) {
     if (p.byStory) {
       final n = ref.watch(powerStoriesProvider((childId: _id, power: p.no))).length;
       return (text: n > 0 ? '$n개' : '들려줘', some: n > 0, ratio: 0);
     }
-    return _ratio(day.ofPower(p), day);
+    return _ratio(day.ofPower(p), day, _dids(date).where((n) => n.power == p.no).length);
   }
 
-  ({String text, bool some, double ratio}) _ratio(List<DayTask> tasks, DayView day) {
+  /// [extra]는 정해 둔 할 일 말고 더 한 일. '1/2 +1'로 보인다.
+  ({String text, bool some, double ratio}) _ratio(List<DayTask> tasks, DayView day, int extra) {
+    if (extra > 0) {
+      final base = day.rest || tasks.isEmpty ? '' : '${day.doneIn(tasks)}/${tasks.length} ';
+      return (
+        text: '$base+$extra',
+        some: true,
+        ratio: base.isEmpty ? 1 : day.doneIn(tasks) / tasks.length,
+      );
+    }
     if (day.rest) return (text: '쉼', some: false, ratio: 0);
     if (tasks.isEmpty) return (text: '–', some: false, ratio: 0);
     final done = day.doneIn(tasks);
@@ -575,11 +604,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   );
 
   /// 짧은 화면의 전체 통계: 탭 바로 아래에 힘마다 아이콘과 숫자 한 줄
-  Widget _overviewLine(DayView day) {
-    final all = _ratio([
-      for (final p in HeartPower.values)
-        if (!p.byStory) ...day.ofPower(p),
-    ], day);
+  Widget _overviewLine(DayView day, DateTime date) {
+    final all = _ratio(
+      [
+        for (final p in HeartPower.values)
+          if (!p.byStory) ...day.ofPower(p),
+      ],
+      day,
+      _dids(date).where((n) => !(HeartPower.of(n.power)?.byStory ?? false)).length,
+    );
     Widget cell(String icon, ({String text, bool some, double ratio}) s, [HeartPower? p]) =>
         Expanded(
           child: InkWell(
@@ -597,13 +630,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return Row(
       children: [
         cell('day_record', all),
-        for (final p in HeartPower.values) cell(p.icon, _stat(p, day), p),
+        for (final p in HeartPower.values) cell(p.icon, _stat(p, day, date), p),
       ],
     );
   }
 
   /// 긴 화면의 전체 통계: 이름과 막대까지. 왼쪽은 할 일 셋, 오른쪽은 마음 셋.
-  Widget _overview(DayView day) => Column(
+  Widget _overview(DayView day, DateTime date) => Column(
     children: [
       for (final (a, b) in const [
         (HeartPower.self, HeartPower.others),
@@ -614,16 +647,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(child: _overviewCell(a, day)),
-              Expanded(child: _overviewCell(b, day)),
+              Expanded(child: _overviewCell(a, day, date)),
+              Expanded(child: _overviewCell(b, day, date)),
             ],
           ),
         ),
     ],
   );
 
-  Widget _overviewCell(HeartPower p, DayView day) {
-    final s = _stat(p, day);
+  Widget _overviewCell(HeartPower p, DayView day, DateTime date) {
+    final s = _stat(p, day, date);
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.sm),
       onTap: () => setState(() => _power = p),
@@ -683,30 +716,39 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     ],
   );
 
-  Widget _powerTile(String title, Widget trailing, VoidCallback onTap) => LifeCard(
-    color: LifeColors.fog,
-    radius: AppRadius.md,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    onTap: onTap,
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            title,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: lifeText(AppText.body, weight: FontWeight.w700),
-          ),
+  Widget _powerTile(String title, Widget trailing, VoidCallback? onTap, {int lines = 1}) =>
+      LifeCard(
+        color: LifeColors.fog,
+        radius: AppRadius.md,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                maxLines: lines,
+                overflow: TextOverflow.ellipsis,
+                style: lifeText(AppText.body, weight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: AppGap.xs),
+            trailing,
+          ],
         ),
-        const SizedBox(width: AppGap.xs),
-        trailing,
-      ],
-    ),
-  );
+      );
 
   Widget _powerTasks(HeartPower p, DayView day, DateTime date) {
     final tasks = day.ofPower(p);
-    if (day.rest || tasks.isEmpty) {
+    final did = {for (final n in _dids(date)) n.message};
+    final canAdd = _canAdd(date);
+    // 전에 한 일은 두 개까지만 두고(한 번 누르면 적힌다), 그날 한 일은 모두 보여 준다.
+    final recent = ref.watch(recentDidsProvider(_id)).where((n) => n.power == p.no).toList();
+    final today = recent.where((n) => did.contains(n.message)).toList();
+    final again = canAdd
+        ? recent.where((n) => !did.contains(n.message)).take(2).toList()
+        : const <HeartNote>[];
+    if (day.rest || (tasks.isEmpty && !canAdd && today.isEmpty)) {
       return Center(
         child: Text(
           day.rest ? '푹 쉬는 날이에요.' : '이 힘에는 아직 할 일이 없어요.',
@@ -714,17 +756,41 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ),
       );
     }
-    return _pairs([
-      for (final t in tasks)
-        Semantics(
-          checked: day.done.contains(t.id),
-          child: _powerTile(
-            t.title,
-            TickMark(day.done.contains(t.id)),
-            () => toggleTask(context, ref, _id, date, t, day),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _pairs([
+          for (final t in tasks)
+            Semantics(
+              checked: day.done.contains(t.id),
+              child: _powerTile(
+                t.title,
+                TickMark(day.done.contains(t.id)),
+                () => toggleTask(context, ref, _id, date, t, day),
+              ),
+            ),
+          if (canAdd)
+            _powerTile(
+              '+ 또 한 일 적기',
+              const SizedBox(height: 22),
+              () => showDidSheet(context, _id, date, power: p.no),
+            ),
+        ]),
+        // 아이가 쓴 문장은 길어서 한 줄을 통째로 쓴다.
+        for (final n in [...today, ...again]) ...[
+          const SizedBox(height: AppGap.snug),
+          Semantics(
+            checked: did.contains(n.message),
+            child: _powerTile(
+              n.message,
+              TickMark(did.contains(n.message)),
+              canAdd ? () => toggleDid(context, ref, _id, date, n) : null,
+              lines: 2,
+            ),
           ),
-        ),
-    ]);
+        ],
+      ],
+    );
   }
 
   /// 마음 힘(마음 헤아리기·도전하기·사이좋게): 체크 대신 이번 주 이야기와 칭찬.

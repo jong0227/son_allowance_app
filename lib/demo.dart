@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'data/app_database.dart';
 import 'data/heart_prompts.dart';
+import 'data/wish_ideas.dart';
 import 'providers/database_provider.dart';
 import 'providers/settings_provider.dart';
 import 'screens/heart/heart_shell.dart';
@@ -27,10 +28,9 @@ class DemoRoot extends StatefulWidget {
   const DemoRoot({super.key, required this.prefs});
   final SharedPreferences prefs;
 
-  static Future<void> restart(BuildContext context) =>
-      context.findAncestorStateOfType<_DemoRootState>()!._restart(
-        ProviderScope.containerOf(context).read(databaseProvider),
-      );
+  static Future<void> restart(BuildContext context) => context
+      .findAncestorStateOfType<_DemoRootState>()!
+      ._restart(ProviderScope.containerOf(context).read(databaseProvider));
 
   @override
   State<DemoRoot> createState() => _DemoRootState();
@@ -160,6 +160,29 @@ Future<void> seedDemo(AppDatabase db, SharedPreferences prefs, {DateTime? now}) 
     final at = ago(9 - i);
     final id = await s.saveNote(demoChildId, kind: 'brag', message: text, by: child, now: at);
     await s.markSeen(demoChildId, id, by: '엄마', now: at);
+  }
+  // 정해 둔 할 일 말고 한 일. 한 번 눌러 다시 적는 목록과 힘 그래프를 볼 수 있게.
+  for (final (days, text, power) in const [
+    (9, '동생 숙제를 도와줬어', HeartPower.siblings),
+    (6, '게임하기 전에 방 정리 먼저 했어', HeartPower.first),
+    (4, '내 컵을 스스로 씻었어', HeartPower.self),
+    (2, '게임하기 전에 방 정리 먼저 했어', HeartPower.first),
+    (1, '할머니께 먼저 전화했어', HeartPower.others),
+  ]) {
+    await s.addDid(
+      demoChildId,
+      ago(days),
+      message: text,
+      power: power.no,
+      by: child,
+      isParent: true,
+      now: ago(days),
+    );
+  }
+  for (final idea in wishIdeas.expand((g) => g.$2)) {
+    if (const {'board', 'cookie', 'dinner'}.contains(idea.key)) {
+      await s.addIdea(idea, by: '엄마', now: ago(10));
+    }
   }
   await s.saveTask(
     demoChildId,

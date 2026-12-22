@@ -206,6 +206,52 @@ final storiesProvider = Provider.family<List<Story>, String>((ref, childId) {
   return out;
 });
 
+/// 정해 둔 할 일 말고 특별히 한 일. 새것부터.
+final didsProvider = Provider.family<List<HeartNote>, String>((ref, childId) =>
+    (ref.watch(heartNotesProvider(childId)).valueOrNull ?? const [])
+        .where((n) => n.kind == 'did')
+        .toList());
+
+/// 최근 두 달에 한 일을 같은 글끼리 한 번씩만. 새것부터(한 번 눌러 다시 적는 목록).
+final recentDidsProvider = Provider.family<List<HeartNote>, String>((ref, childId) {
+  final from = ref.watch(todayProvider).subtract(const Duration(days: 60));
+  final names = <String>{};
+  return ref
+      .watch(didsProvider(childId))
+      .where((n) => !n.date.isBefore(from) && names.add(n.message))
+      .toList();
+});
+
+/// 힘마다 무엇을 몇 번 했는지: 체크한 할 일 + 특별히 한 일 + 자랑 + 받은 칭찬
+typedef PowerTally = Map<HeartPower, Map<String, int>>;
+
+PowerTally tallyPowers(Map<DateTime, DayView> days, Iterable<HeartNote> notes) {
+  final out = <HeartPower, Map<String, int>>{};
+  void add(int? power, String what) {
+    final p = HeartPower.of(power);
+    if (p == null) return;
+    final m = out.putIfAbsent(p, () => {});
+    m[what] = (m[what] ?? 0) + 1;
+  }
+
+  for (final d in days.values) {
+    for (final t in d.tasks) {
+      if (d.done.contains(t.id)) add(t.power, t.title);
+    }
+  }
+  for (final n in notes) {
+    switch (n.kind) {
+      case 'did':
+        add(n.power, n.message);
+      case 'brag':
+        add(n.power, '이야기 남기기');
+      case 'praise':
+        add(n.power, '칭찬받기');
+    }
+  }
+  return out;
+}
+
 /// 도감에 모은 스티커 수(이야기에서 센다)
 final stickerCountProvider = Provider.family<int, String>(
     (ref, childId) => stickerCount(ref.watch(storiesProvider(childId)).map((s) => s.date)));
@@ -258,7 +304,7 @@ final powerStoriesProvider =
   return (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const [])
       .where((n) =>
           n.power == k.power &&
-          (n.kind == 'praise' || n.kind == 'brag') &&
+          (n.kind == 'praise' || n.kind == 'brag' || n.kind == 'did') &&
           !n.date.isBefore(monday))
       .toList();
 });

@@ -286,10 +286,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
           decoration: const InputDecoration(hintText: '예) 준비물 챙기기', counterText: ''),
         ),
         Text('어디에 넣을까요? (안 고르면 기본 할 일)', style: head),
-        PowerPicker(
-          value: _power,
-          onChanged: (v) => setState(() => _power = v),
-        ),
+        PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
         if (HeartPower.of(_power)?.byStory ?? false)
           Text(
             '마음에 관한 일이라 체크 칸이 없어요. 아이가 ‘해 봤어’를 누르고 어땠는지 이야기로 남겨요.',

@@ -2,6 +2,7 @@ import 'dart:math' show Random, min;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
+import '../data/wish_ideas.dart';
 import 'heart_calc.dart';
 
 /// 아이가 고칠 수 있는 때가 지난 기록을 고치려 할 때.
@@ -370,6 +371,45 @@ class HeartService {
     return newId;
   }
 
+  /// 정해 둔 할 일 말고 그날 한 일. 같은 날 같은 일은 한 줄만 남는다.
+  Future<String> addDid(String childId, DateTime date,
+      {required String message,
+      int? power,
+      required String by,
+      bool isParent = false,
+      DateTime? now}) {
+    final text = message.trim();
+    if (text.isEmpty) throw HeartRefused('무엇을 했는지 적어 주세요.');
+    _assertCanEdit(date, isParent: isParent, now: now);
+    final at = now ?? DateTime.now();
+    final day = dayOf(date);
+    return db.transaction(() async {
+      final same = await (db.select(db.heartNotes)
+            ..where((n) =>
+                n.childId.equals(childId) &
+                n.kind.equals('did') &
+                n.message.equals(text) &
+                n.deletedAt.isNull()))
+          .get();
+      for (final n in same) {
+        if (dayOf(n.date) == day) return n.id;
+      }
+      return saveNote(childId,
+          kind: 'did',
+          message: text,
+          power: power,
+          by: by,
+          // 어제 일을 오늘 적으면 어제 저녁으로 남긴다.
+          now: dayOf(at) == day ? at : DateTime(day.year, day.month, day.day, 20));
+    });
+  }
+
+  Future<void> removeDid(String id, {DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return (db.update(db.heartNotes)..where((n) => n.id.equals(id) & n.kind.equals('did')))
+        .write(HeartNotesCompanion(deletedAt: Value(at), updatedAt: Value(at)));
+  }
+
   static String seenId(String targetId) => 'hs_$targetId';
 
   /// 부모의 '봤어요'. 하트가 없다. [targetId]는 이야기 id 또는 하루([dayId]).
@@ -519,6 +559,22 @@ class HeartService {
       }
     });
   }
+
+  static String ideaId(WishIdea idea) => 'wi_r_${idea.key}';
+
+  /// 추천 소원 넣기. id가 고정이라 두 부모가 각자 눌러도 한 개만 생긴다.
+  Future<void> addIdea(WishIdea idea, {required String by, DateTime? now}) =>
+      db.into(db.wishes).insertOnConflictUpdate(WishesCompanion.insert(
+            id: ideaId(idea),
+            title: idea.title,
+            price: idea.price,
+            icon: Value(idea.icon),
+            sortOrder: const Value(50),
+            enabled: const Value(true),
+            editedBy: Value(by),
+            updatedAt: Value(now ?? DateTime.now()),
+            deletedAt: const Value(null),
+          ));
 
   /// 소원 추가([id] 없음) 또는 수정. 이미 신청한 소원의 이름·가격은 바뀌지 않는다.
   Future<String> saveWish(

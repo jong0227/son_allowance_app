@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 import 'sticker_screen.dart';
+import 'story_book.dart';
 
 /// 아이 '이야기': 글 활동, 자랑, 할 일 제안. 하트는 붙지 않는다.
 class StoryScreen extends ConsumerWidget {
@@ -141,19 +142,28 @@ class StoryScreen extends ConsumerWidget {
               style: lifeText(AppText.body, color: LifeColors.sub),
             ),
           )
-        else
+        else ...[
           LifeCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
             child: Column(
               children: [
-                for (final s in stories.take(50))
+                for (final (i, s) in stories.take(5).indexed)
                   StoryLine(
                     s,
-                    onTap: () => showHeartSheet(context, _StoryView(childId: child.id, id: s.id)),
+                    onTap: () => openHeartPage(
+                      context,
+                      StoryReadPage(
+                        childId: child.id,
+                        ids: [for (final x in stories) x.id],
+                        start: i,
+                      ),
+                    ),
                   ),
               ],
             ),
           ),
+          StoryBookCard(childId: child.id),
+        ],
       ],
     );
   }
@@ -215,52 +225,6 @@ class StoryLine extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 남긴 이야기 다시 보기 + 부모의 답
-class _StoryView extends ConsumerWidget {
-  const _StoryView({required this.childId, required this.id});
-  final String childId;
-  final String id;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(storiesProvider(childId)).where((s) => s.id == id).firstOrNull;
-    if (s == null) return const SizedBox(height: 80);
-    final seen = s.seen;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(s.kind.label, style: lifeText(AppText.heading, weight: FontWeight.w800)),
-        Text(dayLabel(s.date), style: lifeText(AppText.body, color: LifeColors.sub)),
-        const SizedBox(height: AppGap.md),
-        StoryText(s),
-        const SizedBox(height: AppGap.md),
-        if (seen != null)
-          LifeCard(
-            color: LifeColors.warm,
-            child: Text(
-              seen.message.isEmpty ? '${seen.author}가 봤어요' : '${seen.author}: ${seen.message}',
-              style: lifeText(AppText.title, weight: FontWeight.w700),
-            ),
-          )
-        else
-          PillButton(
-            '고치기',
-            dark: false,
-            onPressed: () {
-              final nav = Navigator.of(context);
-              nav.pop();
-              nav.push(
-                MaterialPageRoute<void>(
-                  builder: (_) => StoryPage(childId: childId, kind: s.kind, editing: s),
-                ),
-              );
-            },
-          ),
-      ],
     );
   }
 }

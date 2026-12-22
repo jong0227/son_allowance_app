@@ -159,6 +159,7 @@ class HeartNotes extends Table {
   TextColumn get author => text()();
 
   /// 'praise'(칭찬 카드) | 'brag'(자랑) | 'suggest'(할 일 제안) | 'thanks'(고마워)
+  /// | 'did'(정해 둔 할 일 말고 그날 특별히 한 일. 이야기·스티커로 세지 않는다)
   /// | 'seen'(부모의 '봤어요'. id = hs_{대상 id}, message = 답장 글, 없으면 빈 글)
   TextColumn get kind => text()();
   IntColumn get power => integer().nullable()();

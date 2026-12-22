@@ -9,7 +9,7 @@
 
 - **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18). v1.34.0은 **시험판(pre-release)**으로만 올렸다.
   시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식은 **1.34.1 이상**으로 올려야 시험판 폰에도 알림이 간다.
-  - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[하트 | 용돈]` 스위치가 나온다.
+  - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[Heart | Money]` 스위치가 나온다.
   - 원칙: **할 일은 기록만, 하트는 부모의 칭찬 카드로만** 생긴다(`HeartService.praise`).
     마음 헤아리기·도전하기·사이좋게는 체크하지 않고 이야기·칭찬 수만 보여 준다.
     부모가 이 셋에 할 일을 넣으면 아이에게는 체크 칸 대신 '해 봤어'(이야기 쓰기)로 나온다.
@@ -21,6 +21,11 @@
   - **하트 룰렛**(`roulette_screen.dart`, `HeartService.spin`): 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지 않게 할 것.
     부모가 켜야 나온다. 꽝 없음·같은 확률·일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
+  - **또 한 일**(`did_sheet.dart`): 정해 둔 할 일 말고 한 일은 `HeartNotes` kind `'did'`로 남긴다(새 표 없음).
+    최근 두 달 것이 목록에 나와 한 번 누르면 다시 적힌다. 하트·스티커로 세지 않는다(누르기만 하면 되는 일이라서).
+  - **내 기록 그래프**(`growth_card.dart`): 할 일 해낸 비율 + 힘마다 쓴 횟수(`tallyPowers`). 견주는 상대는 지난번의 나뿐이다.
+  - **이야기 책**(`story_book.dart`): 종류별·낱말 찾기·책장·넘겨 읽기. 아이와 부모가 같이 쓴다.
+  - **추천 소원**(`data/wish_ideas.dart`): 소원 id가 `wi_r_{key}`라 **key를 바꾸지 말 것**.
   - 화면 `lib/screens/heart/`, 규칙 `heart_service.dart`·`heart_calc.dart`, 동기화 `heart_sync.dart`,
     표 `lib/data/heart_tables.dart`. 아이 오늘 화면은 360×740에서 스크롤이 없고, 긴 폰에서는 마지막 칸이 바닥까지 늘어난다(테스트 있음).
   - 설계 문서는 **`heart-plan` 브랜치의 `docs/heart/`** (PLAN, ROADMAP, SECURITY 등).
