@@ -19,7 +19,7 @@ class NotificationService {
       // 기본 로케이션으로 폴백
     }
 
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidInit = AndroidInitializationSettings('ic_notify');
     const initSettings = InitializationSettings(android: androidInit);
     await _plugin.initialize(initSettings);
 
