@@ -1,0 +1,345 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/app_database.dart';
+import '../../providers/heart_provider.dart';
+import '../../services/heart_calc.dart';
+import '../../services/heart_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/life_art.dart';
+import 'heart_widgets.dart';
+import 'praise_screen.dart';
+
+/// 부모 '할 일 관리'
+class TasksScreen extends ConsumerWidget {
+  const TasksScreen({super.key, required this.child});
+  final Child child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(heartTasksProvider(child.id)).valueOrNull;
+    if (all == null) return const SizedBox.shrink();
+    final live = all.where((t) => t.graduatedAt == null).toList();
+    final graduated = all.where((t) => t.graduatedAt != null).toList();
+    final ready = ref.watch(graduationCandidatesProvider(child.id)).valueOrNull ?? const [];
+    void edit([HeartTask? t]) => openHeartPage(context, TaskPage(childId: child.id, editing: t));
+
+    return HeartBody(
+      gap: AppGap.md,
+      children: [
+        HeartParentHeader(title: '할 일 관리', child: child),
+        if (all.isEmpty)
+          FoxNote(
+            FoxFace.encourage,
+            '기본 할 일을 넣고 시작할까요?',
+            body: '밥, 가방, 방 정리, 양치 등 ${HeartService.starters.length}가지예요.\n넣은 뒤에 고치거나 지울 수 있어요.',
+            action: PillButton(
+              '한 번에 넣기',
+              onPressed: () =>
+                  ref.read(heartServiceProvider).addStarters(child.id, by: editorName(ref)),
+            ),
+          ),
+        for (final t in ready) _Graduate(task: t),
+        if (live.isNotEmpty) ...[
+          _group(context, '기본 할 일', live.where((t) => t.taskGroup != 'power').toList(), edit),
+          for (final p in HeartPower.values.where((p) => !p.byStory))
+            _group(
+              context,
+              p.title,
+              live.where((t) => t.taskGroup == 'power' && t.power == p.no).toList(),
+              edit,
+            ),
+          Text(
+            '마음 헤아리기 · 도전하기 · 사이좋게는 할 일로 체크하지 않아요. 이야기와 칭찬으로 남겨요.',
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
+        ],
+        PillButton('할 일 추가', dark: all.isNotEmpty, onPressed: edit),
+        if (graduated.isNotEmpty)
+          _group(context, '졸업한 할 일 ${graduated.length}개', graduated, null),
+      ],
+    );
+  }
+
+  Widget _group(
+    BuildContext context,
+    String title,
+    List<HeartTask> tasks,
+    void Function(HeartTask)? onTap,
+  ) {
+    if (tasks.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(title),
+        const SizedBox(height: AppGap.sm),
+        LifeCard(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+          child: Column(
+            children: [
+              for (final t in tasks)
+                InkWell(
+                  onTap: onTap == null ? null : () => onTap(t),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    child: Row(
+                      children: [
+                        PixelIcon(taskIcon(t.title, power: t.power), size: PixelSize.sm),
+                        const SizedBox(width: AppGap.cozy),
+                        Expanded(
+                          child: Text(
+                            t.title,
+                            style: lifeText(AppText.title, weight: FontWeight.w700),
+                          ),
+                        ),
+                        Text(
+                          [?t.timeLabel, if (onTap != null) weekdaysLabel(t.weekdays)].join(' · '),
+                          style: lifeText(AppText.label, color: LifeColors.sub),
+                        ),
+                        if (onTap != null)
+                          const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String weekdaysLabel(int bits) => switch (bits & 127) {
+  127 => '매일',
+  31 => '평일',
+  96 => '주말',
+  final b => [
+    for (var i = 0; i < 7; i++)
+      if (b & (1 << i) != 0) weekdayNames[i],
+  ].join(' '),
+};
+
+/// 오래 잘 해 온 할 일을 졸업시킬지 묻는다.
+class _Graduate extends ConsumerWidget {
+  const _Graduate({required this.task});
+  final HeartTask task;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LifeCard(
+    color: LifeColors.warm,
+    child: Row(
+      children: [
+        const Fox(FoxFace.cheer, size: 48),
+        const SizedBox(width: AppGap.cozy),
+        Expanded(
+          child: Text(
+            '‘${task.title}’,\n이제 졸업할까요?',
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+          ),
+        ),
+        PillButton('졸업', small: true, onPressed: () => graduate(context, ref, task)),
+      ],
+    ),
+  );
+}
+
+Future<bool> _confirm(BuildContext context, String title, String body, String yes) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => Theme(
+        data: heartTheme,
+        child: AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+          ],
+        ),
+      ),
+    ) ??
+    false;
+
+Future<bool> graduate(BuildContext context, WidgetRef ref, HeartTask task) async {
+  final yes = await _confirm(
+    context,
+    '‘${task.title}’ 졸업',
+    '매일 목록에서 빠지고, 아이에게 축하 카드가 가요.',
+    '졸업시키기',
+  );
+  if (!yes) return false;
+  await ref.read(heartServiceProvider).graduateTask(task, by: editorName(ref));
+  return true;
+}
+
+/// 할 일 추가·수정
+class TaskPage extends ConsumerStatefulWidget {
+  const TaskPage({super.key, required this.childId, this.editing, this.title, this.suggestionId});
+  final String childId;
+  final HeartTask? editing;
+
+  /// 아이의 제안에서 왔을 때 미리 채울 이름과 그 제안
+  final String? title;
+  final String? suggestionId;
+
+  @override
+  ConsumerState<TaskPage> createState() => _TaskPageState();
+}
+
+class _TaskPageState extends ConsumerState<TaskPage> {
+  late final _title = TextEditingController(text: widget.editing?.title ?? widget.title);
+  late int? _power = widget.editing?.power;
+  late int _days = widget.editing?.weekdays ?? 127;
+  late String? _time = widget.editing?.timeLabel;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _title.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    final service = ref.read(heartServiceProvider);
+    final by = editorName(ref);
+    final ok = await heartTry(context, () async {
+      await service.saveTask(
+        widget.childId,
+        id: widget.editing?.id,
+        title: _title.text,
+        power: _power,
+        timeLabel: _time,
+        weekdays: _days,
+        by: by,
+      );
+      if (widget.suggestionId case final id?) {
+        await service.markSeen(widget.childId, id, reply: '좋은 생각이야! 할 일에 넣었어.', by: by);
+      }
+    });
+    if (!mounted) return;
+    if (!ok) return setState(() => _busy = false);
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _pickTime() async {
+    final parts = (_time ?? '20:30').split(':');
+    final t = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: int.tryParse(parts.first) ?? 20,
+        minute: parts.length > 1 ? int.tryParse(parts[1]) ?? 30 : 30,
+      ),
+    );
+    if (t == null || !mounted) return;
+    setState(
+      () => _time = '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}',
+    );
+  }
+
+  Future<void> _delete() async {
+    final yes = await _confirm(
+      context,
+      '할 일을 지울까요?',
+      '앞으로 목록에 나오지 않아요. 지난 기록은 그대로 남아요.',
+      '지우기',
+    );
+    if (!yes) return;
+    await ref.read(heartServiceProvider).deleteTask(widget.editing!.id, by: editorName(ref));
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.editing;
+    final head = lifeText(AppText.title, weight: FontWeight.w800);
+    return HeartFormPage(
+      title: editing == null ? '할 일 추가' : '할 일 고치기',
+      action: editing == null ? '추가' : '저장',
+      dirty: _title.text.trim() != (editing?.title ?? widget.title ?? '').trim(),
+      onAction: _busy || _title.text.trim().isEmpty || _days == 0 ? null : _save,
+      children: [
+        TextField(
+          controller: _title,
+          maxLength: 40,
+          style: lifeText(AppText.titleLg),
+          decoration: const InputDecoration(hintText: '예) 준비물 챙기기', counterText: ''),
+        ),
+        Text('어디에 넣을까요? (안 고르면 기본 할 일)', style: head),
+        PowerPicker(
+          value: _power,
+          options: HeartPower.values.where((p) => !p.byStory).toList(),
+          onChanged: (v) => setState(() => _power = v),
+        ),
+        Text('요일', style: head),
+        Row(
+          children: [
+            for (var i = 0; i < 7; i++) ...[
+              if (i > 0) const SizedBox(width: AppGap.xs),
+              Expanded(
+                child: Semantics(
+                  selected: _days & (1 << i) != 0,
+                  button: true,
+                  child: LifeCard(
+                    radius: AppRadius.md,
+                    color: _days & (1 << i) != 0 ? LifeColors.ink : LifeColors.fog,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    onTap: () => setState(() => _days ^= 1 << i),
+                    child: Text(
+                      weekdayNames[i],
+                      textAlign: TextAlign.center,
+                      style: lifeText(
+                        AppText.bodyLg,
+                        weight: FontWeight.w700,
+                        color: _days & (1 << i) != 0 ? Colors.white : LifeColors.sub,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        Row(
+          children: [
+            Expanded(child: Text('시간 표시 (알림은 울리지 않아요)', style: head)),
+            if (_time != null)
+              IconButton(
+                tooltip: '시간 지우기',
+                onPressed: () => setState(() => _time = null),
+                icon: const Icon(Icons.close, size: 18),
+              ),
+            PillButton(_time ?? '없음', small: true, dark: false, onPressed: _pickTime),
+          ],
+        ),
+        if (editing != null)
+          Row(
+            children: [
+              Expanded(
+                child: PillButton('지우기', small: true, dark: false, onPressed: _delete),
+              ),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: PillButton(
+                  '졸업시키기',
+                  small: true,
+                  dark: false,
+                  onPressed: () async {
+                    if (await graduate(context, ref, editing) && context.mounted) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}

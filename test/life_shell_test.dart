@@ -49,7 +49,7 @@ void main() {
 
   testWidgets('아이: 메뉴 4개와 내 하트 수가 보인다', (tester) async {
     await pumpHeart(tester, AppSettings.childRole);
-    for (final t in ['내 기록', '올리기', '하트 가게', '내 하트', '7']) {
+    for (final t in ['내 기록', '이야기', '하트 가게', '내 하트', '7']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
     expect(tester.takeException(), isNull);
@@ -59,7 +59,9 @@ void main() {
   testWidgets('부모: 칭찬하기 / 할 일 관리 / 가족회의', (tester) async {
     await pumpHeart(tester, '엄마');
     for (final t in ['칭찬하기', '할 일 관리', '가족회의']) {
-      expect(find.text(t), findsOneWidget, reason: t);
+      expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)),
+          findsOneWidget,
+          reason: t);
     }
     expect(find.text('하트 가게'), findsNothing);
     await finish(tester);

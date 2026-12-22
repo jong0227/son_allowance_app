@@ -1,0 +1,351 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:son_allowance_app/data/app_database.dart';
+import 'package:son_allowance_app/providers/database_provider.dart';
+import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/screens/heart/heart_shell.dart';
+import 'package:son_allowance_app/screens/heart/heart_widgets.dart';
+import 'package:son_allowance_app/services/heart_calc.dart';
+import 'package:son_allowance_app/services/heart_service.dart';
+import 'package:son_allowance_app/theme/app_theme.dart';
+
+/// 아이 '오늘'·'이야기', 부모 '칭찬하기'·'할 일 관리'를 일반 폰 크기(360×740)에서 써 본다.
+///
+/// 화면을 그림으로 보고 싶으면(윈도우): SHOT_DIR=<폴더> flutter test test/heart_screens_test.dart
+/// (그림은 나오지만, 테스트가 인터넷 글꼴을 못 받아 실패로 표시된다. 결과는 SHOT_DIR 없이 볼 것)
+void main() {
+  final shotDir = Platform.environment['SHOT_DIR'];
+
+  setUpAll(() async {
+    if (shotDir == null) return;
+    // google_fonts가 쓰는 글꼴 이름에 윈도우의 같은 글꼴을 넣어 준다.
+    for (final v in ['regular', '500', '600', '700', '800', '900']) {
+      final font = FontLoader('NotoSansKR_$v');
+      for (final w in ['Regular', 'Medium', 'Bold']) {
+        final bytes = File('C:/Windows/Fonts/NotoSansKR-$w.ttf').readAsBytesSync();
+        font.addFont(Future.value(ByteData.sublistView(bytes)));
+      }
+      await font.load();
+    }
+    final icons = FontLoader('MaterialIcons');
+    icons.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await icons.load();
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 80));
+    }
+  }
+
+  Future<HeartService> open(
+    WidgetTester tester,
+    String owner, {
+    Future<void> Function(HeartService s)? seed,
+    Size size = const Size(360, 740),
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    // 진짜 폰처럼 위 상태바와 아래 제스처 줄 자리를 뺀다.
+    const bars = FakeViewPadding(top: 24, bottom: 24);
+    tester.view.padding = bars;
+    tester.view.viewPadding = bars;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'deviceOwner': owner});
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.upsertChild(
+      ChildrenCompanion.insert(id: 'k', name: '첫째', heartEnabled: const Value(true)),
+    );
+    final service = HeartService(db);
+    await seed?.call(service);
+    final child = (await db.allChildrenRaw()).single;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
+        child: RepaintBoundary(
+          key: const Key('shot'),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildLightTheme(),
+            home: HeartShell(child: child),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    return service;
+  }
+
+  Future<void> shot(WidgetTester tester, String name) async {
+    if (shotDir == null) return;
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await settle(tester);
+    final box = tester.renderObject<RenderRepaintBoundary>(find.byKey(const Key('shot')));
+    await tester.runAsync(() async {
+      final image = await box.toImage(pixelRatio: 2);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$shotDir/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+    });
+  }
+
+  Future<void> finish(WidgetTester tester) async {
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 10));
+  }
+
+  Future<void> tab(WidgetTester tester, String label) async {
+    await tester.tap(
+      find.descendant(of: find.byType(NavigationBar), matching: find.text(label)),
+    );
+    await settle(tester);
+  }
+
+  ScrollPosition bodyScroll(WidgetTester tester) => tester
+      .state<ScrollableState>(
+        find.descendant(of: find.byType(HeartBody), matching: find.byType(Scrollable)).first,
+      )
+      .position;
+
+  Future<void> full(HeartService s) async {
+    await s.addStarters('k', by: '엄마');
+    await s.praise('k', message: '말 안 했는데 먼저 방을 정리했구나!', hearts: 7, power: 1, by: '엄마');
+    await s.saveNote('k', kind: 'brag', message: '동생이 넘어져서 일으켜 줬어', power: 3, by: '아들');
+    await s.saveActivity('k', type: 'english', body: 'Today I played soccer with my friends.');
+  }
+
+  testWidgets('오늘: 다 채워져도 스크롤 없이 한 화면에 들어간다', (tester) async {
+    await open(tester, AppSettings.childRole, seed: full);
+    for (final t in ['오늘', '기본 할 일', '0 / 4', '방 정리하기', '20:30', '사이좋게', '내 돈', '새 칭찬 카드 1장']) {
+      expect(find.text(t), findsWidgets, reason: t);
+    }
+    expect(find.text('이번 주 1개'), findsOneWidget); // 마음 헤아리기 자랑
+    await shot(tester, '1_today');
+    expect(bodyScroll(tester).maxScrollExtent, 0);
+    await finish(tester);
+  });
+
+  testWidgets('오늘: 체크하고, 다 하면 그 주 첫날은 크게 축하한다', (tester) async {
+    final s = await open(tester, AppSettings.childRole, seed: full);
+    final titles = ['밥 잘 먹기', '가방 정리하기', '방 정리하기', '양치하고 샤워하고 자기'];
+    for (final t in titles) {
+      await tester.tap(find.text(t));
+      await settle(tester);
+    }
+    expect(await s.mark('k', DateTime.now()), DayMark.full);
+    expect(find.text('이번 주 첫 번째!'), findsOneWidget);
+    await shot(tester, '2_cheer');
+    await tester.tap(find.text('좋아!'));
+    await settle(tester);
+    expect(find.text('4 / 4'), findsOneWidget);
+    // 다시 누르면 해제
+    await tester.tap(find.text('밥 잘 먹기'));
+    await settle(tester);
+    expect(find.text('3 / 4'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('새 칭찬 카드를 펼치면 더는 새 카드가 아니다', (tester) async {
+    await open(tester, AppSettings.childRole, seed: full);
+    await tester.tap(find.text('새 칭찬 카드 1장'));
+    await settle(tester);
+    // 카드에 붙은 하트 수도 보여야 한다.
+    expect(find.descendant(of: find.byType(Dialog), matching: find.text('7')), findsOneWidget);
+    await shot(tester, '3_card');
+    await tester.tap(find.text('닫기'));
+    await settle(tester);
+    expect(find.text('새 칭찬 카드 1장'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('마음 힘은 체크 대신 이야기로 이어진다', (tester) async {
+    await open(tester, AppSettings.childRole, seed: full);
+    await tester.tap(find.text('도전하기'));
+    await settle(tester);
+    expect(find.text('이야기 남기기'), findsOneWidget);
+    expect(find.byType(TickMark), findsNWidgets(4)); // 뒤에 있는 기본 할 일 넷뿐
+    await finish(tester);
+  });
+
+  testWidgets('이야기: 영어 일기를 쓰면 목록에 남는다', (tester) async {
+    final s = await open(tester, AppSettings.childRole);
+    await tab(tester, '이야기');
+    await tester.tap(find.text('영어 일기'));
+    await settle(tester);
+    await tester.tap(find.text('Today I …'));
+    await settle(tester);
+    await shot(tester, '5_write');
+    await tester.enterText(find.byType(TextField), 'Today I made a cake.');
+    await settle(tester);
+    // 쓰던 중에 뒤로 가면 한 번 묻는다
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('계속 쓰기'), findsOneWidget);
+    await tester.tap(find.text('계속 쓰기'));
+    await settle(tester);
+    await tester.tap(find.text('남기기'));
+    await settle(tester);
+    expect(find.text('Today I made a cake.'), findsOneWidget);
+    expect((await s.db.select(s.db.heartActivities).get()).single.type, 'english');
+    expect(await s.balance('k'), 0); // 쓰는 것만으로 하트가 생기지 않는다
+    await settle(tester);
+    await shot(tester, '4_story');
+    await finish(tester);
+  });
+
+  testWidgets('칭찬하기: 이야기에 칭찬 카드로 답하면 봤어요가 된다', (tester) async {
+    final s = await open(
+      tester,
+      '엄마',
+      seed: (s) async {
+        await s.addStarters('k', by: '엄마');
+        await s.check('k', DateTime.now(), 'ht_k_s0', by: '아들');
+        await s.check('k', DateTime.now(), 'ht_k_s7', by: '아들');
+        await s.saveActivity('k', type: 'mind', body: '친구가 연필을 빌려줘서 고마웠다');
+      },
+    );
+    await shot(tester, '6_praise');
+    await tester.ensureVisible(find.widgetWithText(PillButton, '칭찬하기'));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(PillButton, '칭찬하기'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '고마움을 알아챘구나');
+    await settle(tester);
+    await tester.tap(find.text('5개'));
+    await settle(tester);
+    await shot(tester, '7_compose');
+    await tester.tap(find.text('하트 5개와 보내기'));
+    await settle(tester);
+    expect(await s.balance('k'), 5);
+    final notes = await s.db.select(s.db.heartNotes).get();
+    expect(notes.singleWhere((n) => n.kind == 'seen').message, '고마움을 알아챘구나');
+    expect(find.text('새 이야기 1개'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('자랑에 답할 때는 하트 칸이 없다', (tester) async {
+    await open(
+      tester,
+      '아빠',
+      seed: (s) => s.saveNote('k', kind: 'brag', message: '혼자 했어', power: 1, by: '아들'),
+    );
+    await tester.ensureVisible(find.widgetWithText(PillButton, '칭찬하기'));
+    await tester.tap(find.widgetWithText(PillButton, '칭찬하기'));
+    await settle(tester);
+    expect(find.text('카드 보내기'), findsOneWidget);
+    expect(find.text('특별히 칭찬하고 싶을 때 하트'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('할 일 관리: 한 번에 넣고, 하나 추가한다', (tester) async {
+    final s = await open(tester, '엄마');
+    await tab(tester, '할 일 관리');
+    await tester.tap(find.text('한 번에 넣기'));
+    await settle(tester);
+    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length));
+    await shot(tester, '8_tasks');
+    await tester.ensureVisible(find.text('할 일 추가'));
+    await tester.tap(find.text('할 일 추가'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '화분에 물 주기');
+    await settle(tester);
+    await shot(tester, '9_task_form');
+    await tester.tap(find.text('추가'));
+    await settle(tester);
+    expect((await s.tasksFor('k', DateTime.now())).last.title, '화분에 물 주기');
+    await finish(tester);
+  });
+
+  testWidgets('글씨를 키운 폰·플립 접힘 폭·폴드 펼침에서도 넘치지 않는다', (tester) async {
+    for (final (size, scale) in const [
+      (Size(320, 640), 1.0),
+      (Size(360, 740), 1.3),
+      (Size(720, 760), 1.0),
+    ]) {
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, AppSettings.childRole, seed: full, size: size);
+      await shot(tester, 'x_${size.width.toInt()}_$scale');
+      await tab(tester, '이야기');
+      await finish(tester);
+      await open(tester, '엄마', seed: full, size: size);
+      await tab(tester, '할 일 관리');
+      await finish(tester);
+    }
+  });
+
+  group('데이터', () {
+    late HeartService s;
+    final now = DateTime(2026, 9, 9, 18); // 수요일
+
+    setUp(() async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      await db.upsertChild(ChildrenCompanion.insert(id: 'k', name: '첫째'));
+      s = HeartService(db);
+    });
+
+    test('기본 할 일 넣기는 두 번 눌러도 한 벌', () async {
+      await s.addStarters('k', by: '엄마', now: now);
+      await s.addStarters('k', by: '아빠', now: now);
+      expect(await s.tasksFor('k', now), hasLength(HeartService.starters.length));
+    });
+
+    test('마음 힘은 할 일로 못 넣는다', () {
+      expect(
+        () => s.saveTask('k', title: '배려하기', power: 3, by: '엄마'),
+        throwsA(isA<HeartRefused>()),
+      );
+    });
+
+    test('졸업하면 목록에서 빠지고 하트 없는 축하 카드가 한 장만 간다', () async {
+      await s.saveTask('k', title: '양치하기', by: '엄마', now: now);
+      final task = (await s.tasksFor('k', now)).single;
+      await s.graduateTask(task, by: '엄마', now: now);
+      await s.graduateTask(task, by: '아빠', now: now);
+      expect(await s.tasksFor('k', now), isEmpty);
+      final note = (await s.db.select(s.db.heartNotes).get()).single;
+      expect((note.kind, note.ledgerId), ('praise', null));
+      expect(await s.balance('k'), 0);
+    });
+
+    test('봤어요는 대상마다 하나, 처음 날짜를 지킨다', () async {
+      final id = await s.saveNote('k', kind: 'brag', message: '했다', by: '아들', now: now);
+      await s.markSeen('k', id, by: '엄마', now: now);
+      await s.markSeen('k', id, reply: '멋져', by: '아빠', now: DateTime(2026, 10, 2));
+      final seen = (await s.db.select(s.db.heartNotes).get()).singleWhere((n) => n.kind == 'seen');
+      expect((seen.id, seen.message, seen.author, seen.date), ('hs_$id', '멋져', '아빠', now));
+    });
+
+    test('화면 목록: 지난 날은 남겨 둔 그대로, 오늘은 지금 할 일', () async {
+      final id = await s.saveTask('k', title: '옛 이름', power: 2, by: '엄마', now: now);
+      await s.check('k', now, id, by: '아들', now: now);
+      await s.deleteTask(id, by: '엄마', now: now);
+      await s.saveTask('k', title: '새 일', by: '엄마', now: now);
+      final tasks = await s.tasksFor('k', now);
+      final day = (await s.db.select(s.db.heartDays).get()).single;
+      List<String> view(DateTime today) => HeartService.viewTasks(
+        date: now,
+        today: today,
+        tasks: tasks,
+        day: day,
+        done: {id},
+      ).map((t) => '${t.title}/${t.power}').toList();
+      expect(view(now), ['새 일/null', '옛 이름/2']);
+      expect(view(DateTime(2026, 9, 12)), ['옛 이름/2']);
+    });
+  });
+}

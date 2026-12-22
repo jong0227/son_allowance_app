@@ -1,4 +1,3 @@
-import 'package:drift/drift.dart' show Variable;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,23 +9,17 @@ import '../../widgets/child_avatar.dart';
 import '../../widgets/life_art.dart';
 import '../life_shell.dart';
 import '../settings_screen.dart';
+import 'heart_widgets.dart';
+import 'praise_screen.dart';
+import 'story_screen.dart';
+import 'tasks_screen.dart';
+import 'today_screen.dart';
 
 /// 하트 모드의 탭 위치.
 final heartTabIndexProvider = StateProvider<int>((ref) => 0);
 
-/// 이 아이의 하트 잔액(원장 합계). 하트 표가 바뀌면 다시 센다.
-final heartBalanceProvider = StreamProvider.family<int, String>((ref, childId) {
-  final db = ref.watch(databaseProvider);
-  return db
-      .customSelect(
-        'SELECT COALESCE(SUM(amount), 0) AS s FROM heart_ledger '
-        'WHERE child_id = ? AND deleted_at IS NULL',
-        variables: [Variable.withString(childId)],
-        readsFrom: {db.heartLedger},
-      )
-      .watchSingle()
-      .map((r) => r.read<int>('s'));
-});
+/// 아이 메뉴에서 '이야기'의 자리(오늘 화면에서 바로 넘어간다).
+const heartStoryTab = 2;
 
 // 틀 아이콘: Phosphor 패키지(phosphor_flutter 2.1.0)가 Flutter 3.44에서 컴파일되지 않아
 // (IconData가 final로 바뀜) 당분간 Material 선 아이콘을 쓴다. DESIGN-BRIEF 4-0 참고.
@@ -38,7 +31,7 @@ class _Tab {
 }
 
 /// 하트 모드 껍데기. 아이와 부모의 아래 메뉴가 다르다(PLAN 3장).
-/// 각 화면은 다음 작업에서 채운다 — 지금은 자리만 있다.
+/// 내 기록·하트 가게·가족회의는 다음 작업에서 채운다.
 class HeartShell extends ConsumerStatefulWidget {
   const HeartShell({super.key, required this.child, this.active = true});
   final Child child;
@@ -51,15 +44,12 @@ class HeartShell extends ConsumerStatefulWidget {
 }
 
 class _HeartShellState extends ConsumerState<HeartShell> {
-  /// 하트 모드는 밝은 화면만 있다(DESIGN-BRIEF 4장). 폰이 다크모드여도 글자가 묻히지 않게 고정.
-  static final _theme = buildLightTheme();
-
   DateTime? _lastBackAt;
 
   static const _childTabs = [
     _Tab('오늘', Icons.event_available_outlined, Icons.event_available),
     _Tab('내 기록', Icons.bar_chart_outlined, Icons.bar_chart),
-    _Tab('올리기', Icons.add_circle_outline, Icons.add_circle),
+    _Tab('이야기', Icons.edit_note_outlined, Icons.edit_note),
     _Tab('하트 가게', Icons.storefront_outlined, Icons.storefront),
   ];
   static const _parentTabs = [
@@ -106,7 +96,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
         if (!didPop) _handleBack();
       },
       child: Theme(
-        data: _theme,
+        data: heartTheme,
         child: Container(
           decoration: const BoxDecoration(gradient: LifeColors.heartBackground),
           child: Scaffold(
@@ -132,11 +122,28 @@ class _HeartShellState extends ConsumerState<HeartShell> {
             ),
             body: SafeArea(
               top: false,
-              child: index == 0 && isChild
-                  ? _ChildToday(child: child)
-                  : _ComingSoon(title: tabs[index].label),
+              // 아이를 바꾸면 고른 날짜 같은 화면 상태도 새로 시작한다.
+              child: KeyedSubtree(
+                key: ValueKey('${child.id}/$isChild/$index'),
+                child: switch ((isChild, index)) {
+                  (true, 0) => TodayScreen(child: child),
+                  (true, heartStoryTab) => StoryScreen(child: child),
+                  (false, 0) => PraiseScreen(child: child),
+                  (false, 1) => TasksScreen(child: child),
+                  _ => HeartBody(
+                    children: [
+                      FoxNote(
+                        FoxFace.sleepy,
+                        '${tabs[index].label} 화면을 준비하고 있어요',
+                        body: '다음 업데이트에서 만나요.',
+                      ),
+                    ],
+                  ),
+                },
+              ),
             ),
             bottomNavigationBar: NavigationBar(
+              height: 64,
               selectedIndex: index,
               onDestinationSelected: (i) => ref.read(heartTabIndexProvider.notifier).state = i,
               indicatorColor: LifeColors.fog,
@@ -171,109 +178,4 @@ class _SettingsPage extends ConsumerWidget {
       body: SettingsScreen(child: now),
     );
   }
-}
-
-/// 아이 '오늘' 화면의 첫 모습: 내 하트 수와 여우 인사. 할 일·여섯 가지 힘은 다음 작업.
-class _ChildToday extends ConsumerWidget {
-  const _ChildToday({required this.child});
-  final Child child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final balance = ref.watch(heartBalanceProvider(child.id)).valueOrNull ?? 0;
-    return ListView(
-      padding: const EdgeInsets.all(AppGap.lg),
-      children: [
-        Row(
-          children: [
-            const Text(
-              '오늘',
-              style: TextStyle(
-                fontSize: AppText.numMd,
-                fontWeight: FontWeight.w900,
-                color: LifeColors.ink,
-              ),
-            ),
-            const Spacer(),
-            const Text(
-              '내 하트',
-              style: TextStyle(
-                fontSize: AppText.body,
-                fontWeight: FontWeight.w600,
-                color: LifeColors.sub,
-              ),
-            ),
-            const SizedBox(width: AppGap.snug),
-            const PixelIcon('heart_full', size: PixelSize.sm, semanticLabel: '하트'),
-            const SizedBox(width: AppGap.xs),
-            Text(
-              '$balance',
-              style: const TextStyle(
-                fontSize: AppText.numLg,
-                fontWeight: FontWeight.w900,
-                color: LifeColors.heart,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppGap.xxl),
-        const _ComingSoonBody(
-          face: FoxFace.normal,
-          title: '안녕! 오늘 할 일은 곧 여기에 나와요',
-          body: '할 일 체크와 여섯 가지 힘은 다음 업데이트에서 만들어요.',
-        ),
-      ],
-    );
-  }
-}
-
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon({required this.title});
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(AppGap.lg),
-    children: [
-      const SizedBox(height: AppGap.xxl),
-      _ComingSoonBody(face: FoxFace.sleepy, title: '$title 화면을 준비하고 있어요', body: '다음 업데이트에서 만나요.'),
-    ],
-  );
-}
-
-class _ComingSoonBody extends StatelessWidget {
-  const _ComingSoonBody({required this.face, required this.title, required this.body});
-  final FoxFace face;
-  final String title;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    color: Colors.white,
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(AppGap.xl),
-      child: Column(
-        children: [
-          Fox(face, size: 120),
-          const SizedBox(height: AppGap.md),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: AppText.titleLg,
-              fontWeight: FontWeight.w800,
-              color: LifeColors.ink,
-            ),
-          ),
-          const SizedBox(height: AppGap.xs),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: AppText.body, color: LifeColors.sub),
-          ),
-        ],
-      ),
-    ),
-  );
 }

@@ -21,15 +21,56 @@ class HeartRules {
   static const graduationAskAfter = Duration(days: 56);
 }
 
+/// 여섯 가지 힘. 마음 셋([byStory])은 체크하지 않고 이야기·칭찬 개수만 보여 준다
+/// (마음이 숙제가 되지 않게. PLAN 1-1장).
+enum HeartPower {
+  self(1, '스스로', '스스로 하기', 'power_1_self'),
+  first(2, '할 일 먼저', '할 일 먼저 하기', 'power_2_first'),
+  others(3, '마음 헤아리기', '다른 사람 입장에서 생각하기', 'power_3_others', byStory: true),
+  challenge(4, '도전하기', '포기하지 않고 도전하기', 'power_4_challenge', byStory: true),
+  health(5, '튼튼하게', '건강하게 자라기', 'power_5_health'),
+  siblings(6, '사이좋게', '오빠 동생 사이좋게', 'power_6_siblings', byStory: true);
+
+  const HeartPower(this.no, this.label, this.title, this.icon, {this.byStory = false});
+  final int no;
+  final String label;
+  final String title;
+  final String icon;
+  final bool byStory;
+
+  static HeartPower? of(int? no) {
+    for (final p in values) {
+      if (p.no == no) return p;
+    }
+    return null;
+  }
+}
+
+/// 할 일 이름에 어울리는 픽셀 아이콘. 못 고르면 힘 아이콘, 그것도 없으면 기록장.
+String taskIcon(String title, {int? power}) {
+  bool has(List<String> words) => words.any(title.contains);
+  if (has(['영어'])) return 'act_english';
+  if (has(['밥', '먹기', '식사', '반찬'])) return 'task_meal';
+  if (has(['가방', '준비물'])) return 'task_bag';
+  if (has(['양치', '샤워', '씻'])) return 'task_brush';
+  if (has(['책', '독서', '읽'])) return 'act_reading';
+  if (has(['방 ', '정리', '청소'])) return 'task_room';
+  return HeartPower.of(power)?.icon ?? 'day_record';
+}
+
 /// 하루 기록에 복사해 두는 할 일 한 줄.
 class DayTask {
   final String id;
   final String title;
   final String group;
 
-  const DayTask({required this.id, required this.title, required this.group});
+  /// 여섯 가지 힘 중 어디인지(1~6). 기본 할 일은 null.
+  final int? power;
 
-  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'group': group};
+  const DayTask({required this.id, required this.title, required this.group, this.power});
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'title': title, 'group': group, if (power != null) 'power': power};
 
   static DayTask? fromJson(dynamic j) {
     if (j is! Map) return null;
@@ -39,6 +80,7 @@ class DayTask {
       id: id,
       title: j['title'] is String ? j['title'] as String : '',
       group: j['group'] is String ? j['group'] as String : 'basic',
+      power: j['power'] is int ? j['power'] as int : null,
     );
   }
 
