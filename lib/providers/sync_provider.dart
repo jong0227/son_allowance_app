@@ -15,6 +15,13 @@ final familySyncServiceProvider = Provider<FamilySyncService>((ref) {
   };
   service.onRemotePasscode = (hash, salt) =>
       ref.read(settingsProvider.notifier).adoptParentPasscode(hash, salt);
+  // 하트는 아이별 문서로 오간다. 아이 폰은 자기 아이 것만.
+  service.readHeartScope = () {
+    final s = ref.read(settingsProvider);
+    return (isChild: s.isChild, childId: s.isChild ? s.deviceChildId : null);
+  };
+  ref.listen(settingsProvider.select((s) => (s.deviceOwner, s.deviceChildId)),
+      (_, now) => service.restartHeart(role: now.$1));
   ref.onDispose(service.dispose);
   return service;
 });

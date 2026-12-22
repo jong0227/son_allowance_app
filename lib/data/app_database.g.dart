@@ -223,6 +223,21 @@ class $ChildrenTable extends Children with TableInfo<$ChildrenTable, Child> {
         requiredDuringInsert: false,
         defaultValue: const Constant(10.0),
       );
+  static const VerificationMeta _heartEnabledMeta = const VerificationMeta(
+    'heartEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> heartEnabled = GeneratedColumn<bool>(
+    'heart_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("heart_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -278,6 +293,7 @@ class $ChildrenTable extends Children with TableInfo<$ChildrenTable, Child> {
     interestMultiplier,
     quizReward,
     investLimitPercent,
+    heartEnabled,
     createdAt,
     updatedAt,
     deletedAt,
@@ -445,6 +461,15 @@ class $ChildrenTable extends Children with TableInfo<$ChildrenTable, Child> {
         ),
       );
     }
+    if (data.containsKey('heart_enabled')) {
+      context.handle(
+        _heartEnabledMeta,
+        heartEnabled.isAcceptableOrUnknown(
+          data['heart_enabled']!,
+          _heartEnabledMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at')) {
       context.handle(
         _createdAtMeta,
@@ -544,6 +569,10 @@ class $ChildrenTable extends Children with TableInfo<$ChildrenTable, Child> {
         DriftSqlType.double,
         data['${effectivePrefix}invest_limit_percent'],
       )!,
+      heartEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}heart_enabled'],
+      )!,
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
@@ -595,6 +624,9 @@ class Child extends DataClass implements Insertable<Child> {
 
   /// 모의 투자에 넣을 수 있는 저축 포인트 상한(총 저축의 %). 부모가 설정에서 조절.
   final double investLimitPercent;
+
+  /// 하트(Heartcraft)를 쓰는지. 둘째는 크면 켠다. (v18)
+  final bool heartEnabled;
   final DateTime createdAt;
   final DateTime updatedAt;
   final DateTime? deletedAt;
@@ -617,6 +649,7 @@ class Child extends DataClass implements Insertable<Child> {
     required this.interestMultiplier,
     required this.quizReward,
     required this.investLimitPercent,
+    required this.heartEnabled,
     required this.createdAt,
     required this.updatedAt,
     this.deletedAt,
@@ -646,6 +679,7 @@ class Child extends DataClass implements Insertable<Child> {
     map['interest_multiplier'] = Variable<double>(interestMultiplier);
     map['quiz_reward'] = Variable<int>(quizReward);
     map['invest_limit_percent'] = Variable<double>(investLimitPercent);
+    map['heart_enabled'] = Variable<bool>(heartEnabled);
     map['created_at'] = Variable<DateTime>(createdAt);
     map['updated_at'] = Variable<DateTime>(updatedAt);
     if (!nullToAbsent || deletedAt != null) {
@@ -678,6 +712,7 @@ class Child extends DataClass implements Insertable<Child> {
       interestMultiplier: Value(interestMultiplier),
       quizReward: Value(quizReward),
       investLimitPercent: Value(investLimitPercent),
+      heartEnabled: Value(heartEnabled),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
       deletedAt: deletedAt == null && nullToAbsent
@@ -722,6 +757,7 @@ class Child extends DataClass implements Insertable<Child> {
       investLimitPercent: serializer.fromJson<double>(
         json['investLimitPercent'],
       ),
+      heartEnabled: serializer.fromJson<bool>(json['heartEnabled']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
       updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
       deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
@@ -749,6 +785,7 @@ class Child extends DataClass implements Insertable<Child> {
       'interestMultiplier': serializer.toJson<double>(interestMultiplier),
       'quizReward': serializer.toJson<int>(quizReward),
       'investLimitPercent': serializer.toJson<double>(investLimitPercent),
+      'heartEnabled': serializer.toJson<bool>(heartEnabled),
       'createdAt': serializer.toJson<DateTime>(createdAt),
       'updatedAt': serializer.toJson<DateTime>(updatedAt),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
@@ -774,6 +811,7 @@ class Child extends DataClass implements Insertable<Child> {
     double? interestMultiplier,
     int? quizReward,
     double? investLimitPercent,
+    bool? heartEnabled,
     DateTime? createdAt,
     DateTime? updatedAt,
     Value<DateTime?> deletedAt = const Value.absent(),
@@ -799,6 +837,7 @@ class Child extends DataClass implements Insertable<Child> {
     interestMultiplier: interestMultiplier ?? this.interestMultiplier,
     quizReward: quizReward ?? this.quizReward,
     investLimitPercent: investLimitPercent ?? this.investLimitPercent,
+    heartEnabled: heartEnabled ?? this.heartEnabled,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
     deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
@@ -855,6 +894,9 @@ class Child extends DataClass implements Insertable<Child> {
       investLimitPercent: data.investLimitPercent.present
           ? data.investLimitPercent.value
           : this.investLimitPercent,
+      heartEnabled: data.heartEnabled.present
+          ? data.heartEnabled.value
+          : this.heartEnabled,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
       deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
@@ -882,6 +924,7 @@ class Child extends DataClass implements Insertable<Child> {
           ..write('interestMultiplier: $interestMultiplier, ')
           ..write('quizReward: $quizReward, ')
           ..write('investLimitPercent: $investLimitPercent, ')
+          ..write('heartEnabled: $heartEnabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt')
@@ -909,6 +952,7 @@ class Child extends DataClass implements Insertable<Child> {
     interestMultiplier,
     quizReward,
     investLimitPercent,
+    heartEnabled,
     createdAt,
     updatedAt,
     deletedAt,
@@ -935,6 +979,7 @@ class Child extends DataClass implements Insertable<Child> {
           other.interestMultiplier == this.interestMultiplier &&
           other.quizReward == this.quizReward &&
           other.investLimitPercent == this.investLimitPercent &&
+          other.heartEnabled == this.heartEnabled &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt &&
           other.deletedAt == this.deletedAt);
@@ -959,6 +1004,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
   final Value<double> interestMultiplier;
   final Value<int> quizReward;
   final Value<double> investLimitPercent;
+  final Value<bool> heartEnabled;
   final Value<DateTime> createdAt;
   final Value<DateTime> updatedAt;
   final Value<DateTime?> deletedAt;
@@ -982,6 +1028,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
     this.interestMultiplier = const Value.absent(),
     this.quizReward = const Value.absent(),
     this.investLimitPercent = const Value.absent(),
+    this.heartEnabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -1006,6 +1053,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
     this.interestMultiplier = const Value.absent(),
     this.quizReward = const Value.absent(),
     this.investLimitPercent = const Value.absent(),
+    this.heartEnabled = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.deletedAt = const Value.absent(),
@@ -1031,6 +1079,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
     Expression<double>? interestMultiplier,
     Expression<int>? quizReward,
     Expression<double>? investLimitPercent,
+    Expression<bool>? heartEnabled,
     Expression<DateTime>? createdAt,
     Expression<DateTime>? updatedAt,
     Expression<DateTime>? deletedAt,
@@ -1059,6 +1108,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
       if (quizReward != null) 'quiz_reward': quizReward,
       if (investLimitPercent != null)
         'invest_limit_percent': investLimitPercent,
+      if (heartEnabled != null) 'heart_enabled': heartEnabled,
       if (createdAt != null) 'created_at': createdAt,
       if (updatedAt != null) 'updated_at': updatedAt,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -1085,6 +1135,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
     Value<double>? interestMultiplier,
     Value<int>? quizReward,
     Value<double>? investLimitPercent,
+    Value<bool>? heartEnabled,
     Value<DateTime>? createdAt,
     Value<DateTime>? updatedAt,
     Value<DateTime?>? deletedAt,
@@ -1111,6 +1162,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
       interestMultiplier: interestMultiplier ?? this.interestMultiplier,
       quizReward: quizReward ?? this.quizReward,
       investLimitPercent: investLimitPercent ?? this.investLimitPercent,
+      heartEnabled: heartEnabled ?? this.heartEnabled,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       deletedAt: deletedAt ?? this.deletedAt,
@@ -1179,6 +1231,9 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
     if (investLimitPercent.present) {
       map['invest_limit_percent'] = Variable<double>(investLimitPercent.value);
     }
+    if (heartEnabled.present) {
+      map['heart_enabled'] = Variable<bool>(heartEnabled.value);
+    }
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
@@ -1215,6 +1270,7 @@ class ChildrenCompanion extends UpdateCompanion<Child> {
           ..write('interestMultiplier: $interestMultiplier, ')
           ..write('quizReward: $quizReward, ')
           ..write('investLimitPercent: $investLimitPercent, ')
+          ..write('heartEnabled: $heartEnabled, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('deletedAt: $deletedAt, ')
@@ -9265,6 +9321,5754 @@ class InvestTradesCompanion extends UpdateCompanion<InvestTrade> {
   }
 }
 
+class $HeartTasksTable extends HeartTasks
+    with TableInfo<$HeartTasksTable, HeartTask> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartTasksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskGroupMeta = const VerificationMeta(
+    'taskGroup',
+  );
+  @override
+  late final GeneratedColumn<String> taskGroup = GeneratedColumn<String>(
+    'task_group',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _powerMeta = const VerificationMeta('power');
+  @override
+  late final GeneratedColumn<int> power = GeneratedColumn<int>(
+    'power',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _timeLabelMeta = const VerificationMeta(
+    'timeLabel',
+  );
+  @override
+  late final GeneratedColumn<String> timeLabel = GeneratedColumn<String>(
+    'time_label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _weekdaysMeta = const VerificationMeta(
+    'weekdays',
+  );
+  @override
+  late final GeneratedColumn<int> weekdays = GeneratedColumn<int>(
+    'weekdays',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(127),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _graduatedAtMeta = const VerificationMeta(
+    'graduatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> graduatedAt = GeneratedColumn<DateTime>(
+    'graduated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _editedByMeta = const VerificationMeta(
+    'editedBy',
+  );
+  @override
+  late final GeneratedColumn<String> editedBy = GeneratedColumn<String>(
+    'edited_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    taskGroup,
+    power,
+    title,
+    timeLabel,
+    weekdays,
+    sortOrder,
+    startedAt,
+    graduatedAt,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_tasks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartTask> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('task_group')) {
+      context.handle(
+        _taskGroupMeta,
+        taskGroup.isAcceptableOrUnknown(data['task_group']!, _taskGroupMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskGroupMeta);
+    }
+    if (data.containsKey('power')) {
+      context.handle(
+        _powerMeta,
+        power.isAcceptableOrUnknown(data['power']!, _powerMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('time_label')) {
+      context.handle(
+        _timeLabelMeta,
+        timeLabel.isAcceptableOrUnknown(data['time_label']!, _timeLabelMeta),
+      );
+    }
+    if (data.containsKey('weekdays')) {
+      context.handle(
+        _weekdaysMeta,
+        weekdays.isAcceptableOrUnknown(data['weekdays']!, _weekdaysMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    }
+    if (data.containsKey('graduated_at')) {
+      context.handle(
+        _graduatedAtMeta,
+        graduatedAt.isAcceptableOrUnknown(
+          data['graduated_at']!,
+          _graduatedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('edited_by')) {
+      context.handle(
+        _editedByMeta,
+        editedBy.isAcceptableOrUnknown(data['edited_by']!, _editedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartTask map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartTask(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      taskGroup: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_group'],
+      )!,
+      power: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}power'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      timeLabel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}time_label'],
+      ),
+      weekdays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekdays'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      graduatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}graduated_at'],
+      ),
+      editedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edited_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartTasksTable createAlias(String alias) {
+    return $HeartTasksTable(attachedDatabase, alias);
+  }
+}
+
+class HeartTask extends DataClass implements Insertable<HeartTask> {
+  final String id;
+  final String childId;
+
+  /// 'basic'(기본) | 'effort'(노력) | 'challenge'(도전) | 'power'(여섯 가지 힘). 화면 묶음용.
+  final String taskGroup;
+
+  /// 여섯 가지 힘 중 어디에 속하는지(1~6). 없으면 null.
+  final int? power;
+  final String title;
+
+  /// "20:30" 같은 표시용 시각
+  final String? timeLabel;
+
+  /// 하는 요일. 비트 0=월 … 6=일. 기본 127 = 매일.
+  final int weekdays;
+  final int sortOrder;
+
+  /// 시작일. 8~10주 지나면 "졸업할까요?"를 묻는 기준.
+  final DateTime startedAt;
+
+  /// 졸업한 날. 이후로는 매일 목록에서 빠진다(크게 축하하고 새 도전을 넣는다).
+  final DateTime? graduatedAt;
+  final String editedBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartTask({
+    required this.id,
+    required this.childId,
+    required this.taskGroup,
+    this.power,
+    required this.title,
+    this.timeLabel,
+    required this.weekdays,
+    required this.sortOrder,
+    required this.startedAt,
+    this.graduatedAt,
+    required this.editedBy,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['task_group'] = Variable<String>(taskGroup);
+    if (!nullToAbsent || power != null) {
+      map['power'] = Variable<int>(power);
+    }
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || timeLabel != null) {
+      map['time_label'] = Variable<String>(timeLabel);
+    }
+    map['weekdays'] = Variable<int>(weekdays);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || graduatedAt != null) {
+      map['graduated_at'] = Variable<DateTime>(graduatedAt);
+    }
+    map['edited_by'] = Variable<String>(editedBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartTasksCompanion toCompanion(bool nullToAbsent) {
+    return HeartTasksCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      taskGroup: Value(taskGroup),
+      power: power == null && nullToAbsent
+          ? const Value.absent()
+          : Value(power),
+      title: Value(title),
+      timeLabel: timeLabel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeLabel),
+      weekdays: Value(weekdays),
+      sortOrder: Value(sortOrder),
+      startedAt: Value(startedAt),
+      graduatedAt: graduatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(graduatedAt),
+      editedBy: Value(editedBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartTask.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartTask(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      taskGroup: serializer.fromJson<String>(json['taskGroup']),
+      power: serializer.fromJson<int?>(json['power']),
+      title: serializer.fromJson<String>(json['title']),
+      timeLabel: serializer.fromJson<String?>(json['timeLabel']),
+      weekdays: serializer.fromJson<int>(json['weekdays']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      graduatedAt: serializer.fromJson<DateTime?>(json['graduatedAt']),
+      editedBy: serializer.fromJson<String>(json['editedBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'taskGroup': serializer.toJson<String>(taskGroup),
+      'power': serializer.toJson<int?>(power),
+      'title': serializer.toJson<String>(title),
+      'timeLabel': serializer.toJson<String?>(timeLabel),
+      'weekdays': serializer.toJson<int>(weekdays),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'graduatedAt': serializer.toJson<DateTime?>(graduatedAt),
+      'editedBy': serializer.toJson<String>(editedBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartTask copyWith({
+    String? id,
+    String? childId,
+    String? taskGroup,
+    Value<int?> power = const Value.absent(),
+    String? title,
+    Value<String?> timeLabel = const Value.absent(),
+    int? weekdays,
+    int? sortOrder,
+    DateTime? startedAt,
+    Value<DateTime?> graduatedAt = const Value.absent(),
+    String? editedBy,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartTask(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    taskGroup: taskGroup ?? this.taskGroup,
+    power: power.present ? power.value : this.power,
+    title: title ?? this.title,
+    timeLabel: timeLabel.present ? timeLabel.value : this.timeLabel,
+    weekdays: weekdays ?? this.weekdays,
+    sortOrder: sortOrder ?? this.sortOrder,
+    startedAt: startedAt ?? this.startedAt,
+    graduatedAt: graduatedAt.present ? graduatedAt.value : this.graduatedAt,
+    editedBy: editedBy ?? this.editedBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartTask copyWithCompanion(HeartTasksCompanion data) {
+    return HeartTask(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      taskGroup: data.taskGroup.present ? data.taskGroup.value : this.taskGroup,
+      power: data.power.present ? data.power.value : this.power,
+      title: data.title.present ? data.title.value : this.title,
+      timeLabel: data.timeLabel.present ? data.timeLabel.value : this.timeLabel,
+      weekdays: data.weekdays.present ? data.weekdays.value : this.weekdays,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      graduatedAt: data.graduatedAt.present
+          ? data.graduatedAt.value
+          : this.graduatedAt,
+      editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartTask(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('taskGroup: $taskGroup, ')
+          ..write('power: $power, ')
+          ..write('title: $title, ')
+          ..write('timeLabel: $timeLabel, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('graduatedAt: $graduatedAt, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    taskGroup,
+    power,
+    title,
+    timeLabel,
+    weekdays,
+    sortOrder,
+    startedAt,
+    graduatedAt,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartTask &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.taskGroup == this.taskGroup &&
+          other.power == this.power &&
+          other.title == this.title &&
+          other.timeLabel == this.timeLabel &&
+          other.weekdays == this.weekdays &&
+          other.sortOrder == this.sortOrder &&
+          other.startedAt == this.startedAt &&
+          other.graduatedAt == this.graduatedAt &&
+          other.editedBy == this.editedBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartTasksCompanion extends UpdateCompanion<HeartTask> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<String> taskGroup;
+  final Value<int?> power;
+  final Value<String> title;
+  final Value<String?> timeLabel;
+  final Value<int> weekdays;
+  final Value<int> sortOrder;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> graduatedAt;
+  final Value<String> editedBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartTasksCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.taskGroup = const Value.absent(),
+    this.power = const Value.absent(),
+    this.title = const Value.absent(),
+    this.timeLabel = const Value.absent(),
+    this.weekdays = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.graduatedAt = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartTasksCompanion.insert({
+    required String id,
+    required String childId,
+    required String taskGroup,
+    this.power = const Value.absent(),
+    required String title,
+    this.timeLabel = const Value.absent(),
+    this.weekdays = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.graduatedAt = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       taskGroup = Value(taskGroup),
+       title = Value(title);
+  static Insertable<HeartTask> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<String>? taskGroup,
+    Expression<int>? power,
+    Expression<String>? title,
+    Expression<String>? timeLabel,
+    Expression<int>? weekdays,
+    Expression<int>? sortOrder,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? graduatedAt,
+    Expression<String>? editedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (taskGroup != null) 'task_group': taskGroup,
+      if (power != null) 'power': power,
+      if (title != null) 'title': title,
+      if (timeLabel != null) 'time_label': timeLabel,
+      if (weekdays != null) 'weekdays': weekdays,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (startedAt != null) 'started_at': startedAt,
+      if (graduatedAt != null) 'graduated_at': graduatedAt,
+      if (editedBy != null) 'edited_by': editedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartTasksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<String>? taskGroup,
+    Value<int?>? power,
+    Value<String>? title,
+    Value<String?>? timeLabel,
+    Value<int>? weekdays,
+    Value<int>? sortOrder,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? graduatedAt,
+    Value<String>? editedBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartTasksCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      taskGroup: taskGroup ?? this.taskGroup,
+      power: power ?? this.power,
+      title: title ?? this.title,
+      timeLabel: timeLabel ?? this.timeLabel,
+      weekdays: weekdays ?? this.weekdays,
+      sortOrder: sortOrder ?? this.sortOrder,
+      startedAt: startedAt ?? this.startedAt,
+      graduatedAt: graduatedAt ?? this.graduatedAt,
+      editedBy: editedBy ?? this.editedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (taskGroup.present) {
+      map['task_group'] = Variable<String>(taskGroup.value);
+    }
+    if (power.present) {
+      map['power'] = Variable<int>(power.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (timeLabel.present) {
+      map['time_label'] = Variable<String>(timeLabel.value);
+    }
+    if (weekdays.present) {
+      map['weekdays'] = Variable<int>(weekdays.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (graduatedAt.present) {
+      map['graduated_at'] = Variable<DateTime>(graduatedAt.value);
+    }
+    if (editedBy.present) {
+      map['edited_by'] = Variable<String>(editedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartTasksCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('taskGroup: $taskGroup, ')
+          ..write('power: $power, ')
+          ..write('title: $title, ')
+          ..write('timeLabel: $timeLabel, ')
+          ..write('weekdays: $weekdays, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('graduatedAt: $graduatedAt, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartDaysTable extends HeartDays
+    with TableInfo<$HeartDaysTable, HeartDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _restMeta = const VerificationMeta('rest');
+  @override
+  late final GeneratedColumn<bool> rest = GeneratedColumn<bool>(
+    'rest',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("rest" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _tasksSnapshotMeta = const VerificationMeta(
+    'tasksSnapshot',
+  );
+  @override
+  late final GeneratedColumn<String> tasksSnapshot = GeneratedColumn<String>(
+    'tasks_snapshot',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _editedByMeta = const VerificationMeta(
+    'editedBy',
+  );
+  @override
+  late final GeneratedColumn<String> editedBy = GeneratedColumn<String>(
+    'edited_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    date,
+    rest,
+    tasksSnapshot,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('rest')) {
+      context.handle(
+        _restMeta,
+        rest.isAcceptableOrUnknown(data['rest']!, _restMeta),
+      );
+    }
+    if (data.containsKey('tasks_snapshot')) {
+      context.handle(
+        _tasksSnapshotMeta,
+        tasksSnapshot.isAcceptableOrUnknown(
+          data['tasks_snapshot']!,
+          _tasksSnapshotMeta,
+        ),
+      );
+    }
+    if (data.containsKey('edited_by')) {
+      context.handle(
+        _editedByMeta,
+        editedBy.isAcceptableOrUnknown(data['edited_by']!, _editedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartDay(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      rest: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}rest'],
+      )!,
+      tasksSnapshot: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tasks_snapshot'],
+      )!,
+      editedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edited_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartDaysTable createAlias(String alias) {
+    return $HeartDaysTable(attachedDatabase, alias);
+  }
+}
+
+class HeartDay extends DataClass implements Insertable<HeartDay> {
+  final String id;
+  final String childId;
+  final DateTime date;
+
+  /// 아프거나 여행 가는 날. '해낸 날'에 세지 않고 회색으로도 표시하지 않는다.
+  final bool rest;
+
+  /// JSON 배열: [{id, title, group}]
+  final String tasksSnapshot;
+  final String editedBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartDay({
+    required this.id,
+    required this.childId,
+    required this.date,
+    required this.rest,
+    required this.tasksSnapshot,
+    required this.editedBy,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['date'] = Variable<DateTime>(date);
+    map['rest'] = Variable<bool>(rest);
+    map['tasks_snapshot'] = Variable<String>(tasksSnapshot);
+    map['edited_by'] = Variable<String>(editedBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartDaysCompanion toCompanion(bool nullToAbsent) {
+    return HeartDaysCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      date: Value(date),
+      rest: Value(rest),
+      tasksSnapshot: Value(tasksSnapshot),
+      editedBy: Value(editedBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartDay(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      rest: serializer.fromJson<bool>(json['rest']),
+      tasksSnapshot: serializer.fromJson<String>(json['tasksSnapshot']),
+      editedBy: serializer.fromJson<String>(json['editedBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'date': serializer.toJson<DateTime>(date),
+      'rest': serializer.toJson<bool>(rest),
+      'tasksSnapshot': serializer.toJson<String>(tasksSnapshot),
+      'editedBy': serializer.toJson<String>(editedBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartDay copyWith({
+    String? id,
+    String? childId,
+    DateTime? date,
+    bool? rest,
+    String? tasksSnapshot,
+    String? editedBy,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartDay(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    date: date ?? this.date,
+    rest: rest ?? this.rest,
+    tasksSnapshot: tasksSnapshot ?? this.tasksSnapshot,
+    editedBy: editedBy ?? this.editedBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartDay copyWithCompanion(HeartDaysCompanion data) {
+    return HeartDay(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      date: data.date.present ? data.date.value : this.date,
+      rest: data.rest.present ? data.rest.value : this.rest,
+      tasksSnapshot: data.tasksSnapshot.present
+          ? data.tasksSnapshot.value
+          : this.tasksSnapshot,
+      editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartDay(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('date: $date, ')
+          ..write('rest: $rest, ')
+          ..write('tasksSnapshot: $tasksSnapshot, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    date,
+    rest,
+    tasksSnapshot,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartDay &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.date == this.date &&
+          other.rest == this.rest &&
+          other.tasksSnapshot == this.tasksSnapshot &&
+          other.editedBy == this.editedBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartDaysCompanion extends UpdateCompanion<HeartDay> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<DateTime> date;
+  final Value<bool> rest;
+  final Value<String> tasksSnapshot;
+  final Value<String> editedBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartDaysCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.rest = const Value.absent(),
+    this.tasksSnapshot = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartDaysCompanion.insert({
+    required String id,
+    required String childId,
+    required DateTime date,
+    this.rest = const Value.absent(),
+    this.tasksSnapshot = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       date = Value(date);
+  static Insertable<HeartDay> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<DateTime>? date,
+    Expression<bool>? rest,
+    Expression<String>? tasksSnapshot,
+    Expression<String>? editedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (date != null) 'date': date,
+      if (rest != null) 'rest': rest,
+      if (tasksSnapshot != null) 'tasks_snapshot': tasksSnapshot,
+      if (editedBy != null) 'edited_by': editedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartDaysCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<DateTime>? date,
+    Value<bool>? rest,
+    Value<String>? tasksSnapshot,
+    Value<String>? editedBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartDaysCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      date: date ?? this.date,
+      rest: rest ?? this.rest,
+      tasksSnapshot: tasksSnapshot ?? this.tasksSnapshot,
+      editedBy: editedBy ?? this.editedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (rest.present) {
+      map['rest'] = Variable<bool>(rest.value);
+    }
+    if (tasksSnapshot.present) {
+      map['tasks_snapshot'] = Variable<String>(tasksSnapshot.value);
+    }
+    if (editedBy.present) {
+      map['edited_by'] = Variable<String>(editedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartDaysCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('date: $date, ')
+          ..write('rest: $rest, ')
+          ..write('tasksSnapshot: $tasksSnapshot, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartChecksTable extends HeartChecks
+    with TableInfo<$HeartChecksTable, HeartCheck> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartChecksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _taskIdMeta = const VerificationMeta('taskId');
+  @override
+  late final GeneratedColumn<String> taskId = GeneratedColumn<String>(
+    'task_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _checkedAtMeta = const VerificationMeta(
+    'checkedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> checkedAt = GeneratedColumn<DateTime>(
+    'checked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _memoMeta = const VerificationMeta('memo');
+  @override
+  late final GeneratedColumn<String> memo = GeneratedColumn<String>(
+    'memo',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _editedByMeta = const VerificationMeta(
+    'editedBy',
+  );
+  @override
+  late final GeneratedColumn<String> editedBy = GeneratedColumn<String>(
+    'edited_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    date,
+    taskId,
+    checkedAt,
+    memo,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_checks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartCheck> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('task_id')) {
+      context.handle(
+        _taskIdMeta,
+        taskId.isAcceptableOrUnknown(data['task_id']!, _taskIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_taskIdMeta);
+    }
+    if (data.containsKey('checked_at')) {
+      context.handle(
+        _checkedAtMeta,
+        checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
+      );
+    }
+    if (data.containsKey('memo')) {
+      context.handle(
+        _memoMeta,
+        memo.isAcceptableOrUnknown(data['memo']!, _memoMeta),
+      );
+    }
+    if (data.containsKey('edited_by')) {
+      context.handle(
+        _editedByMeta,
+        editedBy.isAcceptableOrUnknown(data['edited_by']!, _editedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartCheck map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartCheck(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      taskId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}task_id'],
+      )!,
+      checkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}checked_at'],
+      )!,
+      memo: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}memo'],
+      ),
+      editedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edited_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartChecksTable createAlias(String alias) {
+    return $HeartChecksTable(attachedDatabase, alias);
+  }
+}
+
+class HeartCheck extends DataClass implements Insertable<HeartCheck> {
+  final String id;
+  final String childId;
+  final DateTime date;
+  final String taskId;
+  final DateTime checkedAt;
+  final String? memo;
+  final String editedBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartCheck({
+    required this.id,
+    required this.childId,
+    required this.date,
+    required this.taskId,
+    required this.checkedAt,
+    this.memo,
+    required this.editedBy,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['date'] = Variable<DateTime>(date);
+    map['task_id'] = Variable<String>(taskId);
+    map['checked_at'] = Variable<DateTime>(checkedAt);
+    if (!nullToAbsent || memo != null) {
+      map['memo'] = Variable<String>(memo);
+    }
+    map['edited_by'] = Variable<String>(editedBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartChecksCompanion toCompanion(bool nullToAbsent) {
+    return HeartChecksCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      date: Value(date),
+      taskId: Value(taskId),
+      checkedAt: Value(checkedAt),
+      memo: memo == null && nullToAbsent ? const Value.absent() : Value(memo),
+      editedBy: Value(editedBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartCheck.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartCheck(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      taskId: serializer.fromJson<String>(json['taskId']),
+      checkedAt: serializer.fromJson<DateTime>(json['checkedAt']),
+      memo: serializer.fromJson<String?>(json['memo']),
+      editedBy: serializer.fromJson<String>(json['editedBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'date': serializer.toJson<DateTime>(date),
+      'taskId': serializer.toJson<String>(taskId),
+      'checkedAt': serializer.toJson<DateTime>(checkedAt),
+      'memo': serializer.toJson<String?>(memo),
+      'editedBy': serializer.toJson<String>(editedBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartCheck copyWith({
+    String? id,
+    String? childId,
+    DateTime? date,
+    String? taskId,
+    DateTime? checkedAt,
+    Value<String?> memo = const Value.absent(),
+    String? editedBy,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartCheck(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    date: date ?? this.date,
+    taskId: taskId ?? this.taskId,
+    checkedAt: checkedAt ?? this.checkedAt,
+    memo: memo.present ? memo.value : this.memo,
+    editedBy: editedBy ?? this.editedBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartCheck copyWithCompanion(HeartChecksCompanion data) {
+    return HeartCheck(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      date: data.date.present ? data.date.value : this.date,
+      taskId: data.taskId.present ? data.taskId.value : this.taskId,
+      checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
+      memo: data.memo.present ? data.memo.value : this.memo,
+      editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartCheck(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('date: $date, ')
+          ..write('taskId: $taskId, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('memo: $memo, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    date,
+    taskId,
+    checkedAt,
+    memo,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartCheck &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.date == this.date &&
+          other.taskId == this.taskId &&
+          other.checkedAt == this.checkedAt &&
+          other.memo == this.memo &&
+          other.editedBy == this.editedBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartChecksCompanion extends UpdateCompanion<HeartCheck> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<DateTime> date;
+  final Value<String> taskId;
+  final Value<DateTime> checkedAt;
+  final Value<String?> memo;
+  final Value<String> editedBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartChecksCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.taskId = const Value.absent(),
+    this.checkedAt = const Value.absent(),
+    this.memo = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartChecksCompanion.insert({
+    required String id,
+    required String childId,
+    required DateTime date,
+    required String taskId,
+    this.checkedAt = const Value.absent(),
+    this.memo = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       date = Value(date),
+       taskId = Value(taskId);
+  static Insertable<HeartCheck> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<DateTime>? date,
+    Expression<String>? taskId,
+    Expression<DateTime>? checkedAt,
+    Expression<String>? memo,
+    Expression<String>? editedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (date != null) 'date': date,
+      if (taskId != null) 'task_id': taskId,
+      if (checkedAt != null) 'checked_at': checkedAt,
+      if (memo != null) 'memo': memo,
+      if (editedBy != null) 'edited_by': editedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartChecksCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<DateTime>? date,
+    Value<String>? taskId,
+    Value<DateTime>? checkedAt,
+    Value<String?>? memo,
+    Value<String>? editedBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartChecksCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      date: date ?? this.date,
+      taskId: taskId ?? this.taskId,
+      checkedAt: checkedAt ?? this.checkedAt,
+      memo: memo ?? this.memo,
+      editedBy: editedBy ?? this.editedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (taskId.present) {
+      map['task_id'] = Variable<String>(taskId.value);
+    }
+    if (checkedAt.present) {
+      map['checked_at'] = Variable<DateTime>(checkedAt.value);
+    }
+    if (memo.present) {
+      map['memo'] = Variable<String>(memo.value);
+    }
+    if (editedBy.present) {
+      map['edited_by'] = Variable<String>(editedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartChecksCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('date: $date, ')
+          ..write('taskId: $taskId, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('memo: $memo, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartLedgerTable extends HeartLedger
+    with TableInfo<$HeartLedgerTable, HeartLedgerEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartLedgerTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _amountMeta = const VerificationMeta('amount');
+  @override
+  late final GeneratedColumn<int> amount = GeneratedColumn<int>(
+    'amount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _refIdMeta = const VerificationMeta('refId');
+  @override
+  late final GeneratedColumn<String> refId = GeneratedColumn<String>(
+    'ref_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _editedByMeta = const VerificationMeta(
+    'editedBy',
+  );
+  @override
+  late final GeneratedColumn<String> editedBy = GeneratedColumn<String>(
+    'edited_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    date,
+    kind,
+    source,
+    amount,
+    refId,
+    reason,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_ledger';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartLedgerEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('amount')) {
+      context.handle(
+        _amountMeta,
+        amount.isAcceptableOrUnknown(data['amount']!, _amountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMeta);
+    }
+    if (data.containsKey('ref_id')) {
+      context.handle(
+        _refIdMeta,
+        refId.isAcceptableOrUnknown(data['ref_id']!, _refIdMeta),
+      );
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    }
+    if (data.containsKey('edited_by')) {
+      context.handle(
+        _editedByMeta,
+        editedBy.isAcceptableOrUnknown(data['edited_by']!, _editedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartLedgerEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartLedgerEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      amount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount'],
+      )!,
+      refId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ref_id'],
+      ),
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      ),
+      editedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edited_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartLedgerTable createAlias(String alias) {
+    return $HeartLedgerTable(attachedDatabase, alias);
+  }
+}
+
+class HeartLedgerEntry extends DataClass
+    implements Insertable<HeartLedgerEntry> {
+  final String id;
+  final String childId;
+  final DateTime date;
+
+  /// 'earn' | 'spend' | 'fix'
+  final String kind;
+
+  /// 'praise'(칭찬 카드와 함께 받은 하트) | 'wish'(소원에 씀) | 'fix'(부모 정정)
+  final String source;
+  final int amount;
+
+  /// 관련 행 id(할 일·소원 신청·칭찬 카드 등)
+  final String? refId;
+  final String? reason;
+  final String editedBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartLedgerEntry({
+    required this.id,
+    required this.childId,
+    required this.date,
+    required this.kind,
+    required this.source,
+    required this.amount,
+    this.refId,
+    this.reason,
+    required this.editedBy,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['date'] = Variable<DateTime>(date);
+    map['kind'] = Variable<String>(kind);
+    map['source'] = Variable<String>(source);
+    map['amount'] = Variable<int>(amount);
+    if (!nullToAbsent || refId != null) {
+      map['ref_id'] = Variable<String>(refId);
+    }
+    if (!nullToAbsent || reason != null) {
+      map['reason'] = Variable<String>(reason);
+    }
+    map['edited_by'] = Variable<String>(editedBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartLedgerCompanion toCompanion(bool nullToAbsent) {
+    return HeartLedgerCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      date: Value(date),
+      kind: Value(kind),
+      source: Value(source),
+      amount: Value(amount),
+      refId: refId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(refId),
+      reason: reason == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reason),
+      editedBy: Value(editedBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartLedgerEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartLedgerEntry(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      kind: serializer.fromJson<String>(json['kind']),
+      source: serializer.fromJson<String>(json['source']),
+      amount: serializer.fromJson<int>(json['amount']),
+      refId: serializer.fromJson<String?>(json['refId']),
+      reason: serializer.fromJson<String?>(json['reason']),
+      editedBy: serializer.fromJson<String>(json['editedBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'date': serializer.toJson<DateTime>(date),
+      'kind': serializer.toJson<String>(kind),
+      'source': serializer.toJson<String>(source),
+      'amount': serializer.toJson<int>(amount),
+      'refId': serializer.toJson<String?>(refId),
+      'reason': serializer.toJson<String?>(reason),
+      'editedBy': serializer.toJson<String>(editedBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartLedgerEntry copyWith({
+    String? id,
+    String? childId,
+    DateTime? date,
+    String? kind,
+    String? source,
+    int? amount,
+    Value<String?> refId = const Value.absent(),
+    Value<String?> reason = const Value.absent(),
+    String? editedBy,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartLedgerEntry(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    date: date ?? this.date,
+    kind: kind ?? this.kind,
+    source: source ?? this.source,
+    amount: amount ?? this.amount,
+    refId: refId.present ? refId.value : this.refId,
+    reason: reason.present ? reason.value : this.reason,
+    editedBy: editedBy ?? this.editedBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartLedgerEntry copyWithCompanion(HeartLedgerCompanion data) {
+    return HeartLedgerEntry(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      date: data.date.present ? data.date.value : this.date,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      source: data.source.present ? data.source.value : this.source,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      refId: data.refId.present ? data.refId.value : this.refId,
+      reason: data.reason.present ? data.reason.value : this.reason,
+      editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartLedgerEntry(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('source: $source, ')
+          ..write('amount: $amount, ')
+          ..write('refId: $refId, ')
+          ..write('reason: $reason, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    date,
+    kind,
+    source,
+    amount,
+    refId,
+    reason,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartLedgerEntry &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.date == this.date &&
+          other.kind == this.kind &&
+          other.source == this.source &&
+          other.amount == this.amount &&
+          other.refId == this.refId &&
+          other.reason == this.reason &&
+          other.editedBy == this.editedBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartLedgerCompanion extends UpdateCompanion<HeartLedgerEntry> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<DateTime> date;
+  final Value<String> kind;
+  final Value<String> source;
+  final Value<int> amount;
+  final Value<String?> refId;
+  final Value<String?> reason;
+  final Value<String> editedBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartLedgerCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.source = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.refId = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartLedgerCompanion.insert({
+    required String id,
+    required String childId,
+    required DateTime date,
+    required String kind,
+    required String source,
+    required int amount,
+    this.refId = const Value.absent(),
+    this.reason = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       date = Value(date),
+       kind = Value(kind),
+       source = Value(source),
+       amount = Value(amount);
+  static Insertable<HeartLedgerEntry> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<DateTime>? date,
+    Expression<String>? kind,
+    Expression<String>? source,
+    Expression<int>? amount,
+    Expression<String>? refId,
+    Expression<String>? reason,
+    Expression<String>? editedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (date != null) 'date': date,
+      if (kind != null) 'kind': kind,
+      if (source != null) 'source': source,
+      if (amount != null) 'amount': amount,
+      if (refId != null) 'ref_id': refId,
+      if (reason != null) 'reason': reason,
+      if (editedBy != null) 'edited_by': editedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartLedgerCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<DateTime>? date,
+    Value<String>? kind,
+    Value<String>? source,
+    Value<int>? amount,
+    Value<String?>? refId,
+    Value<String?>? reason,
+    Value<String>? editedBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartLedgerCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      date: date ?? this.date,
+      kind: kind ?? this.kind,
+      source: source ?? this.source,
+      amount: amount ?? this.amount,
+      refId: refId ?? this.refId,
+      reason: reason ?? this.reason,
+      editedBy: editedBy ?? this.editedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<int>(amount.value);
+    }
+    if (refId.present) {
+      map['ref_id'] = Variable<String>(refId.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    if (editedBy.present) {
+      map['edited_by'] = Variable<String>(editedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartLedgerCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('source: $source, ')
+          ..write('amount: $amount, ')
+          ..write('refId: $refId, ')
+          ..write('reason: $reason, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishesTable extends Wishes with TableInfo<$WishesTable, Wish> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceMeta = const VerificationMeta('price');
+  @override
+  late final GeneratedColumn<int> price = GeneratedColumn<int>(
+    'price',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _iconMeta = const VerificationMeta('icon');
+  @override
+  late final GeneratedColumn<String> icon = GeneratedColumn<String>(
+    'icon',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _sortOrderMeta = const VerificationMeta(
+    'sortOrder',
+  );
+  @override
+  late final GeneratedColumn<int> sortOrder = GeneratedColumn<int>(
+    'sort_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _editedByMeta = const VerificationMeta(
+    'editedBy',
+  );
+  @override
+  late final GeneratedColumn<String> editedBy = GeneratedColumn<String>(
+    'edited_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    title,
+    price,
+    icon,
+    sortOrder,
+    enabled,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wishes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Wish> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('price')) {
+      context.handle(
+        _priceMeta,
+        price.isAcceptableOrUnknown(data['price']!, _priceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_priceMeta);
+    }
+    if (data.containsKey('icon')) {
+      context.handle(
+        _iconMeta,
+        icon.isAcceptableOrUnknown(data['icon']!, _iconMeta),
+      );
+    }
+    if (data.containsKey('sort_order')) {
+      context.handle(
+        _sortOrderMeta,
+        sortOrder.isAcceptableOrUnknown(data['sort_order']!, _sortOrderMeta),
+      );
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    if (data.containsKey('edited_by')) {
+      context.handle(
+        _editedByMeta,
+        editedBy.isAcceptableOrUnknown(data['edited_by']!, _editedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Wish map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Wish(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      ),
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      price: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}price'],
+      )!,
+      icon: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}icon'],
+      )!,
+      sortOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sort_order'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
+      editedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edited_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $WishesTable createAlias(String alias) {
+    return $WishesTable(attachedDatabase, alias);
+  }
+}
+
+class Wish extends DataClass implements Insertable<Wish> {
+  final String id;
+  final String? childId;
+  final String title;
+  final int price;
+  final String icon;
+  final int sortOrder;
+  final bool enabled;
+  final String editedBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const Wish({
+    required this.id,
+    this.childId,
+    required this.title,
+    required this.price,
+    required this.icon,
+    required this.sortOrder,
+    required this.enabled,
+    required this.editedBy,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || childId != null) {
+      map['child_id'] = Variable<String>(childId);
+    }
+    map['title'] = Variable<String>(title);
+    map['price'] = Variable<int>(price);
+    map['icon'] = Variable<String>(icon);
+    map['sort_order'] = Variable<int>(sortOrder);
+    map['enabled'] = Variable<bool>(enabled);
+    map['edited_by'] = Variable<String>(editedBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  WishesCompanion toCompanion(bool nullToAbsent) {
+    return WishesCompanion(
+      id: Value(id),
+      childId: childId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(childId),
+      title: Value(title),
+      price: Value(price),
+      icon: Value(icon),
+      sortOrder: Value(sortOrder),
+      enabled: Value(enabled),
+      editedBy: Value(editedBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory Wish.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Wish(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String?>(json['childId']),
+      title: serializer.fromJson<String>(json['title']),
+      price: serializer.fromJson<int>(json['price']),
+      icon: serializer.fromJson<String>(json['icon']),
+      sortOrder: serializer.fromJson<int>(json['sortOrder']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
+      editedBy: serializer.fromJson<String>(json['editedBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String?>(childId),
+      'title': serializer.toJson<String>(title),
+      'price': serializer.toJson<int>(price),
+      'icon': serializer.toJson<String>(icon),
+      'sortOrder': serializer.toJson<int>(sortOrder),
+      'enabled': serializer.toJson<bool>(enabled),
+      'editedBy': serializer.toJson<String>(editedBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  Wish copyWith({
+    String? id,
+    Value<String?> childId = const Value.absent(),
+    String? title,
+    int? price,
+    String? icon,
+    int? sortOrder,
+    bool? enabled,
+    String? editedBy,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => Wish(
+    id: id ?? this.id,
+    childId: childId.present ? childId.value : this.childId,
+    title: title ?? this.title,
+    price: price ?? this.price,
+    icon: icon ?? this.icon,
+    sortOrder: sortOrder ?? this.sortOrder,
+    enabled: enabled ?? this.enabled,
+    editedBy: editedBy ?? this.editedBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  Wish copyWithCompanion(WishesCompanion data) {
+    return Wish(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      title: data.title.present ? data.title.value : this.title,
+      price: data.price.present ? data.price.value : this.price,
+      icon: data.icon.present ? data.icon.value : this.icon,
+      sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Wish(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('title: $title, ')
+          ..write('price: $price, ')
+          ..write('icon: $icon, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('enabled: $enabled, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    title,
+    price,
+    icon,
+    sortOrder,
+    enabled,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Wish &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.title == this.title &&
+          other.price == this.price &&
+          other.icon == this.icon &&
+          other.sortOrder == this.sortOrder &&
+          other.enabled == this.enabled &&
+          other.editedBy == this.editedBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class WishesCompanion extends UpdateCompanion<Wish> {
+  final Value<String> id;
+  final Value<String?> childId;
+  final Value<String> title;
+  final Value<int> price;
+  final Value<String> icon;
+  final Value<int> sortOrder;
+  final Value<bool> enabled;
+  final Value<String> editedBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const WishesCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.title = const Value.absent(),
+    this.price = const Value.absent(),
+    this.icon = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishesCompanion.insert({
+    required String id,
+    this.childId = const Value.absent(),
+    required String title,
+    required int price,
+    this.icon = const Value.absent(),
+    this.sortOrder = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       title = Value(title),
+       price = Value(price);
+  static Insertable<Wish> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<String>? title,
+    Expression<int>? price,
+    Expression<String>? icon,
+    Expression<int>? sortOrder,
+    Expression<bool>? enabled,
+    Expression<String>? editedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (title != null) 'title': title,
+      if (price != null) 'price': price,
+      if (icon != null) 'icon': icon,
+      if (sortOrder != null) 'sort_order': sortOrder,
+      if (enabled != null) 'enabled': enabled,
+      if (editedBy != null) 'edited_by': editedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishesCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? childId,
+    Value<String>? title,
+    Value<int>? price,
+    Value<String>? icon,
+    Value<int>? sortOrder,
+    Value<bool>? enabled,
+    Value<String>? editedBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return WishesCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      title: title ?? this.title,
+      price: price ?? this.price,
+      icon: icon ?? this.icon,
+      sortOrder: sortOrder ?? this.sortOrder,
+      enabled: enabled ?? this.enabled,
+      editedBy: editedBy ?? this.editedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (price.present) {
+      map['price'] = Variable<int>(price.value);
+    }
+    if (icon.present) {
+      map['icon'] = Variable<String>(icon.value);
+    }
+    if (sortOrder.present) {
+      map['sort_order'] = Variable<int>(sortOrder.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
+    if (editedBy.present) {
+      map['edited_by'] = Variable<String>(editedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishesCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('title: $title, ')
+          ..write('price: $price, ')
+          ..write('icon: $icon, ')
+          ..write('sortOrder: $sortOrder, ')
+          ..write('enabled: $enabled, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishOrdersTable extends WishOrders
+    with TableInfo<$WishOrdersTable, WishOrder> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishOrdersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleAtOrderMeta = const VerificationMeta(
+    'titleAtOrder',
+  );
+  @override
+  late final GeneratedColumn<String> titleAtOrder = GeneratedColumn<String>(
+    'title_at_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceAtOrderMeta = const VerificationMeta(
+    'priceAtOrder',
+  );
+  @override
+  late final GeneratedColumn<int> priceAtOrder = GeneratedColumn<int>(
+    'price_at_order',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('requested'),
+  );
+  static const VerificationMeta _requestedAtMeta = const VerificationMeta(
+    'requestedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> requestedAt = GeneratedColumn<DateTime>(
+    'requested_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _decidedByMeta = const VerificationMeta(
+    'decidedBy',
+  );
+  @override
+  late final GeneratedColumn<String> decidedBy = GeneratedColumn<String>(
+    'decided_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _decidedAtMeta = const VerificationMeta(
+    'decidedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> decidedAt = GeneratedColumn<DateTime>(
+    'decided_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _editedByMeta = const VerificationMeta(
+    'editedBy',
+  );
+  @override
+  late final GeneratedColumn<String> editedBy = GeneratedColumn<String>(
+    'edited_by',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    wishId,
+    titleAtOrder,
+    priceAtOrder,
+    status,
+    requestedAt,
+    decidedBy,
+    decidedAt,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_orders';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishOrder> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_wishIdMeta);
+    }
+    if (data.containsKey('title_at_order')) {
+      context.handle(
+        _titleAtOrderMeta,
+        titleAtOrder.isAcceptableOrUnknown(
+          data['title_at_order']!,
+          _titleAtOrderMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_titleAtOrderMeta);
+    }
+    if (data.containsKey('price_at_order')) {
+      context.handle(
+        _priceAtOrderMeta,
+        priceAtOrder.isAcceptableOrUnknown(
+          data['price_at_order']!,
+          _priceAtOrderMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_priceAtOrderMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    }
+    if (data.containsKey('requested_at')) {
+      context.handle(
+        _requestedAtMeta,
+        requestedAt.isAcceptableOrUnknown(
+          data['requested_at']!,
+          _requestedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('decided_by')) {
+      context.handle(
+        _decidedByMeta,
+        decidedBy.isAcceptableOrUnknown(data['decided_by']!, _decidedByMeta),
+      );
+    }
+    if (data.containsKey('decided_at')) {
+      context.handle(
+        _decidedAtMeta,
+        decidedAt.isAcceptableOrUnknown(data['decided_at']!, _decidedAtMeta),
+      );
+    }
+    if (data.containsKey('edited_by')) {
+      context.handle(
+        _editedByMeta,
+        editedBy.isAcceptableOrUnknown(data['edited_by']!, _editedByMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WishOrder map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishOrder(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      )!,
+      titleAtOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title_at_order'],
+      )!,
+      priceAtOrder: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}price_at_order'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      requestedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}requested_at'],
+      )!,
+      decidedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}decided_by'],
+      ),
+      decidedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}decided_at'],
+      ),
+      editedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}edited_by'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $WishOrdersTable createAlias(String alias) {
+    return $WishOrdersTable(attachedDatabase, alias);
+  }
+}
+
+class WishOrder extends DataClass implements Insertable<WishOrder> {
+  final String id;
+  final String childId;
+  final String wishId;
+  final String titleAtOrder;
+  final int priceAtOrder;
+
+  /// 'requested' | 'done'(들어줌) | 'cancelled'(아이가 취소) | 'rejected'(부모가 거절)
+  final String status;
+  final DateTime requestedAt;
+  final String? decidedBy;
+  final DateTime? decidedAt;
+  final String editedBy;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const WishOrder({
+    required this.id,
+    required this.childId,
+    required this.wishId,
+    required this.titleAtOrder,
+    required this.priceAtOrder,
+    required this.status,
+    required this.requestedAt,
+    this.decidedBy,
+    this.decidedAt,
+    required this.editedBy,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['wish_id'] = Variable<String>(wishId);
+    map['title_at_order'] = Variable<String>(titleAtOrder);
+    map['price_at_order'] = Variable<int>(priceAtOrder);
+    map['status'] = Variable<String>(status);
+    map['requested_at'] = Variable<DateTime>(requestedAt);
+    if (!nullToAbsent || decidedBy != null) {
+      map['decided_by'] = Variable<String>(decidedBy);
+    }
+    if (!nullToAbsent || decidedAt != null) {
+      map['decided_at'] = Variable<DateTime>(decidedAt);
+    }
+    map['edited_by'] = Variable<String>(editedBy);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  WishOrdersCompanion toCompanion(bool nullToAbsent) {
+    return WishOrdersCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      wishId: Value(wishId),
+      titleAtOrder: Value(titleAtOrder),
+      priceAtOrder: Value(priceAtOrder),
+      status: Value(status),
+      requestedAt: Value(requestedAt),
+      decidedBy: decidedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedBy),
+      decidedAt: decidedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedAt),
+      editedBy: Value(editedBy),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory WishOrder.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishOrder(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      wishId: serializer.fromJson<String>(json['wishId']),
+      titleAtOrder: serializer.fromJson<String>(json['titleAtOrder']),
+      priceAtOrder: serializer.fromJson<int>(json['priceAtOrder']),
+      status: serializer.fromJson<String>(json['status']),
+      requestedAt: serializer.fromJson<DateTime>(json['requestedAt']),
+      decidedBy: serializer.fromJson<String?>(json['decidedBy']),
+      decidedAt: serializer.fromJson<DateTime?>(json['decidedAt']),
+      editedBy: serializer.fromJson<String>(json['editedBy']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'wishId': serializer.toJson<String>(wishId),
+      'titleAtOrder': serializer.toJson<String>(titleAtOrder),
+      'priceAtOrder': serializer.toJson<int>(priceAtOrder),
+      'status': serializer.toJson<String>(status),
+      'requestedAt': serializer.toJson<DateTime>(requestedAt),
+      'decidedBy': serializer.toJson<String?>(decidedBy),
+      'decidedAt': serializer.toJson<DateTime?>(decidedAt),
+      'editedBy': serializer.toJson<String>(editedBy),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  WishOrder copyWith({
+    String? id,
+    String? childId,
+    String? wishId,
+    String? titleAtOrder,
+    int? priceAtOrder,
+    String? status,
+    DateTime? requestedAt,
+    Value<String?> decidedBy = const Value.absent(),
+    Value<DateTime?> decidedAt = const Value.absent(),
+    String? editedBy,
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => WishOrder(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    wishId: wishId ?? this.wishId,
+    titleAtOrder: titleAtOrder ?? this.titleAtOrder,
+    priceAtOrder: priceAtOrder ?? this.priceAtOrder,
+    status: status ?? this.status,
+    requestedAt: requestedAt ?? this.requestedAt,
+    decidedBy: decidedBy.present ? decidedBy.value : this.decidedBy,
+    decidedAt: decidedAt.present ? decidedAt.value : this.decidedAt,
+    editedBy: editedBy ?? this.editedBy,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  WishOrder copyWithCompanion(WishOrdersCompanion data) {
+    return WishOrder(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      titleAtOrder: data.titleAtOrder.present
+          ? data.titleAtOrder.value
+          : this.titleAtOrder,
+      priceAtOrder: data.priceAtOrder.present
+          ? data.priceAtOrder.value
+          : this.priceAtOrder,
+      status: data.status.present ? data.status.value : this.status,
+      requestedAt: data.requestedAt.present
+          ? data.requestedAt.value
+          : this.requestedAt,
+      decidedBy: data.decidedBy.present ? data.decidedBy.value : this.decidedBy,
+      decidedAt: data.decidedAt.present ? data.decidedAt.value : this.decidedAt,
+      editedBy: data.editedBy.present ? data.editedBy.value : this.editedBy,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishOrder(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('wishId: $wishId, ')
+          ..write('titleAtOrder: $titleAtOrder, ')
+          ..write('priceAtOrder: $priceAtOrder, ')
+          ..write('status: $status, ')
+          ..write('requestedAt: $requestedAt, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    wishId,
+    titleAtOrder,
+    priceAtOrder,
+    status,
+    requestedAt,
+    decidedBy,
+    decidedAt,
+    editedBy,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishOrder &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.wishId == this.wishId &&
+          other.titleAtOrder == this.titleAtOrder &&
+          other.priceAtOrder == this.priceAtOrder &&
+          other.status == this.status &&
+          other.requestedAt == this.requestedAt &&
+          other.decidedBy == this.decidedBy &&
+          other.decidedAt == this.decidedAt &&
+          other.editedBy == this.editedBy &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class WishOrdersCompanion extends UpdateCompanion<WishOrder> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<String> wishId;
+  final Value<String> titleAtOrder;
+  final Value<int> priceAtOrder;
+  final Value<String> status;
+  final Value<DateTime> requestedAt;
+  final Value<String?> decidedBy;
+  final Value<DateTime?> decidedAt;
+  final Value<String> editedBy;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const WishOrdersCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.wishId = const Value.absent(),
+    this.titleAtOrder = const Value.absent(),
+    this.priceAtOrder = const Value.absent(),
+    this.status = const Value.absent(),
+    this.requestedAt = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishOrdersCompanion.insert({
+    required String id,
+    required String childId,
+    required String wishId,
+    required String titleAtOrder,
+    required int priceAtOrder,
+    this.status = const Value.absent(),
+    this.requestedAt = const Value.absent(),
+    this.decidedBy = const Value.absent(),
+    this.decidedAt = const Value.absent(),
+    this.editedBy = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       wishId = Value(wishId),
+       titleAtOrder = Value(titleAtOrder),
+       priceAtOrder = Value(priceAtOrder);
+  static Insertable<WishOrder> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<String>? wishId,
+    Expression<String>? titleAtOrder,
+    Expression<int>? priceAtOrder,
+    Expression<String>? status,
+    Expression<DateTime>? requestedAt,
+    Expression<String>? decidedBy,
+    Expression<DateTime>? decidedAt,
+    Expression<String>? editedBy,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (wishId != null) 'wish_id': wishId,
+      if (titleAtOrder != null) 'title_at_order': titleAtOrder,
+      if (priceAtOrder != null) 'price_at_order': priceAtOrder,
+      if (status != null) 'status': status,
+      if (requestedAt != null) 'requested_at': requestedAt,
+      if (decidedBy != null) 'decided_by': decidedBy,
+      if (decidedAt != null) 'decided_at': decidedAt,
+      if (editedBy != null) 'edited_by': editedBy,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishOrdersCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<String>? wishId,
+    Value<String>? titleAtOrder,
+    Value<int>? priceAtOrder,
+    Value<String>? status,
+    Value<DateTime>? requestedAt,
+    Value<String?>? decidedBy,
+    Value<DateTime?>? decidedAt,
+    Value<String>? editedBy,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return WishOrdersCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      wishId: wishId ?? this.wishId,
+      titleAtOrder: titleAtOrder ?? this.titleAtOrder,
+      priceAtOrder: priceAtOrder ?? this.priceAtOrder,
+      status: status ?? this.status,
+      requestedAt: requestedAt ?? this.requestedAt,
+      decidedBy: decidedBy ?? this.decidedBy,
+      decidedAt: decidedAt ?? this.decidedAt,
+      editedBy: editedBy ?? this.editedBy,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (titleAtOrder.present) {
+      map['title_at_order'] = Variable<String>(titleAtOrder.value);
+    }
+    if (priceAtOrder.present) {
+      map['price_at_order'] = Variable<int>(priceAtOrder.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (requestedAt.present) {
+      map['requested_at'] = Variable<DateTime>(requestedAt.value);
+    }
+    if (decidedBy.present) {
+      map['decided_by'] = Variable<String>(decidedBy.value);
+    }
+    if (decidedAt.present) {
+      map['decided_at'] = Variable<DateTime>(decidedAt.value);
+    }
+    if (editedBy.present) {
+      map['edited_by'] = Variable<String>(editedBy.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishOrdersCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('wishId: $wishId, ')
+          ..write('titleAtOrder: $titleAtOrder, ')
+          ..write('priceAtOrder: $priceAtOrder, ')
+          ..write('status: $status, ')
+          ..write('requestedAt: $requestedAt, ')
+          ..write('decidedBy: $decidedBy, ')
+          ..write('decidedAt: $decidedAt, ')
+          ..write('editedBy: $editedBy, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartNotesTable extends HeartNotes
+    with TableInfo<$HeartNotesTable, HeartNote> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartNotesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _authorMeta = const VerificationMeta('author');
+  @override
+  late final GeneratedColumn<String> author = GeneratedColumn<String>(
+    'author',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _powerMeta = const VerificationMeta('power');
+  @override
+  late final GeneratedColumn<int> power = GeneratedColumn<int>(
+    'power',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _messageMeta = const VerificationMeta(
+    'message',
+  );
+  @override
+  late final GeneratedColumn<String> message = GeneratedColumn<String>(
+    'message',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _photoKeyMeta = const VerificationMeta(
+    'photoKey',
+  );
+  @override
+  late final GeneratedColumn<String> photoKey = GeneratedColumn<String>(
+    'photo_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ledgerIdMeta = const VerificationMeta(
+    'ledgerId',
+  );
+  @override
+  late final GeneratedColumn<String> ledgerId = GeneratedColumn<String>(
+    'ledger_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    author,
+    kind,
+    power,
+    message,
+    date,
+    photoKey,
+    ledgerId,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_notes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartNote> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('author')) {
+      context.handle(
+        _authorMeta,
+        author.isAcceptableOrUnknown(data['author']!, _authorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_authorMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    if (data.containsKey('power')) {
+      context.handle(
+        _powerMeta,
+        power.isAcceptableOrUnknown(data['power']!, _powerMeta),
+      );
+    }
+    if (data.containsKey('message')) {
+      context.handle(
+        _messageMeta,
+        message.isAcceptableOrUnknown(data['message']!, _messageMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_messageMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('photo_key')) {
+      context.handle(
+        _photoKeyMeta,
+        photoKey.isAcceptableOrUnknown(data['photo_key']!, _photoKeyMeta),
+      );
+    }
+    if (data.containsKey('ledger_id')) {
+      context.handle(
+        _ledgerIdMeta,
+        ledgerId.isAcceptableOrUnknown(data['ledger_id']!, _ledgerIdMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartNote map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartNote(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      author: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}author'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+      power: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}power'],
+      ),
+      message: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}message'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      photoKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_key'],
+      ),
+      ledgerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ledger_id'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartNotesTable createAlias(String alias) {
+    return $HeartNotesTable(attachedDatabase, alias);
+  }
+}
+
+class HeartNote extends DataClass implements Insertable<HeartNote> {
+  final String id;
+
+  /// 누구에 대한 글인지
+  final String childId;
+
+  /// 쓴 사람(아빠/엄마/아이 역할)
+  final String author;
+
+  /// 'praise'(칭찬 카드) | 'brag'(자랑) | 'thanks'(고마워)
+  final String kind;
+  final int? power;
+  final String message;
+  final DateTime date;
+
+  /// 사진은 Storage에 두고 키만 남긴다.
+  final String? photoKey;
+
+  /// 칭찬 카드에 하트를 같이 줬으면 그 원장 id
+  final String? ledgerId;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartNote({
+    required this.id,
+    required this.childId,
+    required this.author,
+    required this.kind,
+    this.power,
+    required this.message,
+    required this.date,
+    this.photoKey,
+    this.ledgerId,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['author'] = Variable<String>(author);
+    map['kind'] = Variable<String>(kind);
+    if (!nullToAbsent || power != null) {
+      map['power'] = Variable<int>(power);
+    }
+    map['message'] = Variable<String>(message);
+    map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || photoKey != null) {
+      map['photo_key'] = Variable<String>(photoKey);
+    }
+    if (!nullToAbsent || ledgerId != null) {
+      map['ledger_id'] = Variable<String>(ledgerId);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartNotesCompanion toCompanion(bool nullToAbsent) {
+    return HeartNotesCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      author: Value(author),
+      kind: Value(kind),
+      power: power == null && nullToAbsent
+          ? const Value.absent()
+          : Value(power),
+      message: Value(message),
+      date: Value(date),
+      photoKey: photoKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoKey),
+      ledgerId: ledgerId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ledgerId),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartNote.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartNote(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      author: serializer.fromJson<String>(json['author']),
+      kind: serializer.fromJson<String>(json['kind']),
+      power: serializer.fromJson<int?>(json['power']),
+      message: serializer.fromJson<String>(json['message']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      photoKey: serializer.fromJson<String?>(json['photoKey']),
+      ledgerId: serializer.fromJson<String?>(json['ledgerId']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'author': serializer.toJson<String>(author),
+      'kind': serializer.toJson<String>(kind),
+      'power': serializer.toJson<int?>(power),
+      'message': serializer.toJson<String>(message),
+      'date': serializer.toJson<DateTime>(date),
+      'photoKey': serializer.toJson<String?>(photoKey),
+      'ledgerId': serializer.toJson<String?>(ledgerId),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartNote copyWith({
+    String? id,
+    String? childId,
+    String? author,
+    String? kind,
+    Value<int?> power = const Value.absent(),
+    String? message,
+    DateTime? date,
+    Value<String?> photoKey = const Value.absent(),
+    Value<String?> ledgerId = const Value.absent(),
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartNote(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    author: author ?? this.author,
+    kind: kind ?? this.kind,
+    power: power.present ? power.value : this.power,
+    message: message ?? this.message,
+    date: date ?? this.date,
+    photoKey: photoKey.present ? photoKey.value : this.photoKey,
+    ledgerId: ledgerId.present ? ledgerId.value : this.ledgerId,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartNote copyWithCompanion(HeartNotesCompanion data) {
+    return HeartNote(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      author: data.author.present ? data.author.value : this.author,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      power: data.power.present ? data.power.value : this.power,
+      message: data.message.present ? data.message.value : this.message,
+      date: data.date.present ? data.date.value : this.date,
+      photoKey: data.photoKey.present ? data.photoKey.value : this.photoKey,
+      ledgerId: data.ledgerId.present ? data.ledgerId.value : this.ledgerId,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartNote(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('author: $author, ')
+          ..write('kind: $kind, ')
+          ..write('power: $power, ')
+          ..write('message: $message, ')
+          ..write('date: $date, ')
+          ..write('photoKey: $photoKey, ')
+          ..write('ledgerId: $ledgerId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    author,
+    kind,
+    power,
+    message,
+    date,
+    photoKey,
+    ledgerId,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartNote &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.author == this.author &&
+          other.kind == this.kind &&
+          other.power == this.power &&
+          other.message == this.message &&
+          other.date == this.date &&
+          other.photoKey == this.photoKey &&
+          other.ledgerId == this.ledgerId &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartNotesCompanion extends UpdateCompanion<HeartNote> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<String> author;
+  final Value<String> kind;
+  final Value<int?> power;
+  final Value<String> message;
+  final Value<DateTime> date;
+  final Value<String?> photoKey;
+  final Value<String?> ledgerId;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartNotesCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.author = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.power = const Value.absent(),
+    this.message = const Value.absent(),
+    this.date = const Value.absent(),
+    this.photoKey = const Value.absent(),
+    this.ledgerId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartNotesCompanion.insert({
+    required String id,
+    required String childId,
+    required String author,
+    required String kind,
+    this.power = const Value.absent(),
+    required String message,
+    required DateTime date,
+    this.photoKey = const Value.absent(),
+    this.ledgerId = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       author = Value(author),
+       kind = Value(kind),
+       message = Value(message),
+       date = Value(date);
+  static Insertable<HeartNote> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<String>? author,
+    Expression<String>? kind,
+    Expression<int>? power,
+    Expression<String>? message,
+    Expression<DateTime>? date,
+    Expression<String>? photoKey,
+    Expression<String>? ledgerId,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (author != null) 'author': author,
+      if (kind != null) 'kind': kind,
+      if (power != null) 'power': power,
+      if (message != null) 'message': message,
+      if (date != null) 'date': date,
+      if (photoKey != null) 'photo_key': photoKey,
+      if (ledgerId != null) 'ledger_id': ledgerId,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartNotesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<String>? author,
+    Value<String>? kind,
+    Value<int?>? power,
+    Value<String>? message,
+    Value<DateTime>? date,
+    Value<String?>? photoKey,
+    Value<String?>? ledgerId,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartNotesCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      author: author ?? this.author,
+      kind: kind ?? this.kind,
+      power: power ?? this.power,
+      message: message ?? this.message,
+      date: date ?? this.date,
+      photoKey: photoKey ?? this.photoKey,
+      ledgerId: ledgerId ?? this.ledgerId,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (author.present) {
+      map['author'] = Variable<String>(author.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (power.present) {
+      map['power'] = Variable<int>(power.value);
+    }
+    if (message.present) {
+      map['message'] = Variable<String>(message.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (photoKey.present) {
+      map['photo_key'] = Variable<String>(photoKey.value);
+    }
+    if (ledgerId.present) {
+      map['ledger_id'] = Variable<String>(ledgerId.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartNotesCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('author: $author, ')
+          ..write('kind: $kind, ')
+          ..write('power: $power, ')
+          ..write('message: $message, ')
+          ..write('date: $date, ')
+          ..write('photoKey: $photoKey, ')
+          ..write('ledgerId: $ledgerId, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartActivitiesTable extends HeartActivities
+    with TableInfo<$HeartActivitiesTable, HeartActivity> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartActivitiesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _photoKeyMeta = const VerificationMeta(
+    'photoKey',
+  );
+  @override
+  late final GeneratedColumn<String> photoKey = GeneratedColumn<String>(
+    'photo_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _aiHintMeta = const VerificationMeta('aiHint');
+  @override
+  late final GeneratedColumn<String> aiHint = GeneratedColumn<String>(
+    'ai_hint',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _parentReplyMeta = const VerificationMeta(
+    'parentReply',
+  );
+  @override
+  late final GeneratedColumn<String> parentReply = GeneratedColumn<String>(
+    'parent_reply',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repliedByMeta = const VerificationMeta(
+    'repliedBy',
+  );
+  @override
+  late final GeneratedColumn<String> repliedBy = GeneratedColumn<String>(
+    'replied_by',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _repliedAtMeta = const VerificationMeta(
+    'repliedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> repliedAt = GeneratedColumn<DateTime>(
+    'replied_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    type,
+    date,
+    title,
+    body,
+    photoKey,
+    aiHint,
+    parentReply,
+    repliedBy,
+    repliedAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_activities';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartActivity> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    }
+    if (data.containsKey('photo_key')) {
+      context.handle(
+        _photoKeyMeta,
+        photoKey.isAcceptableOrUnknown(data['photo_key']!, _photoKeyMeta),
+      );
+    }
+    if (data.containsKey('ai_hint')) {
+      context.handle(
+        _aiHintMeta,
+        aiHint.isAcceptableOrUnknown(data['ai_hint']!, _aiHintMeta),
+      );
+    }
+    if (data.containsKey('parent_reply')) {
+      context.handle(
+        _parentReplyMeta,
+        parentReply.isAcceptableOrUnknown(
+          data['parent_reply']!,
+          _parentReplyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('replied_by')) {
+      context.handle(
+        _repliedByMeta,
+        repliedBy.isAcceptableOrUnknown(data['replied_by']!, _repliedByMeta),
+      );
+    }
+    if (data.containsKey('replied_at')) {
+      context.handle(
+        _repliedAtMeta,
+        repliedAt.isAcceptableOrUnknown(data['replied_at']!, _repliedAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartActivity map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartActivity(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      ),
+      photoKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}photo_key'],
+      ),
+      aiHint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ai_hint'],
+      ),
+      parentReply: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}parent_reply'],
+      ),
+      repliedBy: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}replied_by'],
+      ),
+      repliedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}replied_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartActivitiesTable createAlias(String alias) {
+    return $HeartActivitiesTable(attachedDatabase, alias);
+  }
+}
+
+class HeartActivity extends DataClass implements Insertable<HeartActivity> {
+  final String id;
+  final String childId;
+
+  /// 'english'(영어 일기) | 'reading'(독서 기록) | 'mind'(마음 일기·감사) | 'made'(만든 것)
+  final String type;
+  final DateTime date;
+  final String? title;
+  final String? body;
+  final String? photoKey;
+  final String? aiHint;
+  final String? parentReply;
+  final String? repliedBy;
+  final DateTime? repliedAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartActivity({
+    required this.id,
+    required this.childId,
+    required this.type,
+    required this.date,
+    this.title,
+    this.body,
+    this.photoKey,
+    this.aiHint,
+    this.parentReply,
+    this.repliedBy,
+    this.repliedAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['type'] = Variable<String>(type);
+    map['date'] = Variable<DateTime>(date);
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    if (!nullToAbsent || body != null) {
+      map['body'] = Variable<String>(body);
+    }
+    if (!nullToAbsent || photoKey != null) {
+      map['photo_key'] = Variable<String>(photoKey);
+    }
+    if (!nullToAbsent || aiHint != null) {
+      map['ai_hint'] = Variable<String>(aiHint);
+    }
+    if (!nullToAbsent || parentReply != null) {
+      map['parent_reply'] = Variable<String>(parentReply);
+    }
+    if (!nullToAbsent || repliedBy != null) {
+      map['replied_by'] = Variable<String>(repliedBy);
+    }
+    if (!nullToAbsent || repliedAt != null) {
+      map['replied_at'] = Variable<DateTime>(repliedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartActivitiesCompanion toCompanion(bool nullToAbsent) {
+    return HeartActivitiesCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      type: Value(type),
+      date: Value(date),
+      title: title == null && nullToAbsent
+          ? const Value.absent()
+          : Value(title),
+      body: body == null && nullToAbsent ? const Value.absent() : Value(body),
+      photoKey: photoKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(photoKey),
+      aiHint: aiHint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(aiHint),
+      parentReply: parentReply == null && nullToAbsent
+          ? const Value.absent()
+          : Value(parentReply),
+      repliedBy: repliedBy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repliedBy),
+      repliedAt: repliedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(repliedAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartActivity.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartActivity(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      type: serializer.fromJson<String>(json['type']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      title: serializer.fromJson<String?>(json['title']),
+      body: serializer.fromJson<String?>(json['body']),
+      photoKey: serializer.fromJson<String?>(json['photoKey']),
+      aiHint: serializer.fromJson<String?>(json['aiHint']),
+      parentReply: serializer.fromJson<String?>(json['parentReply']),
+      repliedBy: serializer.fromJson<String?>(json['repliedBy']),
+      repliedAt: serializer.fromJson<DateTime?>(json['repliedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'type': serializer.toJson<String>(type),
+      'date': serializer.toJson<DateTime>(date),
+      'title': serializer.toJson<String?>(title),
+      'body': serializer.toJson<String?>(body),
+      'photoKey': serializer.toJson<String?>(photoKey),
+      'aiHint': serializer.toJson<String?>(aiHint),
+      'parentReply': serializer.toJson<String?>(parentReply),
+      'repliedBy': serializer.toJson<String?>(repliedBy),
+      'repliedAt': serializer.toJson<DateTime?>(repliedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartActivity copyWith({
+    String? id,
+    String? childId,
+    String? type,
+    DateTime? date,
+    Value<String?> title = const Value.absent(),
+    Value<String?> body = const Value.absent(),
+    Value<String?> photoKey = const Value.absent(),
+    Value<String?> aiHint = const Value.absent(),
+    Value<String?> parentReply = const Value.absent(),
+    Value<String?> repliedBy = const Value.absent(),
+    Value<DateTime?> repliedAt = const Value.absent(),
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartActivity(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    type: type ?? this.type,
+    date: date ?? this.date,
+    title: title.present ? title.value : this.title,
+    body: body.present ? body.value : this.body,
+    photoKey: photoKey.present ? photoKey.value : this.photoKey,
+    aiHint: aiHint.present ? aiHint.value : this.aiHint,
+    parentReply: parentReply.present ? parentReply.value : this.parentReply,
+    repliedBy: repliedBy.present ? repliedBy.value : this.repliedBy,
+    repliedAt: repliedAt.present ? repliedAt.value : this.repliedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartActivity copyWithCompanion(HeartActivitiesCompanion data) {
+    return HeartActivity(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      type: data.type.present ? data.type.value : this.type,
+      date: data.date.present ? data.date.value : this.date,
+      title: data.title.present ? data.title.value : this.title,
+      body: data.body.present ? data.body.value : this.body,
+      photoKey: data.photoKey.present ? data.photoKey.value : this.photoKey,
+      aiHint: data.aiHint.present ? data.aiHint.value : this.aiHint,
+      parentReply: data.parentReply.present
+          ? data.parentReply.value
+          : this.parentReply,
+      repliedBy: data.repliedBy.present ? data.repliedBy.value : this.repliedBy,
+      repliedAt: data.repliedAt.present ? data.repliedAt.value : this.repliedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartActivity(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('type: $type, ')
+          ..write('date: $date, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('photoKey: $photoKey, ')
+          ..write('aiHint: $aiHint, ')
+          ..write('parentReply: $parentReply, ')
+          ..write('repliedBy: $repliedBy, ')
+          ..write('repliedAt: $repliedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    type,
+    date,
+    title,
+    body,
+    photoKey,
+    aiHint,
+    parentReply,
+    repliedBy,
+    repliedAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartActivity &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.type == this.type &&
+          other.date == this.date &&
+          other.title == this.title &&
+          other.body == this.body &&
+          other.photoKey == this.photoKey &&
+          other.aiHint == this.aiHint &&
+          other.parentReply == this.parentReply &&
+          other.repliedBy == this.repliedBy &&
+          other.repliedAt == this.repliedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartActivitiesCompanion extends UpdateCompanion<HeartActivity> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<String> type;
+  final Value<DateTime> date;
+  final Value<String?> title;
+  final Value<String?> body;
+  final Value<String?> photoKey;
+  final Value<String?> aiHint;
+  final Value<String?> parentReply;
+  final Value<String?> repliedBy;
+  final Value<DateTime?> repliedAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartActivitiesCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.type = const Value.absent(),
+    this.date = const Value.absent(),
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.photoKey = const Value.absent(),
+    this.aiHint = const Value.absent(),
+    this.parentReply = const Value.absent(),
+    this.repliedBy = const Value.absent(),
+    this.repliedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartActivitiesCompanion.insert({
+    required String id,
+    required String childId,
+    required String type,
+    required DateTime date,
+    this.title = const Value.absent(),
+    this.body = const Value.absent(),
+    this.photoKey = const Value.absent(),
+    this.aiHint = const Value.absent(),
+    this.parentReply = const Value.absent(),
+    this.repliedBy = const Value.absent(),
+    this.repliedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       type = Value(type),
+       date = Value(date);
+  static Insertable<HeartActivity> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<String>? type,
+    Expression<DateTime>? date,
+    Expression<String>? title,
+    Expression<String>? body,
+    Expression<String>? photoKey,
+    Expression<String>? aiHint,
+    Expression<String>? parentReply,
+    Expression<String>? repliedBy,
+    Expression<DateTime>? repliedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (type != null) 'type': type,
+      if (date != null) 'date': date,
+      if (title != null) 'title': title,
+      if (body != null) 'body': body,
+      if (photoKey != null) 'photo_key': photoKey,
+      if (aiHint != null) 'ai_hint': aiHint,
+      if (parentReply != null) 'parent_reply': parentReply,
+      if (repliedBy != null) 'replied_by': repliedBy,
+      if (repliedAt != null) 'replied_at': repliedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartActivitiesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<String>? type,
+    Value<DateTime>? date,
+    Value<String?>? title,
+    Value<String?>? body,
+    Value<String?>? photoKey,
+    Value<String?>? aiHint,
+    Value<String?>? parentReply,
+    Value<String?>? repliedBy,
+    Value<DateTime?>? repliedAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartActivitiesCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      type: type ?? this.type,
+      date: date ?? this.date,
+      title: title ?? this.title,
+      body: body ?? this.body,
+      photoKey: photoKey ?? this.photoKey,
+      aiHint: aiHint ?? this.aiHint,
+      parentReply: parentReply ?? this.parentReply,
+      repliedBy: repliedBy ?? this.repliedBy,
+      repliedAt: repliedAt ?? this.repliedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (photoKey.present) {
+      map['photo_key'] = Variable<String>(photoKey.value);
+    }
+    if (aiHint.present) {
+      map['ai_hint'] = Variable<String>(aiHint.value);
+    }
+    if (parentReply.present) {
+      map['parent_reply'] = Variable<String>(parentReply.value);
+    }
+    if (repliedBy.present) {
+      map['replied_by'] = Variable<String>(repliedBy.value);
+    }
+    if (repliedAt.present) {
+      map['replied_at'] = Variable<DateTime>(repliedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartActivitiesCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('type: $type, ')
+          ..write('date: $date, ')
+          ..write('title: $title, ')
+          ..write('body: $body, ')
+          ..write('photoKey: $photoKey, ')
+          ..write('aiHint: $aiHint, ')
+          ..write('parentReply: $parentReply, ')
+          ..write('repliedBy: $repliedBy, ')
+          ..write('repliedAt: $repliedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $HeartSeasonsTable extends HeartSeasons
+    with TableInfo<$HeartSeasonsTable, HeartSeason> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HeartSeasonsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _childIdMeta = const VerificationMeta(
+    'childId',
+  );
+  @override
+  late final GeneratedColumn<String> childId = GeneratedColumn<String>(
+    'child_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _powerMeta = const VerificationMeta('power');
+  @override
+  late final GeneratedColumn<int> power = GeneratedColumn<int>(
+    'power',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startedAt = GeneratedColumn<DateTime>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endedAt = GeneratedColumn<DateTime>(
+    'ended_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _askedAtMeta = const VerificationMeta(
+    'askedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> askedAt = GeneratedColumn<DateTime>(
+    'asked_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+    defaultValue: currentDateAndTime,
+  );
+  static const VerificationMeta _deletedAtMeta = const VerificationMeta(
+    'deletedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> deletedAt = GeneratedColumn<DateTime>(
+    'deleted_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    childId,
+    power,
+    title,
+    startedAt,
+    endedAt,
+    askedAt,
+    updatedAt,
+    deletedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'heart_seasons';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HeartSeason> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('child_id')) {
+      context.handle(
+        _childIdMeta,
+        childId.isAcceptableOrUnknown(data['child_id']!, _childIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_childIdMeta);
+    }
+    if (data.containsKey('power')) {
+      context.handle(
+        _powerMeta,
+        power.isAcceptableOrUnknown(data['power']!, _powerMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_powerMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    }
+    if (data.containsKey('asked_at')) {
+      context.handle(
+        _askedAtMeta,
+        askedAt.isAcceptableOrUnknown(data['asked_at']!, _askedAtMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('deleted_at')) {
+      context.handle(
+        _deletedAtMeta,
+        deletedAt.isAcceptableOrUnknown(data['deleted_at']!, _deletedAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  HeartSeason map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HeartSeason(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      childId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}child_id'],
+      )!,
+      power: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}power'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}started_at'],
+      )!,
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}ended_at'],
+      ),
+      askedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}asked_at'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deletedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}deleted_at'],
+      ),
+    );
+  }
+
+  @override
+  $HeartSeasonsTable createAlias(String alias) {
+    return $HeartSeasonsTable(attachedDatabase, alias);
+  }
+}
+
+class HeartSeason extends DataClass implements Insertable<HeartSeason> {
+  final String id;
+  final String childId;
+  final int power;
+  final String title;
+  final DateTime startedAt;
+  final DateTime? endedAt;
+
+  /// 부모에게 "바꿀까요?"를 마지막으로 물어본 날
+  final DateTime? askedAt;
+  final DateTime updatedAt;
+  final DateTime? deletedAt;
+  const HeartSeason({
+    required this.id,
+    required this.childId,
+    required this.power,
+    required this.title,
+    required this.startedAt,
+    this.endedAt,
+    this.askedAt,
+    required this.updatedAt,
+    this.deletedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['child_id'] = Variable<String>(childId);
+    map['power'] = Variable<int>(power);
+    map['title'] = Variable<String>(title);
+    map['started_at'] = Variable<DateTime>(startedAt);
+    if (!nullToAbsent || endedAt != null) {
+      map['ended_at'] = Variable<DateTime>(endedAt);
+    }
+    if (!nullToAbsent || askedAt != null) {
+      map['asked_at'] = Variable<DateTime>(askedAt);
+    }
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    if (!nullToAbsent || deletedAt != null) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt);
+    }
+    return map;
+  }
+
+  HeartSeasonsCompanion toCompanion(bool nullToAbsent) {
+    return HeartSeasonsCompanion(
+      id: Value(id),
+      childId: Value(childId),
+      power: Value(power),
+      title: Value(title),
+      startedAt: Value(startedAt),
+      endedAt: endedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endedAt),
+      askedAt: askedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(askedAt),
+      updatedAt: Value(updatedAt),
+      deletedAt: deletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAt),
+    );
+  }
+
+  factory HeartSeason.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HeartSeason(
+      id: serializer.fromJson<String>(json['id']),
+      childId: serializer.fromJson<String>(json['childId']),
+      power: serializer.fromJson<int>(json['power']),
+      title: serializer.fromJson<String>(json['title']),
+      startedAt: serializer.fromJson<DateTime>(json['startedAt']),
+      endedAt: serializer.fromJson<DateTime?>(json['endedAt']),
+      askedAt: serializer.fromJson<DateTime?>(json['askedAt']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      deletedAt: serializer.fromJson<DateTime?>(json['deletedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'childId': serializer.toJson<String>(childId),
+      'power': serializer.toJson<int>(power),
+      'title': serializer.toJson<String>(title),
+      'startedAt': serializer.toJson<DateTime>(startedAt),
+      'endedAt': serializer.toJson<DateTime?>(endedAt),
+      'askedAt': serializer.toJson<DateTime?>(askedAt),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'deletedAt': serializer.toJson<DateTime?>(deletedAt),
+    };
+  }
+
+  HeartSeason copyWith({
+    String? id,
+    String? childId,
+    int? power,
+    String? title,
+    DateTime? startedAt,
+    Value<DateTime?> endedAt = const Value.absent(),
+    Value<DateTime?> askedAt = const Value.absent(),
+    DateTime? updatedAt,
+    Value<DateTime?> deletedAt = const Value.absent(),
+  }) => HeartSeason(
+    id: id ?? this.id,
+    childId: childId ?? this.childId,
+    power: power ?? this.power,
+    title: title ?? this.title,
+    startedAt: startedAt ?? this.startedAt,
+    endedAt: endedAt.present ? endedAt.value : this.endedAt,
+    askedAt: askedAt.present ? askedAt.value : this.askedAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deletedAt: deletedAt.present ? deletedAt.value : this.deletedAt,
+  );
+  HeartSeason copyWithCompanion(HeartSeasonsCompanion data) {
+    return HeartSeason(
+      id: data.id.present ? data.id.value : this.id,
+      childId: data.childId.present ? data.childId.value : this.childId,
+      power: data.power.present ? data.power.value : this.power,
+      title: data.title.present ? data.title.value : this.title,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+      askedAt: data.askedAt.present ? data.askedAt.value : this.askedAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deletedAt: data.deletedAt.present ? data.deletedAt.value : this.deletedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartSeason(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('power: $power, ')
+          ..write('title: $title, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('askedAt: $askedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    childId,
+    power,
+    title,
+    startedAt,
+    endedAt,
+    askedAt,
+    updatedAt,
+    deletedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HeartSeason &&
+          other.id == this.id &&
+          other.childId == this.childId &&
+          other.power == this.power &&
+          other.title == this.title &&
+          other.startedAt == this.startedAt &&
+          other.endedAt == this.endedAt &&
+          other.askedAt == this.askedAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deletedAt == this.deletedAt);
+}
+
+class HeartSeasonsCompanion extends UpdateCompanion<HeartSeason> {
+  final Value<String> id;
+  final Value<String> childId;
+  final Value<int> power;
+  final Value<String> title;
+  final Value<DateTime> startedAt;
+  final Value<DateTime?> endedAt;
+  final Value<DateTime?> askedAt;
+  final Value<DateTime> updatedAt;
+  final Value<DateTime?> deletedAt;
+  final Value<int> rowid;
+  const HeartSeasonsCompanion({
+    this.id = const Value.absent(),
+    this.childId = const Value.absent(),
+    this.power = const Value.absent(),
+    this.title = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.askedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HeartSeasonsCompanion.insert({
+    required String id,
+    required String childId,
+    required int power,
+    required String title,
+    this.startedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.askedAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deletedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       childId = Value(childId),
+       power = Value(power),
+       title = Value(title);
+  static Insertable<HeartSeason> custom({
+    Expression<String>? id,
+    Expression<String>? childId,
+    Expression<int>? power,
+    Expression<String>? title,
+    Expression<DateTime>? startedAt,
+    Expression<DateTime>? endedAt,
+    Expression<DateTime>? askedAt,
+    Expression<DateTime>? updatedAt,
+    Expression<DateTime>? deletedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (childId != null) 'child_id': childId,
+      if (power != null) 'power': power,
+      if (title != null) 'title': title,
+      if (startedAt != null) 'started_at': startedAt,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (askedAt != null) 'asked_at': askedAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deletedAt != null) 'deleted_at': deletedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HeartSeasonsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? childId,
+    Value<int>? power,
+    Value<String>? title,
+    Value<DateTime>? startedAt,
+    Value<DateTime?>? endedAt,
+    Value<DateTime?>? askedAt,
+    Value<DateTime>? updatedAt,
+    Value<DateTime?>? deletedAt,
+    Value<int>? rowid,
+  }) {
+    return HeartSeasonsCompanion(
+      id: id ?? this.id,
+      childId: childId ?? this.childId,
+      power: power ?? this.power,
+      title: title ?? this.title,
+      startedAt: startedAt ?? this.startedAt,
+      endedAt: endedAt ?? this.endedAt,
+      askedAt: askedAt ?? this.askedAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deletedAt: deletedAt ?? this.deletedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (childId.present) {
+      map['child_id'] = Variable<String>(childId.value);
+    }
+    if (power.present) {
+      map['power'] = Variable<int>(power.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<DateTime>(startedAt.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<DateTime>(endedAt.value);
+    }
+    if (askedAt.present) {
+      map['asked_at'] = Variable<DateTime>(askedAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (deletedAt.present) {
+      map['deleted_at'] = Variable<DateTime>(deletedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HeartSeasonsCompanion(')
+          ..write('id: $id, ')
+          ..write('childId: $childId, ')
+          ..write('power: $power, ')
+          ..write('title: $title, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('askedAt: $askedAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deletedAt: $deletedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -9286,6 +15090,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $QuizAttemptsTable quizAttempts = $QuizAttemptsTable(this);
   late final $InvestmentsTable investments = $InvestmentsTable(this);
   late final $InvestTradesTable investTrades = $InvestTradesTable(this);
+  late final $HeartTasksTable heartTasks = $HeartTasksTable(this);
+  late final $HeartDaysTable heartDays = $HeartDaysTable(this);
+  late final $HeartChecksTable heartChecks = $HeartChecksTable(this);
+  late final $HeartLedgerTable heartLedger = $HeartLedgerTable(this);
+  late final $WishesTable wishes = $WishesTable(this);
+  late final $WishOrdersTable wishOrders = $WishOrdersTable(this);
+  late final $HeartNotesTable heartNotes = $HeartNotesTable(this);
+  late final $HeartActivitiesTable heartActivities = $HeartActivitiesTable(
+    this,
+  );
+  late final $HeartSeasonsTable heartSeasons = $HeartSeasonsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9305,6 +15120,15 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     quizAttempts,
     investments,
     investTrades,
+    heartTasks,
+    heartDays,
+    heartChecks,
+    heartLedger,
+    wishes,
+    wishOrders,
+    heartNotes,
+    heartActivities,
+    heartSeasons,
   ];
 }
 
@@ -9328,6 +15152,7 @@ typedef $$ChildrenTableCreateCompanionBuilder =
       Value<double> interestMultiplier,
       Value<int> quizReward,
       Value<double> investLimitPercent,
+      Value<bool> heartEnabled,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -9353,6 +15178,7 @@ typedef $$ChildrenTableUpdateCompanionBuilder =
       Value<double> interestMultiplier,
       Value<int> quizReward,
       Value<double> investLimitPercent,
+      Value<bool> heartEnabled,
       Value<DateTime> createdAt,
       Value<DateTime> updatedAt,
       Value<DateTime?> deletedAt,
@@ -9455,6 +15281,11 @@ class $$ChildrenTableFilterComposer
 
   ColumnFilters<double> get investLimitPercent => $composableBuilder(
     column: $table.investLimitPercent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get heartEnabled => $composableBuilder(
+    column: $table.heartEnabled,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9573,6 +15404,11 @@ class $$ChildrenTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get heartEnabled => $composableBuilder(
+    column: $table.heartEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -9684,6 +15520,11 @@ class $$ChildrenTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<bool> get heartEnabled => $composableBuilder(
+    column: $table.heartEnabled,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -9740,6 +15581,7 @@ class $$ChildrenTableTableManager
                 Value<double> interestMultiplier = const Value.absent(),
                 Value<int> quizReward = const Value.absent(),
                 Value<double> investLimitPercent = const Value.absent(),
+                Value<bool> heartEnabled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -9763,6 +15605,7 @@ class $$ChildrenTableTableManager
                 interestMultiplier: interestMultiplier,
                 quizReward: quizReward,
                 investLimitPercent: investLimitPercent,
+                heartEnabled: heartEnabled,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -9788,6 +15631,7 @@ class $$ChildrenTableTableManager
                 Value<double> interestMultiplier = const Value.absent(),
                 Value<int> quizReward = const Value.absent(),
                 Value<double> investLimitPercent = const Value.absent(),
+                Value<bool> heartEnabled = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
                 Value<DateTime> updatedAt = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
@@ -9811,6 +15655,7 @@ class $$ChildrenTableTableManager
                 interestMultiplier: interestMultiplier,
                 quizReward: quizReward,
                 investLimitPercent: investLimitPercent,
+                heartEnabled: heartEnabled,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 deletedAt: deletedAt,
@@ -13786,6 +19631,2768 @@ typedef $$InvestTradesTableProcessedTableManager =
       InvestTrade,
       PrefetchHooks Function()
     >;
+typedef $$HeartTasksTableCreateCompanionBuilder =
+    HeartTasksCompanion Function({
+      required String id,
+      required String childId,
+      required String taskGroup,
+      Value<int?> power,
+      required String title,
+      Value<String?> timeLabel,
+      Value<int> weekdays,
+      Value<int> sortOrder,
+      Value<DateTime> startedAt,
+      Value<DateTime?> graduatedAt,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartTasksTableUpdateCompanionBuilder =
+    HeartTasksCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<String> taskGroup,
+      Value<int?> power,
+      Value<String> title,
+      Value<String?> timeLabel,
+      Value<int> weekdays,
+      Value<int> sortOrder,
+      Value<DateTime> startedAt,
+      Value<DateTime?> graduatedAt,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartTasksTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartTasksTable> {
+  $$HeartTasksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskGroup => $composableBuilder(
+    column: $table.taskGroup,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get power => $composableBuilder(
+    column: $table.power,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get timeLabel => $composableBuilder(
+    column: $table.timeLabel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get weekdays => $composableBuilder(
+    column: $table.weekdays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get graduatedAt => $composableBuilder(
+    column: $table.graduatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartTasksTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartTasksTable> {
+  $$HeartTasksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get taskGroup => $composableBuilder(
+    column: $table.taskGroup,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get power => $composableBuilder(
+    column: $table.power,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get timeLabel => $composableBuilder(
+    column: $table.timeLabel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get weekdays => $composableBuilder(
+    column: $table.weekdays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get graduatedAt => $composableBuilder(
+    column: $table.graduatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartTasksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartTasksTable> {
+  $$HeartTasksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<String> get taskGroup =>
+      $composableBuilder(column: $table.taskGroup, builder: (column) => column);
+
+  GeneratedColumn<int> get power =>
+      $composableBuilder(column: $table.power, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get timeLabel =>
+      $composableBuilder(column: $table.timeLabel, builder: (column) => column);
+
+  GeneratedColumn<int> get weekdays =>
+      $composableBuilder(column: $table.weekdays, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get graduatedAt => $composableBuilder(
+    column: $table.graduatedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get editedBy =>
+      $composableBuilder(column: $table.editedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartTasksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartTasksTable,
+          HeartTask,
+          $$HeartTasksTableFilterComposer,
+          $$HeartTasksTableOrderingComposer,
+          $$HeartTasksTableAnnotationComposer,
+          $$HeartTasksTableCreateCompanionBuilder,
+          $$HeartTasksTableUpdateCompanionBuilder,
+          (
+            HeartTask,
+            BaseReferences<_$AppDatabase, $HeartTasksTable, HeartTask>,
+          ),
+          HeartTask,
+          PrefetchHooks Function()
+        > {
+  $$HeartTasksTableTableManager(_$AppDatabase db, $HeartTasksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartTasksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartTasksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartTasksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<String> taskGroup = const Value.absent(),
+                Value<int?> power = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> timeLabel = const Value.absent(),
+                Value<int> weekdays = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> graduatedAt = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartTasksCompanion(
+                id: id,
+                childId: childId,
+                taskGroup: taskGroup,
+                power: power,
+                title: title,
+                timeLabel: timeLabel,
+                weekdays: weekdays,
+                sortOrder: sortOrder,
+                startedAt: startedAt,
+                graduatedAt: graduatedAt,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required String taskGroup,
+                Value<int?> power = const Value.absent(),
+                required String title,
+                Value<String?> timeLabel = const Value.absent(),
+                Value<int> weekdays = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> graduatedAt = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartTasksCompanion.insert(
+                id: id,
+                childId: childId,
+                taskGroup: taskGroup,
+                power: power,
+                title: title,
+                timeLabel: timeLabel,
+                weekdays: weekdays,
+                sortOrder: sortOrder,
+                startedAt: startedAt,
+                graduatedAt: graduatedAt,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartTasksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartTasksTable,
+      HeartTask,
+      $$HeartTasksTableFilterComposer,
+      $$HeartTasksTableOrderingComposer,
+      $$HeartTasksTableAnnotationComposer,
+      $$HeartTasksTableCreateCompanionBuilder,
+      $$HeartTasksTableUpdateCompanionBuilder,
+      (HeartTask, BaseReferences<_$AppDatabase, $HeartTasksTable, HeartTask>),
+      HeartTask,
+      PrefetchHooks Function()
+    >;
+typedef $$HeartDaysTableCreateCompanionBuilder =
+    HeartDaysCompanion Function({
+      required String id,
+      required String childId,
+      required DateTime date,
+      Value<bool> rest,
+      Value<String> tasksSnapshot,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartDaysTableUpdateCompanionBuilder =
+    HeartDaysCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<DateTime> date,
+      Value<bool> rest,
+      Value<String> tasksSnapshot,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartDaysTable> {
+  $$HeartDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get rest => $composableBuilder(
+    column: $table.rest,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tasksSnapshot => $composableBuilder(
+    column: $table.tasksSnapshot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartDaysTable> {
+  $$HeartDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get rest => $composableBuilder(
+    column: $table.rest,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tasksSnapshot => $composableBuilder(
+    column: $table.tasksSnapshot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartDaysTable> {
+  $$HeartDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<bool> get rest =>
+      $composableBuilder(column: $table.rest, builder: (column) => column);
+
+  GeneratedColumn<String> get tasksSnapshot => $composableBuilder(
+    column: $table.tasksSnapshot,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get editedBy =>
+      $composableBuilder(column: $table.editedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartDaysTable,
+          HeartDay,
+          $$HeartDaysTableFilterComposer,
+          $$HeartDaysTableOrderingComposer,
+          $$HeartDaysTableAnnotationComposer,
+          $$HeartDaysTableCreateCompanionBuilder,
+          $$HeartDaysTableUpdateCompanionBuilder,
+          (HeartDay, BaseReferences<_$AppDatabase, $HeartDaysTable, HeartDay>),
+          HeartDay,
+          PrefetchHooks Function()
+        > {
+  $$HeartDaysTableTableManager(_$AppDatabase db, $HeartDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<bool> rest = const Value.absent(),
+                Value<String> tasksSnapshot = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartDaysCompanion(
+                id: id,
+                childId: childId,
+                date: date,
+                rest: rest,
+                tasksSnapshot: tasksSnapshot,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required DateTime date,
+                Value<bool> rest = const Value.absent(),
+                Value<String> tasksSnapshot = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartDaysCompanion.insert(
+                id: id,
+                childId: childId,
+                date: date,
+                rest: rest,
+                tasksSnapshot: tasksSnapshot,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartDaysTable,
+      HeartDay,
+      $$HeartDaysTableFilterComposer,
+      $$HeartDaysTableOrderingComposer,
+      $$HeartDaysTableAnnotationComposer,
+      $$HeartDaysTableCreateCompanionBuilder,
+      $$HeartDaysTableUpdateCompanionBuilder,
+      (HeartDay, BaseReferences<_$AppDatabase, $HeartDaysTable, HeartDay>),
+      HeartDay,
+      PrefetchHooks Function()
+    >;
+typedef $$HeartChecksTableCreateCompanionBuilder =
+    HeartChecksCompanion Function({
+      required String id,
+      required String childId,
+      required DateTime date,
+      required String taskId,
+      Value<DateTime> checkedAt,
+      Value<String?> memo,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartChecksTableUpdateCompanionBuilder =
+    HeartChecksCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<DateTime> date,
+      Value<String> taskId,
+      Value<DateTime> checkedAt,
+      Value<String?> memo,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartChecksTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartChecksTable> {
+  $$HeartChecksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get memo => $composableBuilder(
+    column: $table.memo,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartChecksTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartChecksTable> {
+  $$HeartChecksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get taskId => $composableBuilder(
+    column: $table.taskId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get memo => $composableBuilder(
+    column: $table.memo,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartChecksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartChecksTable> {
+  $$HeartChecksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get taskId =>
+      $composableBuilder(column: $table.taskId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get checkedAt =>
+      $composableBuilder(column: $table.checkedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get memo =>
+      $composableBuilder(column: $table.memo, builder: (column) => column);
+
+  GeneratedColumn<String> get editedBy =>
+      $composableBuilder(column: $table.editedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartChecksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartChecksTable,
+          HeartCheck,
+          $$HeartChecksTableFilterComposer,
+          $$HeartChecksTableOrderingComposer,
+          $$HeartChecksTableAnnotationComposer,
+          $$HeartChecksTableCreateCompanionBuilder,
+          $$HeartChecksTableUpdateCompanionBuilder,
+          (
+            HeartCheck,
+            BaseReferences<_$AppDatabase, $HeartChecksTable, HeartCheck>,
+          ),
+          HeartCheck,
+          PrefetchHooks Function()
+        > {
+  $$HeartChecksTableTableManager(_$AppDatabase db, $HeartChecksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartChecksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartChecksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartChecksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String> taskId = const Value.absent(),
+                Value<DateTime> checkedAt = const Value.absent(),
+                Value<String?> memo = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartChecksCompanion(
+                id: id,
+                childId: childId,
+                date: date,
+                taskId: taskId,
+                checkedAt: checkedAt,
+                memo: memo,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required DateTime date,
+                required String taskId,
+                Value<DateTime> checkedAt = const Value.absent(),
+                Value<String?> memo = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartChecksCompanion.insert(
+                id: id,
+                childId: childId,
+                date: date,
+                taskId: taskId,
+                checkedAt: checkedAt,
+                memo: memo,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartChecksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartChecksTable,
+      HeartCheck,
+      $$HeartChecksTableFilterComposer,
+      $$HeartChecksTableOrderingComposer,
+      $$HeartChecksTableAnnotationComposer,
+      $$HeartChecksTableCreateCompanionBuilder,
+      $$HeartChecksTableUpdateCompanionBuilder,
+      (
+        HeartCheck,
+        BaseReferences<_$AppDatabase, $HeartChecksTable, HeartCheck>,
+      ),
+      HeartCheck,
+      PrefetchHooks Function()
+    >;
+typedef $$HeartLedgerTableCreateCompanionBuilder =
+    HeartLedgerCompanion Function({
+      required String id,
+      required String childId,
+      required DateTime date,
+      required String kind,
+      required String source,
+      required int amount,
+      Value<String?> refId,
+      Value<String?> reason,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartLedgerTableUpdateCompanionBuilder =
+    HeartLedgerCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<DateTime> date,
+      Value<String> kind,
+      Value<String> source,
+      Value<int> amount,
+      Value<String?> refId,
+      Value<String?> reason,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartLedgerTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartLedgerTable> {
+  $$HeartLedgerTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get refId => $composableBuilder(
+    column: $table.refId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartLedgerTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartLedgerTable> {
+  $$HeartLedgerTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get refId => $composableBuilder(
+    column: $table.refId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartLedgerTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartLedgerTable> {
+  $$HeartLedgerTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<int> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get refId =>
+      $composableBuilder(column: $table.refId, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  GeneratedColumn<String> get editedBy =>
+      $composableBuilder(column: $table.editedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartLedgerTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartLedgerTable,
+          HeartLedgerEntry,
+          $$HeartLedgerTableFilterComposer,
+          $$HeartLedgerTableOrderingComposer,
+          $$HeartLedgerTableAnnotationComposer,
+          $$HeartLedgerTableCreateCompanionBuilder,
+          $$HeartLedgerTableUpdateCompanionBuilder,
+          (
+            HeartLedgerEntry,
+            BaseReferences<_$AppDatabase, $HeartLedgerTable, HeartLedgerEntry>,
+          ),
+          HeartLedgerEntry,
+          PrefetchHooks Function()
+        > {
+  $$HeartLedgerTableTableManager(_$AppDatabase db, $HeartLedgerTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartLedgerTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartLedgerTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartLedgerTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<int> amount = const Value.absent(),
+                Value<String?> refId = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartLedgerCompanion(
+                id: id,
+                childId: childId,
+                date: date,
+                kind: kind,
+                source: source,
+                amount: amount,
+                refId: refId,
+                reason: reason,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required DateTime date,
+                required String kind,
+                required String source,
+                required int amount,
+                Value<String?> refId = const Value.absent(),
+                Value<String?> reason = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartLedgerCompanion.insert(
+                id: id,
+                childId: childId,
+                date: date,
+                kind: kind,
+                source: source,
+                amount: amount,
+                refId: refId,
+                reason: reason,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartLedgerTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartLedgerTable,
+      HeartLedgerEntry,
+      $$HeartLedgerTableFilterComposer,
+      $$HeartLedgerTableOrderingComposer,
+      $$HeartLedgerTableAnnotationComposer,
+      $$HeartLedgerTableCreateCompanionBuilder,
+      $$HeartLedgerTableUpdateCompanionBuilder,
+      (
+        HeartLedgerEntry,
+        BaseReferences<_$AppDatabase, $HeartLedgerTable, HeartLedgerEntry>,
+      ),
+      HeartLedgerEntry,
+      PrefetchHooks Function()
+    >;
+typedef $$WishesTableCreateCompanionBuilder =
+    WishesCompanion Function({
+      required String id,
+      Value<String?> childId,
+      required String title,
+      required int price,
+      Value<String> icon,
+      Value<int> sortOrder,
+      Value<bool> enabled,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$WishesTableUpdateCompanionBuilder =
+    WishesCompanion Function({
+      Value<String> id,
+      Value<String?> childId,
+      Value<String> title,
+      Value<int> price,
+      Value<String> icon,
+      Value<int> sortOrder,
+      Value<bool> enabled,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$WishesTableFilterComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WishesTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get price => $composableBuilder(
+    column: $table.price,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get icon => $composableBuilder(
+    column: $table.icon,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sortOrder => $composableBuilder(
+    column: $table.sortOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WishesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishesTable> {
+  $$WishesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<int> get price =>
+      $composableBuilder(column: $table.price, builder: (column) => column);
+
+  GeneratedColumn<String> get icon =>
+      $composableBuilder(column: $table.icon, builder: (column) => column);
+
+  GeneratedColumn<int> get sortOrder =>
+      $composableBuilder(column: $table.sortOrder, builder: (column) => column);
+
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<String> get editedBy =>
+      $composableBuilder(column: $table.editedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$WishesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishesTable,
+          Wish,
+          $$WishesTableFilterComposer,
+          $$WishesTableOrderingComposer,
+          $$WishesTableAnnotationComposer,
+          $$WishesTableCreateCompanionBuilder,
+          $$WishesTableUpdateCompanionBuilder,
+          (Wish, BaseReferences<_$AppDatabase, $WishesTable, Wish>),
+          Wish,
+          PrefetchHooks Function()
+        > {
+  $$WishesTableTableManager(_$AppDatabase db, $WishesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> childId = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<int> price = const Value.absent(),
+                Value<String> icon = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion(
+                id: id,
+                childId: childId,
+                title: title,
+                price: price,
+                icon: icon,
+                sortOrder: sortOrder,
+                enabled: enabled,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> childId = const Value.absent(),
+                required String title,
+                required int price,
+                Value<String> icon = const Value.absent(),
+                Value<int> sortOrder = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion.insert(
+                id: id,
+                childId: childId,
+                title: title,
+                price: price,
+                icon: icon,
+                sortOrder: sortOrder,
+                enabled: enabled,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WishesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishesTable,
+      Wish,
+      $$WishesTableFilterComposer,
+      $$WishesTableOrderingComposer,
+      $$WishesTableAnnotationComposer,
+      $$WishesTableCreateCompanionBuilder,
+      $$WishesTableUpdateCompanionBuilder,
+      (Wish, BaseReferences<_$AppDatabase, $WishesTable, Wish>),
+      Wish,
+      PrefetchHooks Function()
+    >;
+typedef $$WishOrdersTableCreateCompanionBuilder =
+    WishOrdersCompanion Function({
+      required String id,
+      required String childId,
+      required String wishId,
+      required String titleAtOrder,
+      required int priceAtOrder,
+      Value<String> status,
+      Value<DateTime> requestedAt,
+      Value<String?> decidedBy,
+      Value<DateTime?> decidedAt,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$WishOrdersTableUpdateCompanionBuilder =
+    WishOrdersCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<String> wishId,
+      Value<String> titleAtOrder,
+      Value<int> priceAtOrder,
+      Value<String> status,
+      Value<DateTime> requestedAt,
+      Value<String?> decidedBy,
+      Value<DateTime?> decidedAt,
+      Value<String> editedBy,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$WishOrdersTableFilterComposer
+    extends Composer<_$AppDatabase, $WishOrdersTable> {
+  $$WishOrdersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get wishId => $composableBuilder(
+    column: $table.wishId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get titleAtOrder => $composableBuilder(
+    column: $table.titleAtOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get priceAtOrder => $composableBuilder(
+    column: $table.priceAtOrder,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get requestedAt => $composableBuilder(
+    column: $table.requestedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get decidedBy => $composableBuilder(
+    column: $table.decidedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get decidedAt => $composableBuilder(
+    column: $table.decidedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$WishOrdersTableOrderingComposer
+    extends Composer<_$AppDatabase, $WishOrdersTable> {
+  $$WishOrdersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get wishId => $composableBuilder(
+    column: $table.wishId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get titleAtOrder => $composableBuilder(
+    column: $table.titleAtOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get priceAtOrder => $composableBuilder(
+    column: $table.priceAtOrder,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get requestedAt => $composableBuilder(
+    column: $table.requestedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get decidedBy => $composableBuilder(
+    column: $table.decidedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get decidedAt => $composableBuilder(
+    column: $table.decidedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get editedBy => $composableBuilder(
+    column: $table.editedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WishOrdersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $WishOrdersTable> {
+  $$WishOrdersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<String> get wishId =>
+      $composableBuilder(column: $table.wishId, builder: (column) => column);
+
+  GeneratedColumn<String> get titleAtOrder => $composableBuilder(
+    column: $table.titleAtOrder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get priceAtOrder => $composableBuilder(
+    column: $table.priceAtOrder,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get requestedAt => $composableBuilder(
+    column: $table.requestedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get decidedBy =>
+      $composableBuilder(column: $table.decidedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get decidedAt =>
+      $composableBuilder(column: $table.decidedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get editedBy =>
+      $composableBuilder(column: $table.editedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$WishOrdersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $WishOrdersTable,
+          WishOrder,
+          $$WishOrdersTableFilterComposer,
+          $$WishOrdersTableOrderingComposer,
+          $$WishOrdersTableAnnotationComposer,
+          $$WishOrdersTableCreateCompanionBuilder,
+          $$WishOrdersTableUpdateCompanionBuilder,
+          (
+            WishOrder,
+            BaseReferences<_$AppDatabase, $WishOrdersTable, WishOrder>,
+          ),
+          WishOrder,
+          PrefetchHooks Function()
+        > {
+  $$WishOrdersTableTableManager(_$AppDatabase db, $WishOrdersTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishOrdersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishOrdersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishOrdersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<String> wishId = const Value.absent(),
+                Value<String> titleAtOrder = const Value.absent(),
+                Value<int> priceAtOrder = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<DateTime> requestedAt = const Value.absent(),
+                Value<String?> decidedBy = const Value.absent(),
+                Value<DateTime?> decidedAt = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishOrdersCompanion(
+                id: id,
+                childId: childId,
+                wishId: wishId,
+                titleAtOrder: titleAtOrder,
+                priceAtOrder: priceAtOrder,
+                status: status,
+                requestedAt: requestedAt,
+                decidedBy: decidedBy,
+                decidedAt: decidedAt,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required String wishId,
+                required String titleAtOrder,
+                required int priceAtOrder,
+                Value<String> status = const Value.absent(),
+                Value<DateTime> requestedAt = const Value.absent(),
+                Value<String?> decidedBy = const Value.absent(),
+                Value<DateTime?> decidedAt = const Value.absent(),
+                Value<String> editedBy = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishOrdersCompanion.insert(
+                id: id,
+                childId: childId,
+                wishId: wishId,
+                titleAtOrder: titleAtOrder,
+                priceAtOrder: priceAtOrder,
+                status: status,
+                requestedAt: requestedAt,
+                decidedBy: decidedBy,
+                decidedAt: decidedAt,
+                editedBy: editedBy,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$WishOrdersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $WishOrdersTable,
+      WishOrder,
+      $$WishOrdersTableFilterComposer,
+      $$WishOrdersTableOrderingComposer,
+      $$WishOrdersTableAnnotationComposer,
+      $$WishOrdersTableCreateCompanionBuilder,
+      $$WishOrdersTableUpdateCompanionBuilder,
+      (WishOrder, BaseReferences<_$AppDatabase, $WishOrdersTable, WishOrder>),
+      WishOrder,
+      PrefetchHooks Function()
+    >;
+typedef $$HeartNotesTableCreateCompanionBuilder =
+    HeartNotesCompanion Function({
+      required String id,
+      required String childId,
+      required String author,
+      required String kind,
+      Value<int?> power,
+      required String message,
+      required DateTime date,
+      Value<String?> photoKey,
+      Value<String?> ledgerId,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartNotesTableUpdateCompanionBuilder =
+    HeartNotesCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<String> author,
+      Value<String> kind,
+      Value<int?> power,
+      Value<String> message,
+      Value<DateTime> date,
+      Value<String?> photoKey,
+      Value<String?> ledgerId,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartNotesTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartNotesTable> {
+  $$HeartNotesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get author => $composableBuilder(
+    column: $table.author,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get power => $composableBuilder(
+    column: $table.power,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoKey => $composableBuilder(
+    column: $table.photoKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ledgerId => $composableBuilder(
+    column: $table.ledgerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartNotesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartNotesTable> {
+  $$HeartNotesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get author => $composableBuilder(
+    column: $table.author,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get power => $composableBuilder(
+    column: $table.power,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get message => $composableBuilder(
+    column: $table.message,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoKey => $composableBuilder(
+    column: $table.photoKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ledgerId => $composableBuilder(
+    column: $table.ledgerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartNotesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartNotesTable> {
+  $$HeartNotesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<String> get author =>
+      $composableBuilder(column: $table.author, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<int> get power =>
+      $composableBuilder(column: $table.power, builder: (column) => column);
+
+  GeneratedColumn<String> get message =>
+      $composableBuilder(column: $table.message, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get photoKey =>
+      $composableBuilder(column: $table.photoKey, builder: (column) => column);
+
+  GeneratedColumn<String> get ledgerId =>
+      $composableBuilder(column: $table.ledgerId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartNotesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartNotesTable,
+          HeartNote,
+          $$HeartNotesTableFilterComposer,
+          $$HeartNotesTableOrderingComposer,
+          $$HeartNotesTableAnnotationComposer,
+          $$HeartNotesTableCreateCompanionBuilder,
+          $$HeartNotesTableUpdateCompanionBuilder,
+          (
+            HeartNote,
+            BaseReferences<_$AppDatabase, $HeartNotesTable, HeartNote>,
+          ),
+          HeartNote,
+          PrefetchHooks Function()
+        > {
+  $$HeartNotesTableTableManager(_$AppDatabase db, $HeartNotesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartNotesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartNotesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartNotesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<String> author = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int?> power = const Value.absent(),
+                Value<String> message = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String?> photoKey = const Value.absent(),
+                Value<String?> ledgerId = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartNotesCompanion(
+                id: id,
+                childId: childId,
+                author: author,
+                kind: kind,
+                power: power,
+                message: message,
+                date: date,
+                photoKey: photoKey,
+                ledgerId: ledgerId,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required String author,
+                required String kind,
+                Value<int?> power = const Value.absent(),
+                required String message,
+                required DateTime date,
+                Value<String?> photoKey = const Value.absent(),
+                Value<String?> ledgerId = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartNotesCompanion.insert(
+                id: id,
+                childId: childId,
+                author: author,
+                kind: kind,
+                power: power,
+                message: message,
+                date: date,
+                photoKey: photoKey,
+                ledgerId: ledgerId,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartNotesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartNotesTable,
+      HeartNote,
+      $$HeartNotesTableFilterComposer,
+      $$HeartNotesTableOrderingComposer,
+      $$HeartNotesTableAnnotationComposer,
+      $$HeartNotesTableCreateCompanionBuilder,
+      $$HeartNotesTableUpdateCompanionBuilder,
+      (HeartNote, BaseReferences<_$AppDatabase, $HeartNotesTable, HeartNote>),
+      HeartNote,
+      PrefetchHooks Function()
+    >;
+typedef $$HeartActivitiesTableCreateCompanionBuilder =
+    HeartActivitiesCompanion Function({
+      required String id,
+      required String childId,
+      required String type,
+      required DateTime date,
+      Value<String?> title,
+      Value<String?> body,
+      Value<String?> photoKey,
+      Value<String?> aiHint,
+      Value<String?> parentReply,
+      Value<String?> repliedBy,
+      Value<DateTime?> repliedAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartActivitiesTableUpdateCompanionBuilder =
+    HeartActivitiesCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<String> type,
+      Value<DateTime> date,
+      Value<String?> title,
+      Value<String?> body,
+      Value<String?> photoKey,
+      Value<String?> aiHint,
+      Value<String?> parentReply,
+      Value<String?> repliedBy,
+      Value<DateTime?> repliedAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartActivitiesTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartActivitiesTable> {
+  $$HeartActivitiesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get photoKey => $composableBuilder(
+    column: $table.photoKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get aiHint => $composableBuilder(
+    column: $table.aiHint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get parentReply => $composableBuilder(
+    column: $table.parentReply,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get repliedBy => $composableBuilder(
+    column: $table.repliedBy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get repliedAt => $composableBuilder(
+    column: $table.repliedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartActivitiesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartActivitiesTable> {
+  $$HeartActivitiesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get photoKey => $composableBuilder(
+    column: $table.photoKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get aiHint => $composableBuilder(
+    column: $table.aiHint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get parentReply => $composableBuilder(
+    column: $table.parentReply,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get repliedBy => $composableBuilder(
+    column: $table.repliedBy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get repliedAt => $composableBuilder(
+    column: $table.repliedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartActivitiesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartActivitiesTable> {
+  $$HeartActivitiesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get photoKey =>
+      $composableBuilder(column: $table.photoKey, builder: (column) => column);
+
+  GeneratedColumn<String> get aiHint =>
+      $composableBuilder(column: $table.aiHint, builder: (column) => column);
+
+  GeneratedColumn<String> get parentReply => $composableBuilder(
+    column: $table.parentReply,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get repliedBy =>
+      $composableBuilder(column: $table.repliedBy, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get repliedAt =>
+      $composableBuilder(column: $table.repliedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartActivitiesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartActivitiesTable,
+          HeartActivity,
+          $$HeartActivitiesTableFilterComposer,
+          $$HeartActivitiesTableOrderingComposer,
+          $$HeartActivitiesTableAnnotationComposer,
+          $$HeartActivitiesTableCreateCompanionBuilder,
+          $$HeartActivitiesTableUpdateCompanionBuilder,
+          (
+            HeartActivity,
+            BaseReferences<_$AppDatabase, $HeartActivitiesTable, HeartActivity>,
+          ),
+          HeartActivity,
+          PrefetchHooks Function()
+        > {
+  $$HeartActivitiesTableTableManager(
+    _$AppDatabase db,
+    $HeartActivitiesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartActivitiesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartActivitiesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartActivitiesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                Value<String?> body = const Value.absent(),
+                Value<String?> photoKey = const Value.absent(),
+                Value<String?> aiHint = const Value.absent(),
+                Value<String?> parentReply = const Value.absent(),
+                Value<String?> repliedBy = const Value.absent(),
+                Value<DateTime?> repliedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartActivitiesCompanion(
+                id: id,
+                childId: childId,
+                type: type,
+                date: date,
+                title: title,
+                body: body,
+                photoKey: photoKey,
+                aiHint: aiHint,
+                parentReply: parentReply,
+                repliedBy: repliedBy,
+                repliedAt: repliedAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required String type,
+                required DateTime date,
+                Value<String?> title = const Value.absent(),
+                Value<String?> body = const Value.absent(),
+                Value<String?> photoKey = const Value.absent(),
+                Value<String?> aiHint = const Value.absent(),
+                Value<String?> parentReply = const Value.absent(),
+                Value<String?> repliedBy = const Value.absent(),
+                Value<DateTime?> repliedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartActivitiesCompanion.insert(
+                id: id,
+                childId: childId,
+                type: type,
+                date: date,
+                title: title,
+                body: body,
+                photoKey: photoKey,
+                aiHint: aiHint,
+                parentReply: parentReply,
+                repliedBy: repliedBy,
+                repliedAt: repliedAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartActivitiesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartActivitiesTable,
+      HeartActivity,
+      $$HeartActivitiesTableFilterComposer,
+      $$HeartActivitiesTableOrderingComposer,
+      $$HeartActivitiesTableAnnotationComposer,
+      $$HeartActivitiesTableCreateCompanionBuilder,
+      $$HeartActivitiesTableUpdateCompanionBuilder,
+      (
+        HeartActivity,
+        BaseReferences<_$AppDatabase, $HeartActivitiesTable, HeartActivity>,
+      ),
+      HeartActivity,
+      PrefetchHooks Function()
+    >;
+typedef $$HeartSeasonsTableCreateCompanionBuilder =
+    HeartSeasonsCompanion Function({
+      required String id,
+      required String childId,
+      required int power,
+      required String title,
+      Value<DateTime> startedAt,
+      Value<DateTime?> endedAt,
+      Value<DateTime?> askedAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+typedef $$HeartSeasonsTableUpdateCompanionBuilder =
+    HeartSeasonsCompanion Function({
+      Value<String> id,
+      Value<String> childId,
+      Value<int> power,
+      Value<String> title,
+      Value<DateTime> startedAt,
+      Value<DateTime?> endedAt,
+      Value<DateTime?> askedAt,
+      Value<DateTime> updatedAt,
+      Value<DateTime?> deletedAt,
+      Value<int> rowid,
+    });
+
+class $$HeartSeasonsTableFilterComposer
+    extends Composer<_$AppDatabase, $HeartSeasonsTable> {
+  $$HeartSeasonsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get power => $composableBuilder(
+    column: $table.power,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get askedAt => $composableBuilder(
+    column: $table.askedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HeartSeasonsTableOrderingComposer
+    extends Composer<_$AppDatabase, $HeartSeasonsTable> {
+  $$HeartSeasonsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get childId => $composableBuilder(
+    column: $table.childId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get power => $composableBuilder(
+    column: $table.power,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get askedAt => $composableBuilder(
+    column: $table.askedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get deletedAt => $composableBuilder(
+    column: $table.deletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HeartSeasonsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HeartSeasonsTable> {
+  $$HeartSeasonsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get childId =>
+      $composableBuilder(column: $table.childId, builder: (column) => column);
+
+  GeneratedColumn<int> get power =>
+      $composableBuilder(column: $table.power, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get askedAt =>
+      $composableBuilder(column: $table.askedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get deletedAt =>
+      $composableBuilder(column: $table.deletedAt, builder: (column) => column);
+}
+
+class $$HeartSeasonsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HeartSeasonsTable,
+          HeartSeason,
+          $$HeartSeasonsTableFilterComposer,
+          $$HeartSeasonsTableOrderingComposer,
+          $$HeartSeasonsTableAnnotationComposer,
+          $$HeartSeasonsTableCreateCompanionBuilder,
+          $$HeartSeasonsTableUpdateCompanionBuilder,
+          (
+            HeartSeason,
+            BaseReferences<_$AppDatabase, $HeartSeasonsTable, HeartSeason>,
+          ),
+          HeartSeason,
+          PrefetchHooks Function()
+        > {
+  $$HeartSeasonsTableTableManager(_$AppDatabase db, $HeartSeasonsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HeartSeasonsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HeartSeasonsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HeartSeasonsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> childId = const Value.absent(),
+                Value<int> power = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
+                Value<DateTime?> askedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartSeasonsCompanion(
+                id: id,
+                childId: childId,
+                power: power,
+                title: title,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                askedAt: askedAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String childId,
+                required int power,
+                required String title,
+                Value<DateTime> startedAt = const Value.absent(),
+                Value<DateTime?> endedAt = const Value.absent(),
+                Value<DateTime?> askedAt = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<DateTime?> deletedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HeartSeasonsCompanion.insert(
+                id: id,
+                childId: childId,
+                power: power,
+                title: title,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                askedAt: askedAt,
+                updatedAt: updatedAt,
+                deletedAt: deletedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HeartSeasonsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HeartSeasonsTable,
+      HeartSeason,
+      $$HeartSeasonsTableFilterComposer,
+      $$HeartSeasonsTableOrderingComposer,
+      $$HeartSeasonsTableAnnotationComposer,
+      $$HeartSeasonsTableCreateCompanionBuilder,
+      $$HeartSeasonsTableUpdateCompanionBuilder,
+      (
+        HeartSeason,
+        BaseReferences<_$AppDatabase, $HeartSeasonsTable, HeartSeason>,
+      ),
+      HeartSeason,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -13818,4 +22425,22 @@ class $AppDatabaseManager {
       $$InvestmentsTableTableManager(_db, _db.investments);
   $$InvestTradesTableTableManager get investTrades =>
       $$InvestTradesTableTableManager(_db, _db.investTrades);
+  $$HeartTasksTableTableManager get heartTasks =>
+      $$HeartTasksTableTableManager(_db, _db.heartTasks);
+  $$HeartDaysTableTableManager get heartDays =>
+      $$HeartDaysTableTableManager(_db, _db.heartDays);
+  $$HeartChecksTableTableManager get heartChecks =>
+      $$HeartChecksTableTableManager(_db, _db.heartChecks);
+  $$HeartLedgerTableTableManager get heartLedger =>
+      $$HeartLedgerTableTableManager(_db, _db.heartLedger);
+  $$WishesTableTableManager get wishes =>
+      $$WishesTableTableManager(_db, _db.wishes);
+  $$WishOrdersTableTableManager get wishOrders =>
+      $$WishOrdersTableTableManager(_db, _db.wishOrders);
+  $$HeartNotesTableTableManager get heartNotes =>
+      $$HeartNotesTableTableManager(_db, _db.heartNotes);
+  $$HeartActivitiesTableTableManager get heartActivities =>
+      $$HeartActivitiesTableTableManager(_db, _db.heartActivities);
+  $$HeartSeasonsTableTableManager get heartSeasons =>
+      $$HeartSeasonsTableTableManager(_db, _db.heartSeasons);
 }

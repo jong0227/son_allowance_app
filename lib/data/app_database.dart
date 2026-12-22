@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 import '../services/interest_calc.dart';
+import 'heart_tables.dart';
 import '../services/invest_calc.dart';
 
 part 'app_database.g.dart';
@@ -39,6 +40,8 @@ class Children extends Table {
   IntColumn get quizReward => integer().withDefault(const Constant(10))();
   /// 모의 투자에 넣을 수 있는 저축 포인트 상한(총 저축의 %). 부모가 설정에서 조절.
   RealColumn get investLimitPercent => real().withDefault(const Constant(10.0))();
+  /// 하트(Heartcraft)를 쓰는지. 둘째는 크면 켠다. (v18)
+  BoolColumn get heartEnabled => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get deletedAt => dateTime().nullable()();
@@ -307,24 +310,6 @@ class PastAllowancePayment {
   const PastAllowancePayment(this.date, this.amount);
 }
 
-@DriftDatabase(
-  tables: [
-    Children,
-    AllowanceSchedules,
-    TransactionEntries,
-    StockTransfers,
-    ChangeLogs,
-    Goals,
-    AllowanceRates,
-    Requests,
-    Tiers,
-    Promises,
-    PromiseComments,
-    QuizAttempts,
-    Investments,
-    InvestTrades,
-  ],
-)
 /// 저축 점수가 거래 하나로 얼마나 움직였는지(화면 설명용 한 줄).
 class TierScoreStep {
   final DateTime date;
@@ -387,6 +372,33 @@ class TierScoreBreakdown {
   int get giftScore => (giftPool * 0.1).round();
 }
 
+@DriftDatabase(
+  tables: [
+    Children,
+    AllowanceSchedules,
+    TransactionEntries,
+    StockTransfers,
+    ChangeLogs,
+    Goals,
+    AllowanceRates,
+    Requests,
+    Tiers,
+    Promises,
+    PromiseComments,
+    QuizAttempts,
+    Investments,
+    InvestTrades,
+    HeartTasks,
+    HeartDays,
+    HeartChecks,
+    HeartLedger,
+    Wishes,
+    WishOrders,
+    HeartNotes,
+    HeartActivities,
+    HeartSeasons,
+  ],
+)
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
   AppDatabase.forTesting(super.e);
@@ -398,7 +410,7 @@ class AppDatabase extends _$AppDatabase {
   final Map<String, Future<void>> _scheduleSyncInFlight = {};
 
   @override
-  int get schemaVersion => 17;
+  int get schemaVersion => 18;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -465,6 +477,19 @@ class AppDatabase extends _$AppDatabase {
           if (from < 17) {
             await m.createTable(investTrades);
             await _migrateInvestmentsToTrades();
+          }
+          if (from < 18) {
+            // 하트(Heartcraft). 새 표만 늘어나고 기존 데이터는 건드리지 않는다.
+            await m.addColumn(children, children.heartEnabled);
+            await m.createTable(heartTasks);
+            await m.createTable(heartDays);
+            await m.createTable(heartChecks);
+            await m.createTable(heartLedger);
+            await m.createTable(wishes);
+            await m.createTable(wishOrders);
+            await m.createTable(heartNotes);
+            await m.createTable(heartActivities);
+            await m.createTable(heartSeasons);
           }
         },
       );
@@ -761,7 +786,7 @@ class AppDatabase extends _$AppDatabase {
   /// - **이름이 같은** 프로필끼리만 비교해, 그중 대표가 아니면서 완전히 빈 것만 소프트 삭제
   /// - 이름이 다르면 다른 아이(둘째)로 보고 절대 지우지 않는다.
   ///   예전엔 이름을 안 보고 "거래 0건"이면 지워서, 아직 돈 기록이 없는 둘째가 동기화 때마다 사라졌다.
-  /// - "빈" 기준: 거래·이체·목표·약속·퀴즈·모의투자·지급된 용돈이 하나도 없음
+  /// - "빈" 기준: 거래·이체·목표·약속·퀴즈·모의투자·지급된 용돈·하트 기록이 하나도 없음
   Future<String?> reconcileToSingleChild(String editedBy) async {
     final kids = await (select(children)..where((t) => t.deletedAt.isNull())).get();
     if (kids.isEmpty) return null;
@@ -827,7 +852,15 @@ class AppDatabase extends _$AppDatabase {
             allowanceSchedules,
             allowanceSchedules.childId.equals(cid) &
                 allowanceSchedules.deletedAt.isNull() &
-                allowanceSchedules.isPaid.equals(true));
+                allowanceSchedules.isPaid.equals(true)) +
+        // 하트만 쓰는 아이(돈 기록이 없는 둘째)도 빈 프로필이 아니다.
+        await count(
+            heartTasks, heartTasks.childId.equals(cid) & heartTasks.deletedAt.isNull()) +
+        await count(heartNotes, heartNotes.childId.equals(cid) & heartNotes.deletedAt.isNull()) +
+        await count(
+            heartLedger, heartLedger.childId.equals(cid) & heartLedger.deletedAt.isNull()) +
+        await count(heartActivities,
+            heartActivities.childId.equals(cid) & heartActivities.deletedAt.isNull());
   }
 
   /// 프로필이 지워지지 않고 살아 있는지.
