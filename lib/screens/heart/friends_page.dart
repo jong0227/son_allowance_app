@@ -8,7 +8,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 
-/// 부모 설정: 여우 대신 가끔 나올 동물 친구 고르기. 가족 동기화로 아이 폰에도 전해진다.
+/// 부모 설정: 기본 친구 외에 가끔 나올 동물 친구 고르기.
 class FriendsPage extends ConsumerWidget {
   const FriendsPage({super.key, required this.child});
   final Child child;
@@ -17,12 +17,35 @@ class FriendsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final on = ref.watch(friendsOfProvider(child.id));
     return HeartSubPage(
-      title: '여우와 동물 친구들',
+      title: '하트 친구들',
       child: HeartBody(
         gap: AppGap.cozy,
         children: [
           Text(
-            '하트 화면의 여우 자리에 가끔 다른 친구가 나와요. 켜 둔 친구 가운데 무작위로 고르고, 모두 끄면 여우만 나와요.',
+            '여덟 친구가 매번 순서를 섞어 한 명씩 나와요.',
+            style: lifeText(AppText.bodyLg, height: 1.5),
+          ),
+          LifeCard(
+            child: Column(
+              children: [
+                for (final start in [0, 4])
+                  Row(
+                    children: [
+                      for (final friend in HeartCompanion.values.skip(start).take(4))
+                        Expanded(
+                          child: Image.asset(
+                            Fox.companionPath(friend, FoxFace.normal),
+                            height: 68,
+                            excludeFromSemantics: true,
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          Text(
+            '아래에서 켠 동물 친구도 가끔 나와요. 모두 끄면 위의 여덟 친구만 나와요.',
             style: lifeText(AppText.bodyLg, height: 1.5),
           ),
           for (final f in HeartFriend.values)

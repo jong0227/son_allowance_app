@@ -422,14 +422,14 @@ class HeartService {
 
   static String friendsId(String childId) => 'hf_$childId';
 
-  /// 여우 대신 나올 동물 친구들(부모 설정). 아이마다 한 줄뿐이라 고칠 때마다 덮어쓴다.
+  /// 추가로 나올 동물 친구들(부모 설정). 아이마다 한 줄뿐이라 고칠 때마다 덮어쓴다.
   /// 월별 동기화 문서가 바뀌지 않게 날짜는 고정한다.
   Future<void> saveFriends(String childId, Iterable<HeartFriend> on,
           {required String by, DateTime? now}) =>
       _putNote(friendsId(childId), childId, 'friends', on.map((f) => f.name).join(','),
           DateTime(2026), by, now);
 
-  /// AI 여우와 나눈 대화([message]는 ChatLine 목록). 주고받을 때마다 같은 줄을 덮어쓴다.
+  /// AI 친구와 나눈 대화([message]는 ChatLine 목록). 주고받을 때마다 같은 줄을 덮어쓴다.
   Future<void> saveChat(String childId, DateTime started, String message,
           {required String by, DateTime? now}) =>
       _putNote('hb_${childId}_${started.millisecondsSinceEpoch}', childId, 'chat', message,

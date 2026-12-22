@@ -143,7 +143,7 @@ final praiseCardsProvider = Provider.family<List<HeartNote>, String>((ref, child
         .where((n) => n.kind == 'praise')
         .toList());
 
-/// 여우 대신 가끔 나올 동물 친구들. 부모가 아이마다 고른다.
+/// 기본 친구 외에 가끔 나올 동물 친구들. 부모가 아이마다 고른다.
 final friendsOfProvider = Provider.family<List<HeartFriend>, String>((ref, childId) {
   final id = HeartService.friendsId(childId);
   return decodeFriends((ref.watch(heartNotesProvider(childId)).valueOrNull ?? const [])

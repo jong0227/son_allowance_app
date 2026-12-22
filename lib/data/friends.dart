@@ -1,4 +1,26 @@
-/// 여우 대신 가끔 나오는 동물 친구들(assets/heart/friends). 우리 앱만의 그림이다.
+import 'dart:math';
+
+/// 하트 화면의 기본 친구들. 부모 설정과 별개로 기기에서만 순서를 정한다.
+enum HeartCompanion { bear, cat, bunny, squirrel, pudding, lion, scarf, hood }
+
+class CompanionRotation {
+  final _random = Random();
+  final _remaining = <HeartCompanion>[];
+  HeartCompanion? _last;
+
+  HeartCompanion next() {
+    if (_remaining.isEmpty) {
+      _remaining.addAll(HeartCompanion.values);
+      // 한 바퀴가 끝나는 지점에서도 같은 친구가 연달아 나오지 않게 한다.
+      do {
+        _remaining.shuffle(_random);
+      } while (_remaining.last == _last);
+    }
+    return _last = _remaining.removeLast();
+  }
+}
+
+/// 부모가 추가로 고를 수 있는 동물 친구들(assets/heart/friends).
 /// 이름(enum name)은 파일 이름이자 저장되는 값이라 바꾸지 말 것.
 enum HeartFriend {
   penguin('뚜벅', '펭귄'),
@@ -13,10 +35,10 @@ enum HeartFriend {
   final String animal;
 }
 
-/// 여우가 아니라 친구가 나올 확률
+/// 추가 동물 친구가 나올 확률
 const friendChance = 0.4;
 
-/// 0 이상 1 미만의 [draw]로 나올 친구를 정한다. null이면 여우.
+/// 0 이상 1 미만의 [draw]로 나올 친구를 정한다. null이면 기본 친구.
 HeartFriend? drawFriend(List<HeartFriend> on, double draw) =>
     on.isEmpty || draw >= friendChance ? null : on[(draw / friendChance * on.length).floor()];
 

@@ -1,6 +1,6 @@
 # 우리 여우 그리기
 
-Lifecraft 하트 모드의 안내 캐릭터다. 새 표정은 [기본 그림](fox_default.svg)을 복사해 시작한다. [표정 미리보기](../../../docs/heart/design/fox/index.html)에서 흰색과 연보라색 바탕으로 비교할 수 있다.
+이전 하트 모드의 안내 캐릭터를 보관한 폴더다. 현재 하트 화면은 `../companions/`의 기본 친구 8명을 쓴다. 새 표정은 [기본 그림](fox_default.svg)을 복사해 시작한다. [표정 미리보기](../../../docs/heart/design/fox/index.html)에서 흰색과 연보라색 바탕으로 비교할 수 있다.
 
 ## 같은 여우로 보이는 기준
 

@@ -1008,7 +1008,7 @@ class PraiseLine extends ConsumerWidget {
   }
 }
 
-/// 여우 한 마리와 짧은 말(빈 화면)
+/// 하트 친구 한 명과 짧은 말(빈 화면)
 class FoxNote extends StatelessWidget {
   const FoxNote(this.face, this.title, {super.key, this.body, this.action});
   final FoxFace face;

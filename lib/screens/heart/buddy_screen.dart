@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
@@ -35,7 +36,7 @@ class BuddyEntry extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'AI 여우랑 이야기하며 쓰기',
+                  'AI 친구랑 이야기하며 쓰기',
                   style: lifeText(AppText.titleLg, weight: FontWeight.w900, color: Colors.white),
                 ),
                 Text(
@@ -52,7 +53,7 @@ class BuddyEntry extends ConsumerWidget {
   }
 }
 
-/// AI 여우와 이야기하며 영어 일기 쓰기
+/// AI 친구와 이야기하며 영어 일기 쓰기
 class BuddyPage extends ConsumerStatefulWidget {
   const BuddyPage({super.key, required this.childId});
   final String childId;
@@ -130,7 +131,6 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
     _toEnd();
     try {
       final r = await _buddy!.send(text);
-      ref.read(buddyTurnsProvider.notifier).add();
       _lines
         ..[_lines.length - 1] = ChatLine(text, mine: true, better: r.better, tip: r.tip)
         ..add(ChatLine(r.say, ko: r.ko));
@@ -172,15 +172,17 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final left = buddyTurnsPerDay - ref.watch(buddyTurnsProvider);
+    final use = ref.watch(buddyUseProvider);
+    final left = use.leftToday;
     final canFinish = _diary.isNotEmpty && (_done || _turns >= 3 || left <= 0) && !_waiting;
     return HeartSubPage(
-      title: 'AI 여우와 영어 일기',
+      title: 'AI 친구와 영어 일기',
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: Column(
             children: [
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: BuddyMeter(use)),
               Expanded(
                 child: ListView(
                   controller: _scroll,
@@ -211,7 +213,7 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
                         child: Text(
-                          '여우가 생각하고 있어…',
+                          '친구가 생각하고 있어…',
                           style: lifeText(AppText.body, color: LifeColors.sub),
                         ),
                       ),
@@ -241,10 +243,26 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 child: left <= 0
-                    ? Text(
-                        '오늘은 여기까지! 내일 또 이야기하자.',
-                        textAlign: TextAlign.center,
-                        style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                    ? Column(
+                        children: [
+                          Text(
+                            use.leftTokens == 0
+                                ? '이번 달 토큰을 다 썼어. 일기는 혼자서도 쓸 수 있어!'
+                                : use.canAddMore
+                                ? '오늘 하기로 한 만큼 다 했어!'
+                                : '오늘은 여기까지! 내일 또 이야기하자.',
+                            textAlign: TextAlign.center,
+                            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                          ),
+                          if (use.canAddMore) ...[
+                            const SizedBox(height: AppGap.sm),
+                            PillButton(
+                              '횟수 바꾸기',
+                              dark: false,
+                              onPressed: () => showBuddyUse(context),
+                            ),
+                          ],
+                        ],
                       )
                     : Row(
                         crossAxisAlignment: CrossAxisAlignment.end,
@@ -283,7 +301,107 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
   }
 }
 
-/// 말풍선. 여우 말은 뜻을 가려 두고 눌러서 본다. 아이 말에는 고친 문장이 따라온다.
+String _comma(int n) => '$n'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+
+/// 오늘 남은 횟수와 이번 달 남은 토큰. 누르면 아이가 오늘 횟수를 고친다.
+class BuddyMeter extends StatelessWidget {
+  const BuddyMeter(this.use, {super.key});
+  final BuddyUse use;
+
+  @override
+  Widget build(BuildContext context) => LifeCard(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    onTap: () => showBuddyUse(context),
+    child: Column(
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '오늘 ${use.leftToday}번 남았어',
+                style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+              ),
+            ),
+            Text(
+              '이번 달 토큰 ${(use.leftShare * 100).ceil()}%',
+              style: lifeText(AppText.body, color: LifeColors.sub),
+            ),
+            const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
+          ],
+        ),
+        const SizedBox(height: AppGap.snug),
+        LifeBar(use.leftShare, color: LifeColors.lav),
+      ],
+    ),
+  );
+}
+
+Future<void> showBuddyUse(BuildContext context) => showHeartSheet(context, const _BuddyUseSheet());
+
+class _BuddyUseSheet extends ConsumerWidget {
+  const _BuddyUseSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final use = ref.watch(buddyUseProvider);
+    final set = ref.read(buddyUseProvider.notifier).setGoal;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('오늘 몇 번 이야기할까?', style: lifeText(AppText.heading, weight: FontWeight.w900)),
+          const SizedBox(height: AppGap.md),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton.filledTonal(
+                tooltip: '줄이기',
+                onPressed: use.limit > max(1, use.today) ? () => set(use.limit - 1) : null,
+                icon: const Icon(Icons.remove),
+              ),
+              SizedBox(
+                width: 110,
+                child: Text(
+                  '${use.limit}번',
+                  textAlign: TextAlign.center,
+                  style: lifeText(AppText.numXl, weight: FontWeight.w900),
+                ),
+              ),
+              IconButton.filledTonal(
+                tooltip: '늘리기',
+                onPressed: use.limit < use.dailyMax ? () => set(use.limit + 1) : null,
+                icon: const Icon(Icons.add),
+              ),
+            ],
+          ),
+          Text(
+            '오늘 ${use.today}번 했어 · 하루에 ${use.dailyMax}번까지 할 수 있어',
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
+          const SizedBox(height: AppGap.xl),
+          SectionTitle('이번 달 남은 토큰', trailing: Text('${(use.leftShare * 100).ceil()}%')),
+          const SizedBox(height: AppGap.sm),
+          LifeBar(use.leftShare, color: LifeColors.lav, height: 12),
+          const SizedBox(height: AppGap.sm),
+          Text(
+            '${_comma(use.leftTokens)}개 남았어. ${use.leftMonthTurns}번쯤 더 이야기할 수 있어.',
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+          ),
+          const SizedBox(height: AppGap.xs),
+          Text(
+            '토큰은 AI가 글을 읽고 쓸 때 드는 힘이야. 짧게 말하면 적게 들고, 다음 달 1일에 다시 채워져.',
+            style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 말풍선. 친구 말은 뜻을 가려 두고 눌러서 본다. 아이 말에는 고친 문장이 따라온다.
 class ChatBubble extends StatefulWidget {
   const ChatBubble(this.line, {super.key, this.open = false});
   final ChatLine line;
@@ -419,6 +537,8 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
   Widget build(BuildContext context) {
     final on = ref.watch(buddyKeyProvider).valueOrNull != null;
     final chats = ref.watch(buddyChatsProvider(widget.child.id));
+    final use = ref.watch(buddyUseProvider);
+    final plan = ref.read(buddyUseProvider.notifier);
     final sub = lifeText(AppText.body, color: LifeColors.sub, height: 1.5);
     return HeartSubPage(
       title: 'AI 영어 친구',
@@ -432,8 +552,43 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
                 const SizedBox(height: AppGap.sm),
                 Text(
                   '아이가 AI와 짧게 이야기하면서 영어 일기를 만들어요. 한국어로 써도 쉬운 영어로 바꿔 주고, '
-                  '한 번에 한 가지씩 알려 줘요. 하루 $buddyTurnsPerDay번까지 주고받을 수 있어요.',
+                  '한 번에 한 가지씩 알려 줘요. 영어 일기가 아닌 이야기에는 대답하지 않아요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+          LifeCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SectionTitle('하루에 몇 번까지'),
+                const SizedBox(height: AppGap.sm),
+                HeartTabs(
+                  labels: [for (final n in buddyDailyChoices) '$n번'],
+                  value: buddyDailyChoices.indexOf(use.dailyMax),
+                  onChanged: (i) => plan.setPlan(daily: buddyDailyChoices[i]),
+                ),
+                const SizedBox(height: AppGap.lg),
+                const SectionTitle('한 달에 쓸 토큰'),
+                const SizedBox(height: AppGap.sm),
+                HeartTabs(
+                  labels: [for (final n in buddyMonthlyChoices) '${n ~/ 10000}만'],
+                  value: buddyMonthlyChoices.indexOf(use.monthlyMax),
+                  onChanged: (i) => plan.setPlan(monthly: buddyMonthlyChoices[i]),
+                ),
+                const SizedBox(height: AppGap.md),
+                LifeBar(use.leftShare, color: LifeColors.lav, height: 10),
+                const SizedBox(height: AppGap.snug),
+                Text(
+                  '이번 달 ${_comma(use.tokens)}개 쓰고 ${_comma(use.leftTokens)}개 남았어요. '
+                  '오늘은 ${use.today}번 이야기했어요.',
+                  style: lifeText(AppText.body, weight: FontWeight.w800, height: 1.5),
+                ),
+                Text(
+                  '100만 토큰은 약 2달러예요. 아이는 이 안에서 오늘 횟수를 스스로 정해요. '
+                  '이 폰에서 센 어림값이라 실제 남은 요금은 Claude Console에서 확인해 주세요.',
+                  style: sub,
                 ),
               ],
             ),
@@ -491,6 +646,15 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
                                 style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
                               ),
                             ),
+                            if (ChatLine.decode(n.message).any((l) => l.text == buddyWorryLine))
+                              Text(
+                                '꼭 읽어 주세요  ',
+                                style: lifeText(
+                                  AppText.body,
+                                  weight: FontWeight.w800,
+                                  color: LifeColors.over,
+                                ),
+                              ),
                             Text(
                               '${ChatLine.decode(n.message).where((l) => l.mine).length}번 말함',
                               style: sub,
@@ -517,7 +681,7 @@ Future<void> showChat(BuildContext context, HeartNote note) => showHeartSheet(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'AI 여우와 나눈 대화 · ${dayLabel(note.date)}',
+          'AI 친구와 나눈 대화 · ${dayLabel(note.date)}',
           style: lifeText(AppText.titleLg, weight: FontWeight.w800),
         ),
         const SizedBox(height: AppGap.md),

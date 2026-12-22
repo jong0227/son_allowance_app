@@ -279,10 +279,10 @@ class SettingsScreen extends ConsumerWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.pets_outlined),
-              title: const Text('여우와 동물 친구들'),
+              title: const Text('하트 친구들'),
               subtitle: Text(switch (ref.watch(friendsOfProvider(child.id))) {
-                [] => '여우만 나와요',
-                final on => '여우와 ${on.map((f) => f.title).join(', ')}',
+                [] => '기본 친구 8명만 나와요',
+                final on => '기본 친구 8명과 ${on.map((f) => f.title).join(', ')}',
               }),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(

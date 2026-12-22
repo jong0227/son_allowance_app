@@ -5,10 +5,10 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.34.0+55** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.34.1+56** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18). v1.34.0은 **시험판(pre-release)**으로만 올렸다.
-  시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식은 **1.34.1 이상**으로 올려야 시험판 폰에도 알림이 간다.
+  시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식 v1.34.1은 시험판 폰에서도 업데이트를 확인할 수 있다.
   - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[Heart | Money]` 스위치가 나온다.
   - 원칙: **할 일은 기록만, 하트는 부모의 칭찬 카드로만** 생긴다(`HeartService.praise`).
     마음 헤아리기·도전하기·사이좋게는 체크하지 않고 이야기·칭찬 수만 보여 준다.
@@ -29,10 +29,14 @@
     id `hw_{아이}_{월요일}`. 빠뜨린 일은 아이에게 보여 주지 않고, 하트나 보상을 약속하지 않는다.
   - **AI 영어 친구**(`buddy_screen.dart`, `buddy_provider.dart`, `services/english_buddy.dart`): Claude API와 이야기하며 영어 일기를 쓴다.
     인증키는 **아이 폰의 파일(`ai_key.txt`)에만** 둔다. 코드·동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 말 것.
-    이름은 보내지 않는다. 대화는 `HeartNotes` kind `'chat'`으로 남아 부모가 설정에서 본다. 시험용 앱은 정해진 대답(`SampleBuddy`).
-  - **동물 친구들**(`data/friends.dart`, `assets/heart/friends/*.svg`): 하트 화면의 `Fox` 자리에 40% 확률로 대신 나온다.
+    이름은 보내지 않는다. 대화는 `HeartNotes` kind `'chat'`으로 남아 부모가 설정에서 본다. 시험용 앱은 정해진 대답(`SampleBuddy`). 부모가 하루 횟수·월 사용량을 정하고 아이는 그 안에서 오늘의 목표를 정한다.
+    AI가 말마다 `topic`(diary/off/worry)을 고르고, diary가 아니면 **앱이 AI의 말을 버리고 정해 둔 말만** 보여 준다(`buddyOffLine`·`buddyWorryLine`).
+    한도는 부모가 정하고(하루 횟수·한 달 토큰, `BuddyUse`), 아이는 그 안에서 오늘 횟수를 정한다. 이 폰의 SharedPreferences에만 센다.
+    토큰은 응답의 usage로 세며 나온 토큰은 5배로 친다. 계정에 남은 요금은 인증키로 볼 수 없다.
+  - **하트 친구들**(`data/friends.dart`, `widgets/life_art.dart`): `Fox`는 `assets/heart/companions/`의 기본 친구 8명을 한 번씩 섞어 보여 준다.
+    각 친구는 표정 5개가 있다. 영어 일기에는 기본 친구만, 다른 자리에는 켜 둔 동물 친구(`assets/heart/friends/*.svg`)도 40% 확률로 나온다.
     부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다. enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것.
-    모두 우리가 새로 그린 캐릭터다. 다른 만화·게임 캐릭터를 옮겨 그려 넣지 않는다. 머니크래프트 마스코트(`widgets/money_mascot.dart`)는 공룡 '쿵쿵'.
+    머니크래프트 마스코트(`widgets/money_mascot.dart`)는 주인이 제공한 `assets/mascot/{자세}.png` 10장이다. 쿵쿵은 하트 동물 친구이자 PNG가 없을 때의 대체 그림이다.
   - **또 한 일**(`did_sheet.dart`): 정해 둔 할 일 말고 한 일은 `HeartNotes` kind `'did'`로 남긴다(새 표 없음).
     최근 두 달 것이 목록에 나와 한 번 누르면 다시 적힌다. 하트·스티커로 세지 않는다(누르기만 하면 되는 일이라서).
   - **내 기록 그래프**(`growth_card.dart`): 할 일 해낸 비율 + 힘마다 쓴 횟수(`tallyPowers`). 견주는 상대는 지난번의 나뿐이다.
@@ -44,7 +48,7 @@
   - 하트 데이터는 `families/{코드}/heart/{문서}`에 저장한다 → Firestore 규칙이 이 하위 경로를 허용해야 한다.
   - `flutter_svg`는 **2.5.0 고정**(2.6.0은 sqlite3·drift까지 올린다). Flutter 3.44 이상 필요.
   - ⚠️ **남은 일**: 콘솔에 Firestore 규칙 적용, 실기기에서 v17→v18 업데이트 설치(`adb install -r`) 확인,
-    두 폰 하트 수 일치 확인, 릴리스.
+    두 폰 하트 수 일치 확인.
 
 - **v1.27.0** — 모의 투자를 **금액 덩이 → 주(株) 단위 거래**로 전면 교체 (DB v17).
   - 예전엔 "1만원 투자" 한 건이 덩이 하나로 남아서, 세 번 사면 세 덩이가 따로 놀고
@@ -152,9 +156,11 @@ Set-Location "C:\dev\son_allowance_app"
   → `gh release create v1.x.x Lifecraft-v1.x.x.apk --title "Lifecraft v1.x.x" --notes-file <노트>`
 
 ## 작업 규칙 (1인 개발)
+- 주인이 제공한 그림과 참고 그림을 바탕으로 새로 그린 캐릭터를 사용할 수 있다. 주인이 허용한 앱 그림은 시험·협업을 위해 공개 저장소에 임시로 올려도 된다.
+  삭제 후에도 이력·복사본에 남을 수 있다. 개인정보·인증정보는 제외한다. `main` 병합과 정식 릴리스는 별도 지시가 필요하다.
 - 저장소 https://github.com/jong0227/son_allowance_app — 주인 jong0227이 **혼자 개발**한다.
   다른 사람의 검토나 승인을 기다리지 않는다.
-- **작업 시작 전 `git fetch && git log origin/main` 으로 최신 확인**하고 최신 main에서 브랜치를 딸 것
+- 온라인 작업 시 `git fetch && git log origin/main`으로 최신 확인 후 최신 main에서 브랜치를 딸 것. 오프라인 지시 시 `git status -sb`와 로컬 기록만 확인하고 지정한 브랜치에서 작업한다.
   (PC를 옮겨 가며 작업하면 옛 main에서 시작하기 쉽다. 과거에 작업을 되돌릴 뻔한 사고가 있었음).
 - 큰 변경은 브랜치 + PR로 남긴다. 합치기는 주인이 하라고 할 때 한다.
 - 쌓은 PR은 스쿼시하지 말고 **merge commit**으로 앞 번호부터 합친다.

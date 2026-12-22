@@ -264,7 +264,7 @@ class StoryPage extends ConsumerStatefulWidget {
   final String childId;
   final StoryKind kind;
 
-  /// AI 여우와 이야기해서 만든 일기. 남기기 전에 아이가 고친다.
+  /// AI 친구와 이야기해서 만든 일기. 남기기 전에 아이가 고친다.
   final String? draft;
   final int? power;
 

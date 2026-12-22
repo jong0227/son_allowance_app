@@ -41,11 +41,10 @@ class StickerArt extends StatelessWidget {
   );
 }
 
-/// 우리 여우 표정(assets/heart/fox). 축하·빈 화면·안내 자리에만, 한 화면에 많아야 한 마리.
+/// 하트 친구들의 공통 표정. 기존 화면에서 쓰는 이름을 유지한다.
 enum FoxFace { normal, cheer, encourage, sleepy, thinking }
 
-/// 우리 여우. 부모가 켜 둔 동물 친구가 있으면 가끔 그 친구가 대신 나온다([friendsProvider]).
-/// 여우라고 이름을 부르는 자리(AI 영어 친구)는 [always]로 여우만 쓴다.
+/// 기본 친구 8명이 돌아가며 등장한다. [always]인 영어 일기에는 기본 친구만 나온다.
 class Fox extends ConsumerStatefulWidget {
   const Fox(this.face, {super.key, this.size = 96, this.always = false});
 
@@ -55,6 +54,8 @@ class Fox extends ConsumerStatefulWidget {
 
   static String _name(FoxFace f) => f == FoxFace.normal ? 'default' : f.name;
   static String path(FoxFace f) => 'assets/heart/fox/fox_${_name(f)}.svg';
+  static String companionPath(HeartCompanion friend, FoxFace face) =>
+      'assets/heart/companions/${friend.name}_${face.name}.png';
   static String friendPath(HeartFriend friend, FoxFace f) =>
       'assets/heart/friends/${friend.name}_${_name(f)}.svg';
 
@@ -63,14 +64,25 @@ class Fox extends ConsumerStatefulWidget {
 }
 
 class _FoxState extends ConsumerState<Fox> {
-  // 화면이 다시 그려져도 도중에 다른 친구로 바뀌지 않게 처음에 한 번만 뽑는다.
+  static final _rotation = CompanionRotation();
+  // 실제로 기본 친구를 표시할 때 한 번만 뽑는다. 표정이 바뀌어도 같은 친구다.
+  late final _companion = _rotation.next();
   final _draw = Random().nextDouble();
 
   @override
   Widget build(BuildContext context) {
     final friend = widget.always ? null : drawFriend(ref.watch(friendsProvider), _draw);
+    if (friend == null) {
+      return Image.asset(
+        Fox.companionPath(_companion, widget.face),
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+        excludeFromSemantics: true,
+      );
+    }
     return SvgPicture.asset(
-      friend == null ? Fox.path(widget.face) : Fox.friendPath(friend, widget.face),
+      Fox.friendPath(friend, widget.face),
       width: widget.size,
       height: widget.size,
       excludeFromSemantics: true,

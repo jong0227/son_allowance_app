@@ -10,7 +10,7 @@ import '../utils/formatters.dart';
 import 'life_art.dart';
 import 'ui_kit.dart';
 
-/// 머니크래프트 마스코트 '쿵쿵'(공룡, assets/heart/friends). 하트크래프트의 여우와 같은 역할이다.
+/// 머니크래프트 마스코트. 자세 이름은 assets/mascot/의 PNG 파일 이름과 같다.
 /// 인사·축하·빈 화면에만, 한 화면에 많아야 하나.
 enum MascotPose { normal, hello, cheer, think, point, save, bill, study, oops, sleep }
 
@@ -19,8 +19,20 @@ class MoneyMascot extends StatelessWidget {
   final MascotPose pose;
   final double height;
 
+  static String path(MascotPose pose) => 'assets/mascot/${pose.name}.png';
+
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
+  Widget build(BuildContext context) => Image.asset(
+    path(pose),
+    width: height,
+    height: height,
+    fit: BoxFit.contain,
+    excludeFromSemantics: true,
+    // 가족용 PNG를 복사하지 않은 환경에서는 기존 공룡을 보여 준다.
+    errorBuilder: (context, error, stackTrace) => _dino(),
+  );
+
+  Widget _dino() => SvgPicture.asset(
     Fox.friendPath(HeartFriend.dino, switch (pose) {
       MascotPose.normal || MascotPose.save => FoxFace.normal,
       MascotPose.hello || MascotPose.cheer || MascotPose.bill => FoxFace.cheer,

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -49,43 +50,110 @@ final buddyOnProvider = Provider<bool>(
   (ref) => kDemo || ref.watch(buddyKeyProvider).valueOrNull != null,
 );
 
-typedef BuddyMaker = Buddy Function({
-  required int level,
-  required String opening,
-  required List<String> learned,
-});
+typedef BuddyMaker =
+    Buddy Function({required int level, required String opening, required List<String> learned});
 
 final buddyMakerProvider = Provider<BuddyMaker>((ref) {
   final key = ref.watch(buddyKeyProvider).valueOrNull;
+  void use(int tokens, {bool turn = true}) =>
+      ref.read(buddyUseProvider.notifier).add(tokens, turn: turn);
   return ({required level, required opening, required learned}) => key == null
-      ? SampleBuddy()
-      : ClaudeBuddy(key, level: level, opening: opening, learned: learned);
+      ? SampleBuddy(onUse: use)
+      : ClaudeBuddy(key, level: level, opening: opening, learned: learned, onUse: use);
 });
 
-/// 하루에 AI와 주고받을 수 있는 횟수(요금과 화면 시간 때문에). 이 폰에만 센다.
-const buddyTurnsPerDay = 20;
+/// 부모가 고르는 하루 횟수와 한 달 토큰. 100만 토큰이 약 2달러다(들어가는 토큰 기준, [buddyTokens]).
+const buddyDailyChoices = [5, 10, 15, 20];
+const buddyMonthlyChoices = [500000, 1000000, 1500000, 2500000];
 
-class BuddyTurnsNotifier extends Notifier<int> {
-  static const _key = 'buddyTurns';
+/// AI를 얼마나 썼고 얼마나 남았는지. 요금 계정의 잔액은 인증키로 볼 수 없어서 이 폰에서 직접 센다.
+class BuddyUse {
+  const BuddyUse({
+    this.dailyMax = 10,
+    this.monthlyMax = 1000000,
+    this.goal,
+    this.today = 0,
+    this.tokens = 0,
+    this.turns = 0,
+  });
+
+  /// 부모가 정한 하루 횟수와 한 달 토큰
+  final int dailyMax;
+  final int monthlyMax;
+
+  /// 아이가 오늘 하기로 정한 횟수. 부모가 정한 것보다 많을 수 없다.
+  final int? goal;
+
+  /// 오늘 쓴 횟수, 이번 달에 쓴 토큰과 횟수
+  final int today;
+  final int tokens;
+  final int turns;
+
+  int get limit => min(goal ?? dailyMax, dailyMax);
+  int get leftTokens => max(0, monthlyMax - tokens);
+  double get leftShare => leftTokens / monthlyMax;
+
+  /// 남은 토큰으로 이번 달에 몇 번쯤 더 할 수 있는지
+  int get leftMonthTurns => leftTokens == 0
+      ? 0
+      : max(1, leftTokens ~/ (turns == 0 ? buddyTokensPerTurn : max(1, tokens ~/ turns)));
+
+  int get leftToday => leftTokens == 0 ? 0 : max(0, limit - today);
+
+  /// 오늘 정한 만큼은 다 했지만 부모가 정한 횟수는 남았는지
+  bool get canAddMore => leftTokens > 0 && leftToday == 0 && today < dailyMax;
+}
+
+class BuddyUseNotifier extends Notifier<BuddyUse> {
+  static const _plan = 'buddyPlan', _goal = 'buddyGoal', _day = 'buddyTurns', _month = 'buddyMonth';
+
+  String get _today => ymd(ref.read(todayProvider));
+  String get _thisMonth => _today.substring(0, _today.length - 2);
 
   @override
-  int build() {
-    final saved = ref.watch(sharedPreferencesProvider).getString(_key)?.split(':');
-    final today = ymd(ref.watch(todayProvider));
-    return saved != null && saved.length == 2 && saved.first == today
-        ? int.tryParse(saved.last) ?? 0
-        : 0;
+  BuddyUse build() {
+    ref.watch(todayProvider); // 날이 바뀌면 다시 읽는다
+    final prefs = ref.watch(sharedPreferencesProvider);
+    List<int> read(String key, [String? stamp]) {
+      final parts = prefs.getString(key)?.split(':') ?? const <String>[];
+      if (stamp != null && (parts.isEmpty || parts.first != stamp)) return const [];
+      return [for (final s in stamp == null ? parts : parts.skip(1)) int.tryParse(s) ?? 0];
+    }
+
+    final plan = read(_plan), month = read(_month, _thisMonth);
+    return BuddyUse(
+      dailyMax: plan.length == 2 && plan[0] > 0 ? plan[0] : 10,
+      monthlyMax: plan.length == 2 && plan[1] > 0 ? plan[1] : 1000000,
+      goal: read(_goal, _today).firstOrNull,
+      today: read(_day, _today).firstOrNull ?? 0,
+      tokens: month.firstOrNull ?? 0,
+      turns: month.length == 2 ? month[1] : 0,
+    );
   }
 
-  void add() {
-    state++;
-    ref
-        .read(sharedPreferencesProvider)
-        .setString(_key, '${ymd(ref.read(todayProvider))}:$state');
+  Future<void> _save(String key, String value) async {
+    await ref.read(sharedPreferencesProvider).setString(key, value);
+    ref.invalidateSelf();
+  }
+
+  /// 부모가 한도를 정한다.
+  Future<void> setPlan({int? daily, int? monthly}) =>
+      _save(_plan, '${daily ?? state.dailyMax}:${monthly ?? state.monthlyMax}');
+
+  /// 아이가 오늘 몇 번 할지 정한다. 이미 한 것보다 적게, 부모가 정한 것보다 많게는 못 한다.
+  Future<void> setGoal(int n) =>
+      _save(_goal, '$_today:${n.clamp(max(1, min(state.today, state.dailyMax)), state.dailyMax)}');
+
+  void add(int tokens, {bool turn = true}) {
+    final prefs = ref.read(sharedPreferencesProvider);
+    final t = turn ? 1 : 0;
+    prefs.setString(_day, '$_today:${state.today + t}');
+    prefs.setString(_month, '$_thisMonth:${state.tokens + tokens}:${state.turns + t}');
+    ref.invalidateSelf();
   }
 }
 
-final buddyTurnsProvider = NotifierProvider<BuddyTurnsNotifier, int>(BuddyTurnsNotifier.new);
+final buddyUseProvider = NotifierProvider<BuddyUseNotifier, BuddyUse>(BuddyUseNotifier.new);
 
 /// 대화 한 줄. 아이 말에는 고친 문장과 도움말이 붙을 수 있다.
 class ChatLine {

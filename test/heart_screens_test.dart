@@ -18,6 +18,7 @@ import 'package:son_allowance_app/providers/buddy_provider.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/heart_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/screens/heart/buddy_screen.dart';
 import 'package:son_allowance_app/screens/heart/heart_shell.dart';
 import 'package:son_allowance_app/screens/heart/heart_widgets.dart';
 import 'package:son_allowance_app/screens/heart/shop_screen.dart';
@@ -717,7 +718,7 @@ void main() {
     await tester.ensureVisible(find.text('영어 일기').first);
     await tester.tap(find.text('영어 일기').first);
     await settle(tester);
-    expect(find.text('AI 여우랑 이야기하며 쓰기'), findsNothing);
+    expect(find.text('AI 친구랑 이야기하며 쓰기'), findsNothing);
     await finish(tester);
   });
 
@@ -734,9 +735,22 @@ void main() {
     await tester.tap(find.text('영어 일기').first);
     await settle(tester);
     await shot(tester, 'e_story');
-    await tester.tap(find.text('AI 여우랑 이야기하며 쓰기'));
+    await tester.tap(find.text('AI 친구랑 이야기하며 쓰기'));
     await settle(tester);
     await shot(tester, 'e_start');
+    // 아이가 오늘 횟수를 부모가 정한 10번 안에서 스스로 정한다.
+    expect(find.text('오늘 10번 남았어'), findsOneWidget);
+    await tester.tap(find.text('오늘 10번 남았어'));
+    await settle(tester);
+    expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add)).onPressed, isNull);
+    for (var i = 0; i < 7; i++) {
+      await tester.tap(find.byTooltip('줄이기'));
+      await settle(tester);
+    }
+    await shot(tester, 'e_limit');
+    await tester.tapAt(const Offset(200, 60));
+    await settle(tester);
+    expect(find.text('오늘 3번 남았어'), findsOneWidget);
     for (final (i, t) in ['오늘 축구 했어', 'with friends', 'happy because win'].indexed) {
       await tester.enterText(find.byType(TextField), t);
       await settle(tester);
@@ -745,6 +759,8 @@ void main() {
       await settle(tester);
       await shot(tester, 'e_chat$i');
     }
+    expect(find.text('오늘 하기로 한 만큼 다 했어!'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing); // 정한 만큼 하면 더 보낼 수 없다
     await tester.tap(find.text('이야기한 걸로 일기 만들기'));
     await settle(tester);
     expect(find.textContaining('I was happy because we won.'), findsOneWidget);
@@ -752,6 +768,27 @@ void main() {
     final chat = (await s.db.select(s.db.heartNotes).get()).where((n) => n.kind == 'chat');
     expect(chat, hasLength(1)); // 주고받을 때마다 같은 줄에 덮어쓴다
     expect(ChatLine.decode(chat.single.message), hasLength(7));
+    await finish(tester);
+  });
+
+  testWidgets('AI 영어 친구: 부모가 하루 횟수와 한 달 토큰을 정한다', (tester) async {
+    await open(tester, '아빠', seed: full);
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    final c = ProviderScope.containerOf(nav.context);
+    final child = (await c.read(databaseProvider).allChildrenRaw()).single;
+    nav.push(MaterialPageRoute<void>(builder: (_) => BuddySettingsPage(child: child)));
+    await settle(tester);
+    c.read(buddyUseProvider.notifier).add(48200);
+    await tester.ensureVisible(find.text('5번'));
+    await tester.tap(find.text('5번'));
+    await settle(tester);
+    await tester.ensureVisible(find.text('50만'));
+    await tester.tap(find.text('50만'));
+    await settle(tester);
+    final use = c.read(buddyUseProvider);
+    expect((use.dailyMax, use.monthlyMax, use.leftToday), (5, 500000, 4));
+    expect(find.textContaining('451,800개 남았어요'), findsOneWidget);
+    await shot(tester, 'e_parent');
     await finish(tester);
   });
 
