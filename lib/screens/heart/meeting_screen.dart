@@ -323,6 +323,7 @@ class _Hearts extends ConsumerWidget {
           ),
           line('칭찬으로 받은 하트', count(sum('praise'))),
           line('소원에 쓴 하트', count(-sum('wish'))),
+          if (sum('spin') != 0) line('룰렛에 쓴 하트', count(-sum('spin'))),
           if (fixed != 0) line('바로잡은 하트', count(fixed)),
           const Divider(color: LifeColors.line),
           line('지금 가진 하트', HeartCount(balance, size: AppText.titleLg)),

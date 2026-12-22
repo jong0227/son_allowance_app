@@ -43,12 +43,57 @@ class PraiseScreen extends ConsumerWidget {
           for (final s in waiting) _Waiting(childId: child.id, story: s),
         ],
         if (cards.isNotEmpty) ...[
-          const SectionTitle('보낸 칭찬 카드'),
-          LifeCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            child: Column(children: [for (final c in cards.take(10)) PraiseLine(c)]),
+          SectionTitle(
+            '보낸 칭찬 카드',
+            trailing: Text(
+              '모두 ${cards.length}장',
+              style: lifeText(AppText.body, weight: FontWeight.w700, color: LifeColors.sub),
+            ),
           ),
+          LifeCard(child: PraiseByPeriod(cards: cards, builder: _sent)),
         ],
+      ],
+    );
+  }
+
+  static Widget _sent(BuildContext context, String label, List<HeartNote> cards) {
+    if (cards.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          '$label에 보낸 카드는 없어요.',
+          textAlign: TextAlign.center,
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '$label ${cards.length}장',
+          style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+        ),
+        for (final c in cards.take(10)) PraiseLine(c),
+        if (cards.length > 10)
+          PillButton(
+            '${cards.length}장 모두 보기',
+            small: true,
+            dark: false,
+            onPressed: () => showHeartSheet(
+              context,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '$label 보낸 칭찬 카드',
+                    style: lifeText(AppText.heading, weight: FontWeight.w800),
+                  ),
+                  for (final c in cards.take(200)) PraiseLine(c),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -129,7 +174,7 @@ class _WishRequest extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '소원 신청',
+                    order.wishId == HeartService.spinGift ? '룰렛 선물' : '소원 신청',
                     style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
                   ),
                   OrderText(order),

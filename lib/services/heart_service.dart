@@ -1,3 +1,4 @@
+import 'dart:math' show Random, min;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
@@ -26,6 +27,7 @@ class HeartRefused implements Exception {
 /// - 칭찬 하트  무작위 id(사람이 한 번 누른 것)
 /// - 소원 쓰기  hp_{orderId}
 /// - 정정       무작위 id
+/// - 룰렛       spin_{아이}_{그 주 월요일}_{몇 번째}
 class HeartService {
   final AppDatabase db;
   const HeartService(this.db);
@@ -125,9 +127,6 @@ class HeartService {
       DateTime? now}) async {
     if (title.trim().isEmpty) throw HeartRefused('할 일을 적어 주세요.');
     if (weekdays & 127 == 0) throw HeartRefused('요일을 하나 이상 골라 주세요.');
-    if (HeartPower.of(power)?.byStory ?? false) {
-      throw HeartRefused('마음은 체크하지 않아요. 이야기와 칭찬으로 남겨요.');
-    }
     final at = now ?? DateTime.now();
     final fields = HeartTasksCompanion(
       taskGroup: Value(power == null ? 'basic' : 'power'),
@@ -553,8 +552,133 @@ class HeartService {
         deletedAt: Value(at), editedBy: Value(by), updatedAt: Value(at)));
   }
 
+  // ---------------- 하트 룰렛 ----------------
+  //
+  // 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지는 않는다(하트는 칭찬 카드로만).
+  // 꽝이 없고, 모든 칸의 확률이 같고, 일주일 횟수가 정해져 있다.
+  // 새 표를 만들지 않는다:
+  // - 선물 목록 = 소원 표의 꺼 둔(enabled=false) 가격 0 줄. 가게에는 나오지 않는다.
+  // - 나온 선물 = 소원 신청 줄(wishId = [spinGift]). 부모가 보통 소원처럼 들어준다.
+  // - 할인권 = 소원 신청 줄(wishId = [spinCoupon], status 'coupon' → 'used', 가격 칸 = 할인 하트)
+
+  static const spinGift = 'spin_gift';
+  static const spinCoupon = 'spin_coupon';
+
+  static const spinStarters = <(String, String)>[
+    ('저녁 메뉴 고르기', 'task_meal'),
+    ('보드게임 한 판 같이 하기', 'act_made'),
+    ('15분 늦게 자기', 'day_rest'),
+    ('간식 하나 고르기', 'wish_gift'),
+    ('엄마 아빠와 둘이 산책', 'power_5_health'),
+  ];
+
+  static bool isSpinGift(Wish w) => !w.enabled && w.price == 0 && w.deletedAt == null;
+
+  /// 룰렛 켜기: 기본 선물을 넣는다. 부모가 고치고 지울 수 있다.
+  Future<void> addSpinStarters({required String by, DateTime? now}) => db.transaction(() async {
+        for (final (i, (title, icon)) in spinStarters.indexed) {
+          await _putSpinGift('sg_s$i', title, icon, i, by, now ?? DateTime.now());
+        }
+      });
+
+  Future<void> addSpinGift(String title, {required String by, DateTime? now}) async {
+    if (title.trim().isEmpty) throw HeartRefused('선물을 적어 주세요.');
+    if ((await _spinGifts()).length >= HeartRules.spinMaxGifts) {
+      throw HeartRefused('선물은 ${HeartRules.spinMaxGifts}개까지 넣을 수 있어요.');
+    }
+    final at = now ?? DateTime.now();
+    await _putSpinGift(const Uuid().v4(), title.trim(), 'wish_gift', 100, by, at);
+  }
+
+  Future<void> _putSpinGift(
+          String id, String title, String icon, int order, String by, DateTime at) =>
+      db.into(db.wishes).insertOnConflictUpdate(WishesCompanion.insert(
+            id: id,
+            title: title,
+            price: 0,
+            icon: Value(icon),
+            sortOrder: Value(order),
+            enabled: const Value(false),
+            editedBy: Value(by),
+            updatedAt: Value(at),
+            deletedAt: const Value(null),
+          ));
+
+  Future<List<Wish>> _spinGifts() async => (await (db.select(db.wishes)
+            ..where((t) => t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.id)]))
+          .get())
+      .where(isSpinGift)
+      .toList();
+
+  /// 이번 주에 돌린 줄의 앞부분. 번호까지 붙이면 id가 고정이라 두 폰에서도 겹치지 않는다.
+  static String spinPrefix(String childId, DateTime now) =>
+      'spin_${childId}_${ymd(mondayOf(now))}_';
+
+  /// 룰렛 한 번. 결과를 먼저 저장하고 돌려주므로 도는 중에 앱을 꺼도 잃지 않는다.
+  /// 반환: 나온 칸([spinSlots] 순서)
+  Future<int> spin(String childId, {required String by, Random? random, DateTime? now}) =>
+      db.transaction(() async {
+        final at = now ?? DateTime.now();
+        final gifts = await _spinGifts();
+        if (gifts.length < HeartRules.spinMinGifts) {
+          throw HeartRefused('지금은 룰렛을 돌릴 수 없어요.');
+        }
+        final prefix = spinPrefix(childId, at);
+        final used = (await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId)))
+                .get())
+            .where((o) => o.id.startsWith(prefix))
+            .length;
+        if (used >= HeartRules.spinsPerWeek) {
+          throw HeartRefused('이번 주에는 다 돌렸어요. 월요일에 다시 열려요.');
+        }
+        final have = await balance(childId);
+        if (have < HeartRules.spinCost) {
+          throw HeartRefused('하트가 ${HeartRules.spinCost - have}개 더 필요해요.');
+        }
+        final slots = spinSlots(gifts);
+        final index = (random ?? Random()).nextInt(slots.length);
+        final slot = slots[index];
+        final id = '$prefix$used';
+        await db.into(db.wishOrders).insert(WishOrdersCompanion.insert(
+              id: id,
+              childId: childId,
+              wishId: slot.discount > 0 ? spinCoupon : spinGift,
+              titleAtOrder: slot.title,
+              priceAtOrder: slot.discount > 0 ? slot.discount : HeartRules.spinCost,
+              status: Value(slot.discount > 0 ? 'coupon' : 'requested'),
+              requestedAt: Value(at),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+            ));
+        await db.into(db.heartLedger).insert(HeartLedgerCompanion.insert(
+              id: 'hp_$id',
+              childId: childId,
+              date: at,
+              kind: 'spend',
+              source: 'spin',
+              amount: -HeartRules.spinCost,
+              refId: Value(id),
+              reason: Value(slot.title),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+            ));
+        return index;
+      });
+
+  /// 룰렛 칸. 할인권이 선물 사이에 흩어지게 놓는다.
+  static List<SpinSlot> spinSlots(List<Wish> gifts) {
+    final out = [for (final g in gifts.take(HeartRules.spinMaxGifts)) SpinSlot(g.title, g.icon)];
+    for (final (i, d) in HeartRules.spinCoupons.indexed) {
+      out.insert(min(i * 3, out.length), SpinSlot('하트 $d개 할인권', 'ticket', d));
+    }
+    return out;
+  }
+
   /// 소원 신청. 신청하는 순간 하트가 빠지고, 취소·거절하면 돌아온다.
-  Future<String> requestWish(String childId, String wishId, {required String by}) {
+  /// [couponId]가 있으면 그 할인권만큼 덜 낸다. 신청이 취소되면 할인권도 돌아온다.
+  Future<String> requestWish(String childId, String wishId,
+      {required String by, String? couponId}) {
     // 잔액 확인과 차감을 한 트랜잭션에. 버튼을 연달아 눌러도 잔액보다 많이 쓰지 못한다.
     return db.transaction(() async {
       final wish = await (db.select(db.wishes)
@@ -573,9 +697,23 @@ class HeartService {
                 t.deletedAt.isNull()))
           .get();
       if (waiting.isNotEmpty) throw HeartRefused('이미 기다리고 있는 소원이에요.');
+      var price = wish.price;
+      if (couponId != null) {
+        final coupon = await (db.select(db.wishOrders)
+              ..where((t) =>
+                  t.id.equals(couponId) &
+                  t.childId.equals(childId) &
+                  t.status.equals('coupon') &
+                  t.deletedAt.isNull()))
+            .getSingleOrNull();
+        if (coupon == null) throw HeartRefused('이미 쓴 할인권이에요.');
+        price -= coupon.priceAtOrder;
+        if (price <= 0) throw HeartRefused('더 비싼 소원에 쓸 수 있는 할인권이에요.');
+        await _setCoupon(couponId, 'used', by, DateTime.now());
+      }
       final have = await balance(childId);
-      if (have < wish.price) {
-        throw HeartRefused('하트가 ${wish.price - have}개 더 필요해요.');
+      if (have < price) {
+        throw HeartRefused('하트가 ${price - have}개 더 필요해요.');
       }
       final orderId = const Uuid().v4();
       final now = DateTime.now();
@@ -584,7 +722,7 @@ class HeartService {
             childId: childId,
             wishId: wish.id,
             titleAtOrder: wish.title,
-            priceAtOrder: wish.price,
+            priceAtOrder: price,
             requestedAt: Value(now),
             editedBy: Value(by),
             updatedAt: Value(now),
@@ -595,14 +733,19 @@ class HeartService {
             date: now,
             kind: 'spend',
             source: 'wish',
-            amount: -wish.price,
+            amount: -price,
             refId: Value(orderId),
+            reason: Value(couponId),
             editedBy: Value(by),
             updatedAt: Value(now),
           ));
       return orderId;
     });
   }
+
+  Future<void> _setCoupon(String id, String status, String by, DateTime at) =>
+      (db.update(db.wishOrders)..where((t) => t.id.equals(id))).write(WishOrdersCompanion(
+          status: Value(status), editedBy: Value(by), updatedAt: Value(at)));
 
   /// 부모가 소원을 들어줌
   Future<void> fulfillWish(String orderId, {required String by, DateTime? now}) =>
@@ -624,6 +767,17 @@ class HeartService {
           .getSingleOrNull();
       if (order == null || order.deletedAt != null) throw HeartRefused('없는 신청이에요.');
       if (order.status != 'requested') throw HeartRefused('이미 처리된 신청이에요.');
+      // 룰렛 선물을 취소하고 다시 돌리면 마음에 드는 것이 나올 때까지 돌릴 수 있다.
+      if (status == 'cancelled' && order.wishId == spinGift) {
+        throw HeartRefused('룰렛에서 나온 선물은 취소할 수 없어요.');
+      }
+      if (refund) {
+        final paid = await (db.select(db.heartLedger)..where((t) => t.id.equals('hp_$orderId')))
+            .getSingleOrNull();
+        if (paid?.source == 'wish' && paid?.reason != null) {
+          await _setCoupon(paid!.reason!, 'coupon', by, at);
+        }
+      }
       await (db.update(db.wishOrders)..where((t) => t.id.equals(orderId))).write(
           WishOrdersCompanion(
               status: Value(status),
@@ -638,4 +792,12 @@ class HeartService {
               deletedAt: Value(refund ? at : null), editedBy: Value(by), updatedAt: Value(at)));
     });
   }
+}
+
+/// 룰렛 한 칸. 할인권이면 [discount]가 0보다 크다.
+class SpinSlot {
+  const SpinSlot(this.title, this.icon, [this.discount = 0]);
+  final String title;
+  final String icon;
+  final int discount;
 }

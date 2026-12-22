@@ -16,6 +16,16 @@ class HeartRules {
   /// 소원 가격은 이 여섯 칸만 쓴다(PLAN 2장).
   static const wishPrices = [10, 25, 50, 100, 200, 500];
 
+  /// 하트 룰렛: 한 번에 쓰는 하트, 일주일에 돌리는 횟수, 할인권 칸.
+  /// 할인권은 모두 낸 하트 이상이라 손해 보는 칸이 없다.
+  static const spinCost = 5;
+  static const spinsPerWeek = 2;
+  static const spinCoupons = [5, 8, 15];
+
+  /// 부모가 넣은 선물이 이만큼은 있어야 룰렛이 열린다.
+  static const spinMinGifts = 3;
+  static const spinMaxGifts = 7;
+
   /// 아이는 그날 체크를 다음 날 이 시각까지 고칠 수 있다(자기 전에 깜빡한 것).
   /// 그 뒤로는 부모만 고친다.
   static const childEditUntilHour = 6;
@@ -115,6 +125,50 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// 그 주의 월요일
 DateTime mondayOf(DateTime d) => dayOf(d).subtract(Duration(days: d.weekday - 1));
+
+/// 칭찬 카드를 모아 보는 기간
+enum PraisePeriod {
+  week('주별'),
+  month('월별'),
+  all('전체');
+
+  const PraisePeriod(this.label);
+  final String label;
+}
+
+/// 기간 하나: [from]부터 [to] 전날까지. 전체는 둘 다 null.
+class PraiseSpan {
+  const PraiseSpan(this.label, [this.from, this.to]);
+  final String label;
+  final DateTime? from;
+  final DateTime? to;
+
+  bool has(DateTime d) => (from == null || !d.isBefore(from!)) && (to == null || d.isBefore(to!));
+}
+
+/// [today]가 든 주(달)에서 [back]번 앞의 기간.
+PraiseSpan praiseSpan(PraisePeriod period, DateTime today, int back) {
+  String year(DateTime d) => d.year == today.year ? '' : '${d.year}년 ';
+  switch (period) {
+    case PraisePeriod.all:
+      return const PraiseSpan('전체');
+    case PraisePeriod.week:
+      final m = mondayOf(today);
+      final from = DateTime(m.year, m.month, m.day - 7 * back);
+      final last = DateTime(from.year, from.month, from.day + 6);
+      final month = last.month == from.month ? '' : '${last.month}월 ';
+      final label = switch (back) {
+        0 => '이번 주',
+        1 => '지난주',
+        _ => '${year(from)}${from.month}월 ${from.day}일~$month${last.day}일',
+      };
+      return PraiseSpan(label, from, DateTime(from.year, from.month, from.day + 7));
+    case PraisePeriod.month:
+      final from = DateTime(today.year, today.month - back);
+      final label = back == 0 ? '이번 달' : '${year(from)}${from.month}월';
+      return PraiseSpan(label, from, DateTime(from.year, from.month + 1));
+  }
+}
 
 /// 아이가 그날 체크를 아직 고칠 수 있는지(다음 날 [HeartRules.childEditUntilHour]시 전까지).
 bool childCanEdit(DateTime date, DateTime now) => now.isBefore(

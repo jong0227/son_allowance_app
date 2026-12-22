@@ -7,6 +7,7 @@ import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
+import 'roulette_screen.dart';
 
 /// 아이 '하트 가게'
 class ShopScreen extends ConsumerStatefulWidget {
@@ -45,7 +46,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         ...switch (_tab) {
-          0 => _wishes(wishes, balance),
+          0 => [RouletteCard(childId: _id), ..._wishes(wishes, balance)],
           1 => _waiting(waiting),
           _ => [HeartHistory(childId: _id)],
         },
@@ -163,7 +164,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             const PixelIcon('wish_gift', size: PixelSize.md),
             const SizedBox(width: AppGap.cozy),
             Expanded(child: OrderText(o)),
-            PillButton('취소', small: true, dark: false, onPressed: () => _cancel(o)),
+            if (o.wishId != HeartService.spinGift)
+              PillButton('취소', small: true, dark: false, onPressed: () => _cancel(o)),
           ],
         ),
       ),
@@ -199,6 +201,7 @@ class _WishSheet extends ConsumerStatefulWidget {
 
 class _WishSheetState extends ConsumerState<_WishSheet> {
   bool _busy = false;
+  String? _couponId;
 
   @override
   Widget build(BuildContext context) {
@@ -210,7 +213,13 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
     final balance = ref.watch(heartBalanceProvider(id)).valueOrNull ?? 0;
     final waiting = ref.watch(waitingWishesProvider(id)).any((o) => o.wishId == wish.id);
     final isGoal = ref.watch(wishGoalProvider(id)) == wish.id;
-    final enough = balance >= wish.price;
+    final coupons = [
+      for (final c in ref.watch(couponsProvider(id)))
+        if (c.priceAtOrder < wish.price) c,
+    ];
+    final coupon = coupons.where((c) => c.id == _couponId).firstOrNull;
+    final price = wish.price - (coupon?.priceAtOrder ?? 0);
+    final enough = balance >= price;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -223,14 +232,29 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
         ),
         const SizedBox(height: AppGap.xs),
         Center(child: HeartCount(wish.price, size: AppText.numSm, icon: PixelSize.sm)),
+        if (coupons.isNotEmpty && !waiting) ...[
+          const SizedBox(height: AppGap.md),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppGap.sm,
+            children: [
+              for (final c in coupons)
+                ChoiceChip(
+                  label: Text('${c.titleAtOrder} 쓰기'),
+                  selected: c.id == _couponId,
+                  onSelected: (on) => setState(() => _couponId = on ? c.id : null),
+                ),
+            ],
+          ),
+        ],
         const SizedBox(height: AppGap.lg),
         Text(
           waiting
               ? '이미 신청했어. 엄마 아빠의 답을 기다리는 중이야.'
               : enough
-              ? '신청하면 하트 ${wish.price}개가 바로 빠지고 ${balance - wish.price}개가 남아. '
+              ? '신청하면 하트 $price개가 바로 빠지고 ${balance - price}개가 남아. '
                     '취소하거나 이번에 어렵다고 하면 다시 돌아와.'
-              : '하트 ${wish.price - balance}개를 더 모으면 신청할 수 있어.',
+              : '하트 ${price - balance}개를 더 모으면 신청할 수 있어.',
           textAlign: TextAlign.center,
           style: lifeText(AppText.bodyLg, height: 1.5),
         ),
@@ -265,7 +289,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
       context,
       () => ref
           .read(heartServiceProvider)
-          .requestWish(widget.childId, wish.id, by: editorName(ref)),
+          .requestWish(widget.childId, wish.id, by: editorName(ref), couponId: _couponId),
     );
     if (!mounted) return;
     if (!ok) return setState(() => _busy = false);
@@ -287,7 +311,8 @@ class OrderText extends StatelessWidget {
     children: [
       Text(order.titleAtOrder, style: lifeText(AppText.title, weight: FontWeight.w800)),
       Text(
-        '${order.requestedAt.month}월 ${order.requestedAt.day}일 신청 · 하트 ${order.priceAtOrder}개',
+        '${order.requestedAt.month}월 ${order.requestedAt.day}일 '
+        '${order.wishId == HeartService.spinGift ? '룰렛에서 나옴' : '신청 · 하트 ${order.priceAtOrder}개'}',
         style: lifeText(AppText.label, color: LifeColors.sub),
       ),
     ],
@@ -351,12 +376,13 @@ class HeartHistory extends ConsumerWidget {
               date: e.date,
               icon: switch (e.source) {
                 'praise' => 'praise_card',
-                'wish' => 'ticket',
+                'wish' || 'spin' => 'ticket',
                 _ => 'day_record',
               },
               kind: switch (e.source) {
                 'praise' => '받은 칭찬 · ${e.editedBy}',
                 'wish' => byId[e.refId]?.status == 'done' ? '이루어진 소원' : '기다리는 소원',
+                'spin' => '하트 룰렛',
                 _ => '바로잡음 · ${e.editedBy}',
               },
               text: e.source == 'wish' ? byId[e.refId]?.titleAtOrder ?? '소원' : e.reason ?? '',
@@ -475,6 +501,8 @@ class WishManage extends ConsumerWidget {
             ],
           ),
         ),
+        const SizedBox(height: AppGap.md),
+        const RouletteManageCard(),
         const SizedBox(height: AppGap.md),
         if (wishes.isEmpty)
           FoxNote(

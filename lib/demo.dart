@@ -133,7 +133,21 @@ Future<void> seedDemo(AppDatabase db, SharedPreferences prefs, {DateTime? now}) 
       await s.check(demoChildId, ago(d), t.id, by: child, isParent: true, now: ago(d));
     }
   }
+  await s.addSpinStarters(by: '엄마', now: ago(10));
+  await s.saveTask(
+    demoChildId,
+    title: '동생 이야기 끝까지 듣기',
+    power: HeartPower.siblings.no,
+    by: '엄마',
+    now: ago(10),
+  );
   final opened = [
+    for (final (days, text, power) in const [
+      (45, '모르는 문제를 끝까지 붙들고 있었구나!', HeartPower.challenge),
+      (33, '식탁을 먼저 닦아 줘서 편했어.', HeartPower.first),
+      (16, '동생에게 순서를 양보했구나.', HeartPower.siblings),
+    ])
+      await s.praise(demoChildId, message: text, power: power.no, by: '엄마', now: ago(days)),
     await s.praise(
       demoChildId,
       message: '어제보다 더 오래 연습했구나!',

@@ -20,12 +20,7 @@ class StoryScreen extends ConsumerWidget {
         openHeartPage(context, StoryPage(childId: child.id, kind: k, question: question));
     final today = ref.watch(todayProvider);
     final question = pickOfDay(dailyQuestions, today);
-    final answered = stories.any(
-      (s) =>
-          s.kind == StoryKind.mind &&
-          dayOf(s.date) == today &&
-          splitMindTitle(s.title).question == question,
-    );
+    final answered = answeredQuestion(stories, today, question);
     final month = stories
         .where((s) => s.date.year == today.year && s.date.month == today.month)
         .length;
@@ -160,6 +155,14 @@ class StoryScreen extends ConsumerWidget {
     );
   }
 }
+
+/// 오늘의 질문에 이미 답했는지
+bool answeredQuestion(List<Story> stories, DateTime today, String question) => stories.any(
+  (s) =>
+      s.kind == StoryKind.mind &&
+      dayOf(s.date) == today &&
+      splitMindTitle(s.title).question == question,
+);
 
 class StoryLine extends StatelessWidget {
   const StoryLine(this.story, {super.key, this.onTap});

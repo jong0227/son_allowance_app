@@ -71,7 +71,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       for (final t in ready) _Graduate(task: t),
       if (live.isNotEmpty) ...[
         _group(context, '기본 할 일', live.where((t) => t.taskGroup != 'power').toList(), edit),
-        for (final p in HeartPower.values.where((p) => !p.byStory))
+        for (final p in HeartPower.values)
           _group(
             context,
             p.title,
@@ -79,7 +79,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             edit,
           ),
         Text(
-          '마음 헤아리기 · 도전하기 · 사이좋게는 할 일로 체크하지 않아요. 이야기와 칭찬으로 남겨요.',
+          '마음 헤아리기 · 도전하기 · 사이좋게는 체크 대신 아이가 ‘해 봤어’를 눌러 이야기를 남겨요.',
           style: lifeText(AppText.body, color: LifeColors.sub),
         ),
       ],
@@ -288,9 +288,13 @@ class _TaskPageState extends ConsumerState<TaskPage> {
         Text('어디에 넣을까요? (안 고르면 기본 할 일)', style: head),
         PowerPicker(
           value: _power,
-          options: HeartPower.values.where((p) => !p.byStory).toList(),
           onChanged: (v) => setState(() => _power = v),
         ),
+        if (HeartPower.of(_power)?.byStory ?? false)
+          Text(
+            '마음에 관한 일이라 체크 칸이 없어요. 아이가 ‘해 봤어’를 누르고 어땠는지 이야기로 남겨요.',
+            style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+          ),
         Text('요일', style: head),
         Row(
           children: [

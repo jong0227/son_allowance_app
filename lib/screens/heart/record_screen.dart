@@ -25,7 +25,7 @@ class RecordScreen extends StatelessWidget {
   );
 }
 
-/// 받은 칭찬 카드를 힘별로 모아 본다.
+/// 받은 칭찬 카드를 기간별·힘별로 모아 본다.
 class _PraiseBook extends ConsumerStatefulWidget {
   const _PraiseBook({required this.childId});
   final String childId;
@@ -43,7 +43,6 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
     if (all.isEmpty) {
       return const FoxNote(FoxFace.normal, '칭찬 카드가 오면 여기에 모여요', body: '받은 카드는 언제든 다시 펼쳐 볼 수 있어요.');
     }
-    final cards = all.where((n) => _power == null || n.power == _power).toList();
     return LifeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -55,52 +54,84 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
               Expanded(
                 child: Text('받은 칭찬 카드', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
               ),
-              Text('${all.length}장', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
+              Text(
+                '모두 ${all.length}장',
+                style: lifeText(AppText.body, weight: FontWeight.w700, color: LifeColors.sub),
+              ),
             ],
           ),
           const SizedBox(height: AppGap.cozy),
-          PowerPicker(
-            value: _power,
-            counts: {
-              for (final p in HeartPower.values) p.no: all.where((n) => n.power == p.no).length,
-            },
-            onChanged: (v) => setState(() => _power = v),
-          ),
-          const SizedBox(height: AppGap.cozy),
-          if (cards.isEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: Text(
-                '이 힘으로 받은 카드는 아직 없어요.',
-                textAlign: TextAlign.center,
-                style: lifeText(AppText.body, color: LifeColors.sub),
-              ),
-            ),
-          PraiseAlbum(cards.take(4).toList()),
-          if (cards.length > 4) ...[
-            const SizedBox(height: AppGap.cozy),
-            PillButton(
-              '${cards.length}장 모두 보기',
-              small: true,
-              dark: false,
-              onPressed: () => showHeartSheet(
-                context,
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      HeartPower.of(_power)?.title ?? '받은 칭찬 카드',
-                      style: lifeText(AppText.heading, weight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: AppGap.md),
-                    PraiseAlbum(cards.take(200).toList()),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          PraiseByPeriod(cards: all, builder: _cards),
         ],
       ),
+    );
+  }
+
+  Widget _cards(BuildContext context, String label, List<HeartNote> inPeriod) {
+    if (inPeriod.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Text(
+          '$label에 받은 카드는 없어.\n전에 받은 카드는 위에서 골라 볼 수 있어.',
+          textAlign: TextAlign.center,
+          style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+        ),
+      );
+    }
+    final cards = inPeriod.where((n) => _power == null || n.power == _power).toList();
+    final power = HeartPower.of(_power);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PowerPicker(
+          value: _power,
+          counts: {
+            for (final p in HeartPower.values) p.no: inPeriod.where((n) => n.power == p.no).length,
+          },
+          onChanged: (v) => setState(() => _power = v),
+        ),
+        const SizedBox(height: AppGap.md),
+        SectionTitle(
+          power?.title ?? '$label 받은 카드',
+          trailing: Text(
+            '${cards.length}장',
+            style: lifeText(AppText.titleLg, weight: FontWeight.w900),
+          ),
+        ),
+        const SizedBox(height: AppGap.sm),
+        if (cards.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              '이 힘으로 받은 카드는 아직 없어.',
+              textAlign: TextAlign.center,
+              style: lifeText(AppText.body, color: LifeColors.sub),
+            ),
+          ),
+        PraiseAlbum(cards.take(4).toList()),
+        if (cards.length > 4) ...[
+          const SizedBox(height: AppGap.cozy),
+          PillButton(
+            '${cards.length}장 모두 보기',
+            small: true,
+            dark: false,
+            onPressed: () => showHeartSheet(
+              context,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '$label · ${power?.label ?? '받은 칭찬 카드'}',
+                    style: lifeText(AppText.heading, weight: FontWeight.w800),
+                  ),
+                  const SizedBox(height: AppGap.md),
+                  PraiseAlbum(cards.take(200).toList()),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

@@ -346,6 +346,30 @@ final waitingWishesProvider = Provider.family<List<WishOrder>, String>((ref, chi
         .where((o) => o.status == 'requested')
         .toList());
 
+/// 룰렛에 넣은 선물(가족 공통)
+final spinGiftsProvider = StreamProvider<List<Wish>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.wishes)
+        ..where((t) => t.deletedAt.isNull() & t.enabled.equals(false) & t.price.equals(0))
+        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.id)]))
+      .watch();
+});
+
+/// 이번 주에 더 돌릴 수 있는 횟수
+final spinsLeftProvider = Provider.family<int, String>((ref, childId) {
+  final prefix = HeartService.spinPrefix(childId, ref.watch(todayProvider));
+  final used = (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+      .where((o) => o.id.startsWith(prefix))
+      .length;
+  return used >= HeartRules.spinsPerWeek ? 0 : HeartRules.spinsPerWeek - used;
+});
+
+/// 아직 안 쓴 할인권. 할인 하트는 priceAtOrder.
+final couponsProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>
+    (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+        .where((o) => o.status == 'coupon')
+        .toList());
+
 /// 부모가 들어줬는데 아이가 아직 축하를 못 본 소원(최근 2주)
 final grantedWishesProvider = Provider.family<List<WishOrder>, String>((ref, childId) {
   final from = ref.watch(todayProvider).subtract(const Duration(days: 14));

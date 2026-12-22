@@ -12,8 +12,12 @@
   - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[하트 | 용돈]` 스위치가 나온다.
   - 원칙: **할 일은 기록만, 하트는 부모의 칭찬 카드로만** 생긴다(`HeartService.praise`).
     마음 헤아리기·도전하기·사이좋게는 체크하지 않고 이야기·칭찬 수만 보여 준다.
+    부모가 이 셋에 할 일을 넣으면 아이에게는 체크 칸 대신 '해 봤어'(이야기 쓰기)로 나온다.
+  - **하트 룰렛**(`roulette_screen.dart`, `HeartService.spin`): 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지 않게 할 것.
+    부모가 켜야 나온다. 꽝 없음·같은 확률·일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
+    `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
   - 화면 `lib/screens/heart/`, 규칙 `heart_service.dart`·`heart_calc.dart`, 동기화 `heart_sync.dart`,
-    표 `lib/data/heart_tables.dart`. 아이 오늘 화면은 360×740에서 스크롤이 없어야 한다(테스트 있음).
+    표 `lib/data/heart_tables.dart`. 아이 오늘 화면은 360×740에서 스크롤이 없고, 긴 폰에서는 마지막 칸이 바닥까지 늘어난다(테스트 있음).
   - 설계 문서는 **`heart-plan` 브랜치의 `docs/heart/`** (PLAN, ROADMAP, SECURITY 등).
   - 하트 데이터는 `families/{코드}/heart/{문서}`에 저장한다 → Firestore 규칙이 이 하위 경로를 허용해야 한다.
   - `flutter_svg`는 **2.5.0 고정**(2.6.0은 sqlite3·drift까지 올린다). Flutter 3.44 이상 필요.

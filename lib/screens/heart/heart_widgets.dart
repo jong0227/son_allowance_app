@@ -1,3 +1,4 @@
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -293,23 +294,39 @@ class TickMark extends StatelessWidget {
 
 /// 화면 본문. 넓은 화면(폴드 펼침)에서 줄이 너무 길어지지 않게 가운데로 모은다.
 class HeartBody extends StatelessWidget {
-  const HeartBody({super.key, required this.children, this.gap = AppGap.lg});
+  const HeartBody({super.key, required this.children, this.gap = AppGap.lg, this.fillHeight});
   final List<Widget> children;
   final double gap;
 
+  /// 주면 마지막 칸이 이 높이의 바닥까지 늘어난다(화면이 긴 폰에서 아래가 비지 않게).
+  /// 내용이 더 길면 평소처럼 스크롤된다.
+  final double? fillHeight;
+
+  static const _padding = EdgeInsets.fromLTRB(16, 2, 16, 12);
+
+  Widget _column() {
+    final fill = fillHeight;
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, w) in children.indexed) ...[
+          if (i > 0) SizedBox(height: gap),
+          if (fill != null && i == children.length - 1) Expanded(child: w) else w,
+        ],
+      ],
+    );
+    if (fill == null) return column;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: max(0, fill - _padding.vertical)),
+      child: IntrinsicHeight(child: column),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+    padding: _padding,
     child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, w) in children.indexed) ...[if (i > 0) SizedBox(height: gap), w],
-          ],
-        ),
-      ),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _column()),
     ),
   );
 }
@@ -737,6 +754,93 @@ class _PraiseCardState extends ConsumerState<_PraiseCard> {
       const SizedBox(height: AppGap.md),
       PillButton('닫기', onPressed: () => Navigator.pop(context)),
     ];
+  }
+}
+
+/// 칭찬 카드를 [주별 | 월별 | 전체]로 골라 본다. 처음에는 이번 주.
+class PraiseByPeriod extends ConsumerStatefulWidget {
+  const PraiseByPeriod({super.key, required this.cards, required this.builder});
+  final List<HeartNote> cards;
+
+  /// 고른 기간의 이름('이번 주')과 그 기간의 카드
+  final Widget Function(BuildContext context, String label, List<HeartNote> cards) builder;
+
+  @override
+  ConsumerState<PraiseByPeriod> createState() => _PraiseByPeriodState();
+}
+
+class _PraiseByPeriodState extends ConsumerState<PraiseByPeriod> {
+  PraisePeriod _period = PraisePeriod.week;
+
+  /// 이번 주(달)에서 몇 번 뒤로 갔는지
+  int _back = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final span = praiseSpan(_period, ref.watch(todayProvider), _back);
+    final from = span.from;
+    final shown = widget.cards.where((n) => span.has(n.date)).toList();
+    final older = from != null && widget.cards.any((n) => n.date.isBefore(from));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            for (final (i, p) in PraisePeriod.values.indexed) ...[
+              if (i > 0) const SizedBox(width: AppGap.snug),
+              Expanded(child: _tab(p)),
+            ],
+          ],
+        ),
+        if (_period == PraisePeriod.all)
+          const SizedBox(height: AppGap.cozy)
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: _period == PraisePeriod.week ? '앞의 주' : '앞의 달',
+                onPressed: older ? () => setState(() => _back++) : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text(span.label, style: lifeText(AppText.title, weight: FontWeight.w800)),
+              IconButton(
+                tooltip: _period == PraisePeriod.week ? '다음 주' : '다음 달 카드',
+                onPressed: _back == 0 ? null : () => setState(() => _back--),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        widget.builder(context, span.label, shown),
+      ],
+    );
+  }
+
+  Widget _tab(PraisePeriod p) {
+    final on = p == _period;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: LifeCard(
+        radius: AppRadius.md,
+        color: on ? LifeColors.ink : LifeColors.fog,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        onTap: () => setState(() {
+          _period = p;
+          _back = 0;
+        }),
+        child: Text(
+          p.label,
+          maxLines: 1,
+          textAlign: TextAlign.center,
+          style: lifeText(
+            AppText.body,
+            weight: FontWeight.w800,
+            color: on ? Colors.white : LifeColors.ink,
+          ),
+        ),
+      ),
+    );
   }
 }
 
