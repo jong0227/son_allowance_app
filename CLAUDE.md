@@ -5,7 +5,19 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.27.0+46** (앱 표시명 "Moneycraft"). 배포된 마지막 버전은 v1.25.3.
+현재 버전: **v1.33.1+54** (앱 표시명 "Moneycraft"). 배포 이력은 `gh release list`로 확인.
+
+- **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18, 아직 배포 전) — 앱 이름은 앞으로 **Lifecraft**(하트 + 용돈).
+  - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[하트 | 용돈]` 스위치가 나온다.
+  - 원칙: **할 일은 기록만, 하트는 부모의 칭찬 카드로만** 생긴다(`HeartService.praise`).
+    마음 헤아리기·도전하기·사이좋게는 체크하지 않고 이야기·칭찬 수만 보여 준다.
+  - 화면 `lib/screens/heart/`, 규칙 `heart_service.dart`·`heart_calc.dart`, 동기화 `heart_sync.dart`,
+    표 `lib/data/heart_tables.dart`. 아이 오늘 화면은 360×740에서 스크롤이 없어야 한다(테스트 있음).
+  - 설계 문서는 **`heart-plan` 브랜치의 `docs/heart/`** (PLAN, ROADMAP, SECURITY 등).
+  - 하트 데이터는 `families/{코드}/heart/{문서}`에 저장한다 → Firestore 규칙이 이 하위 경로를 허용해야 한다.
+  - `flutter_svg`는 **2.5.0 고정**(2.6.0은 sqlite3·drift까지 올린다). Flutter 3.44 이상 필요.
+  - ⚠️ **남은 일**: 콘솔에 Firestore 규칙 적용, 실기기에서 v17→v18 업데이트 설치(`adb install -r`) 확인,
+    두 폰 하트 수 일치 확인, 릴리스.
 
 - **v1.27.0** — 모의 투자를 **금액 덩이 → 주(株) 단위 거래**로 전면 교체 (DB v17).
   - 예전엔 "1만원 투자" 한 건이 덩이 하나로 남아서, 세 번 사면 세 덩이가 따로 놀고
@@ -30,7 +42,7 @@
     **원금 총액이 원래 금액과 정확히 같도록** 맞춘다. 소급 수수료는 물리지 않는다(fee=0).
   - 계산은 전부 `lib/services/invest_calc.dart`(순수 함수)에 모았다.
     테스트 `test/invest_calc_test.dart`(계산) + `test/invest_test.dart`(DB·잔액 연동).
-  - ⚠️ **실기기 확인 아직 못 함** (아내 PC 디버그 키 문제, 아래 v1.26.0 항목과 같은 이유).
+  - ⚠️ **실기기 확인 아직 못 함** (디버그 키만 있는 PC 문제, 아래 v1.26.0 항목과 같은 이유).
 - **v1.26.0** — 경제상식 주제 **67 → 101개** + **환율 계산기** 추가(경제왕 탭).
   - 빠져 있던 기본 개념을 채웠다: 희소성(기회비용의 전제인데 없었음), 경제 주체,
     시장, 분업, 자산과 부채, 소득의 종류. 생활 장면(통장·이체·ATM·환전·할부,
@@ -38,7 +50,7 @@
   - 환율 계산기: 달러·엔·유로·위안 4종, 원↔외화 양방향 입력, 금액 버튼(1천~10만).
     엔화는 관행대로 100엔 기준 표시. 환율은 야후 `{통화}KRW=X`라 **API 키 불필요**
     (기존 `StockSearchService._fxToKrw`를 공개로 바꾸고 `fxRates()` 추가).
-  - ⚠️ **실기기 확인 아직 못 함** — 아내 PC는 디버그 키라 릴리스 앱이 깔린 폰에
+  - ⚠️ **실기기 확인 아직 못 함** — 서명 키가 없는 PC는 디버그 키라 릴리스 앱이 깔린 폰에
     설치가 막힌다(INSTALL_FAILED_UPDATE_INCOMPATIBLE). 노트북에서 릴리스 빌드로 확인할 것.
   - 💡 디버그/릴리스 공존 방법: `build.gradle.kts`의 `debug`에 `applicationIdSuffix = ".debug"`.
     단 Firebase 콘솔에 `com.moneycraft.app.debug` 앱을 등록하고 google-services.json을
@@ -76,25 +88,18 @@
   - 경제상식 20주제 + 퀴즈 20문제 추가.
   - **남은 일**: 폴드·플립 실기기 확인.
 
-- **플레이스토어 공개 준비 중** (최신 커밋 `0c38d19`, 아직 버전 태그 없음)
-  - applicationId를 `com.family.son_allowance_app` → **`com.moneycraft.app`** 으로 변경 (게시 전 확정).
-    namespace는 내부 코드 조직용이라 `com.family.son_allowance_app` 그대로 둠 (Gradle에서 둘은 별개).
-  - Firebase 프로젝트에 새 패키지명 앱을 등록하고 `google-services.json`에 **두 항목이 공존**하도록 갱신
-    → 기존 가족 동기화 데이터 영향 없음.
-  - 개인정보처리방침 페이지 `docs/privacy.html` (GitHub Pages로 서빙 예정).
-- **남은 일**: 스토어 등록정보(스크린샷·설명), 개인정보처리방침 URL 연결, 내부 테스트 트랙 업로드.
-- ⚠️ 스토어 게시 후에는 applicationId를 절대 바꿀 수 없음.
+- **가족끼리만 쓰는 앱**이다. 플레이스토어 공개 계획은 접었다.
+  - applicationId는 그때 정한 **`com.moneycraft.app`** 그대로 쓴다. 바꾸면 다른 앱으로 설치돼
+    기존 데이터와 끊긴다. namespace는 `com.family.son_allowance_app`(Gradle에서 둘은 별개).
 
 ## 개발 환경
 - 프로젝트: `C:\dev\son_allowance_app` (⚠️ OneDrive 안에 두지 말 것 — build/ 임시파일이 동기화 충돌)
-- **PC마다 경로가 다름**. 아래는 각자 확인 후 사용:
-  - 남편 노트북(릴리스 담당): Flutter `C:\dev\flutter`, Android SDK `C:\dev\android-sdk`,
-    JDK 17 `C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`
-  - 아내 PC(개발만): Flutter `C:\dev\flutter`, Android SDK `C:\Android\sdk`,
-    JDK 17 `C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot`
-    → 이 PC는 Gradle이 AF_UNIX 소켓 문제로 실패하므로 `$env:_JAVA_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Android\tmp"` 필수
-- **릴리스 서명 keystore는 남편 노트북에만 있음**: `C:\dev\son_allowance.jks` (alias `son_allowance`),
-  비밀번호는 `android/key.properties`(git 미포함). **릴리스 빌드·배포는 반드시 남편 노트북에서.**
+- 주 개발 PC(릴리스 가능): Flutter `C:\dev\flutter`, Android SDK `C:\dev\android-sdk`,
+  JDK 17 `C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`
+- 다른 PC에서는 경로를 먼저 확인할 것. Gradle이 AF_UNIX 소켓 문제로 실패하면
+  `$env:_JAVA_OPTIONS = "-Djdk.net.unixdomain.tmpdir=C:\Android\tmp"`를 준다.
+- **릴리스 서명 keystore는 주 개발 PC에만 있음**: `C:\dev\son_allowance.jks` (alias `son_allowance`),
+  비밀번호는 `android/key.properties`(git 미포함). **릴리스 빌드·배포는 이 두 파일이 있는 PC에서만.**
   키 없이 빌드하면 디버그 키로 서명돼 기존 앱 업데이트가 불가능함.
 
 ### 명령 실행 시 환경변수 (PowerShell, 새 터미널마다)
@@ -114,13 +119,14 @@ Set-Location "C:\dev\son_allowance_app"
 - 릴리스 게시: APK를 `Moneycraft-v<버전>.apk`로 복사 → `git tag v1.x.x && git push origin v1.x.x`
   → `gh release create v1.x.x Moneycraft-v1.x.x.apk --title "Moneycraft v1.x.x" --notes-file <노트>`
 
-## 협업 규칙 (부부 공동 개발)
-- 저장소 https://github.com/jong0227/son_allowance_app (소유 jong0227, 아내 vlrgma9는 collaborator).
-- **작업 시작 전 반드시 `git fetch && git log origin/main` 으로 최신 확인**하고 최신 main에서 브랜치를 딸 것.
-  과거에 옛 main 기준으로 작업해 상대 작업을 통째로 되돌릴 뻔한 사고가 있었음.
-- 두 사람이 동시에 작업하므로, 큰 변경은 브랜치 + PR로 올려 상대가 검토 후 머지.
-- PC마다 `gh` 로그인 계정이 다를 수 있음. 저장소 작업 전 `gh auth status`로 확인
-  (`gh auth switch --user <계정>`으로 전환).
+## 작업 규칙 (1인 개발)
+- 저장소 https://github.com/jong0227/son_allowance_app — 주인 jong0227이 **혼자 개발**한다.
+  다른 사람의 검토나 승인을 기다리지 않는다.
+- **작업 시작 전 `git fetch && git log origin/main` 으로 최신 확인**하고 최신 main에서 브랜치를 딸 것
+  (PC를 옮겨 가며 작업하면 옛 main에서 시작하기 쉽다. 과거에 작업을 되돌릴 뻔한 사고가 있었음).
+- 큰 변경은 브랜치 + PR로 남긴다. 합치기는 주인이 하라고 할 때 한다.
+- 쌓은 PR은 스쿼시하지 말고 **merge commit**으로 앞 번호부터 합친다.
+- push 전 `gh auth status`로 jong0227 계정인지 확인.
 
 ## 아키텍처
 - 상태관리: Riverpod (`lib/providers/`)
@@ -144,7 +150,7 @@ Set-Location "C:\dev\son_allowance_app"
 ### 디자인 토큰 (v1.25.0~) ⚠️ 새 화면 만들 때 반드시 지킬 것
 숫자를 직접 쓰지 말고 `lib/theme/app_theme.dart`의 토큰을 쓴다. 전에는 fontSize가 34가지,
 라운드가 12가지로 흩어져 있어서 같은 뜻의 글씨가 화면마다 12 / 12.5 / 13으로 달랐다
-(두 사람이 각자 화면을 만들다 보니 더 벌어졌다).
+(화면을 따로따로 만들다 보니 더 벌어졌다).
 
 - `AppText` — micro 10 / caption 11 / label 12 / body 13 / bodyLg 14 / title 15 /
   titleLg 16 / heading 18 / numSm 20 / numMd 22 / numLg 24 / numXl 28 / numHero 34
@@ -165,7 +171,7 @@ Set-Location "C:\dev\son_allowance_app"
 - 데이터 서비스 (`lib/services/`): `export_import`(스마트 병합), `sync`(Firebase), `interest_calc`,
   `rates`(ECOS), `cofix`(은행연합회), `stock_search`(야후), `notification`, `backup`, `update`
 
-## DB 스키마 (현재 v17)
+## DB 스키마 (현재 v18)
 테이블: Children, AllowanceSchedules, TransactionEntries, StockTransfers, ChangeLogs, Goals,
 AllowanceRates, Requests, Tiers, **Promises, PromiseComments, QuizAttempts, Investments,
 InvestTrades**.
@@ -176,7 +182,8 @@ InvestTrades**.
   `upsertChild`는 INSERT 경로에서 name(NOT NULL)이 없으면 실패 → 규칙 편집이 조용히 안 되던 버그 원인.
 - v11 Promises(부모-자녀 약속), v13 PromiseComments(약속 댓글/ON·OFF 기록),
   v14 QuizAttempts(퀴즈 풀이), v15 Children.quizReward + QuizAttempts.pickedIndex, v16 Investments(모의투자),
-  v17 InvestTrades(주 단위 매매 원장) + Investments → InvestTrades 자동 변환.
+  v17 InvestTrades(주 단위 매매 원장) + Investments → InvestTrades 자동 변환,
+  v18 하트 표 9개(`lib/data/heart_tables.dart`) + Children.heartEnabled.
   ⚠️ Investments 테이블은 **읽기 전용 유물**로 남겨뒀다(옛 백업 복원용). 새 코드는 InvestTrades만 쓴다.
 - 시스템 예약 카테고리: `정기용돈`, `절약보너스`, `이자`, `퀴즈보상`, `이월잔액`
   (`AppDatabase.isSystemCategory`로 판별, 받은사람별 통계에서 제외).

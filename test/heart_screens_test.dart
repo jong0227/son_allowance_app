@@ -386,6 +386,67 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('가족회의: 한 주를 같이 보고 미뤄 둔 제안을 정한다', (tester) async {
+    late String idea;
+    final s = await open(
+      tester,
+      '엄마',
+      seed: (s) async {
+        await history(s);
+        await s.saveNote('k', kind: 'brag', message: '동생이랑 나눠 먹었어', power: 6, by: '아들');
+        idea = await s.saveNote('k', kind: 'suggest', message: '화분에 물 주기', by: '아들');
+        await s.markSeen('k', idea, reply: suggestLaterReply, by: '아빠');
+      },
+    );
+    await tab(tester, '가족회의');
+    expect(find.text('이번 주 점검표'), findsOneWidget);
+    expect(find.text('동생이랑 나눠 먹었어'), findsOneWidget);
+    await shot(tester, 'm1_meeting');
+    // 지난주는 7일이 다 지났으므로 빠진 할 일이 꼭 있다(4일에 한 번만 다 했다)
+    await tester.tap(find.text('지난주'));
+    await settle(tester);
+    expect(find.text('지난주 점검표'), findsOneWidget);
+    expect(find.textContaining('가장 많이 빠진 할 일'), findsOneWidget);
+    await tester.ensureVisible(find.text('지난주 점검표'));
+    await settle(tester);
+    await shot(tester, 'm2_meeting');
+    await tester.ensureVisible(find.text('지금 가진 하트'));
+    await settle(tester);
+    await shot(tester, 'm3_meeting');
+    await tester.ensureVisible(find.text('정하기'));
+    await settle(tester);
+    await tester.tap(find.text('정하기'));
+    await settle(tester);
+    await tester.tap(find.text('할 일에 넣기'));
+    await settle(tester);
+    await tester.tap(find.text('추가'));
+    await settle(tester);
+    expect((await s.tasksFor('k', DateTime.now())).last.title, '화분에 물 주기');
+    expect(find.text('같이 정할 제안'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('졸업한 할 일은 내 기록에 블록으로 쌓인다', (tester) async {
+    await open(
+      tester,
+      AppSettings.childRole,
+      seed: (s) async {
+        await history(s);
+        for (final t in (await s.tasksFor('k', DateTime.now())).take(2)) {
+          await s.graduateTask(t, by: '엄마');
+        }
+      },
+    );
+    await tab(tester, '내 기록');
+    await tester.ensureVisible(find.text('졸업한 습관 블록'));
+    await settle(tester);
+    expect(find.text('2개'), findsOneWidget);
+    await tester.drag(find.byType(HeartBody), const Offset(0, -400));
+    await settle(tester);
+    await shot(tester, 'm4_blocks');
+    await finish(tester);
+  });
+
   testWidgets('부모: 소원을 한 번에 넣고, 하나 추가한다', (tester) async {
     final s = await open(tester, '엄마');
     await tab(tester, '할 일 관리');
@@ -431,6 +492,7 @@ void main() {
       await tab(tester, '할 일 관리');
       await tester.tap(find.text('소원'));
       await settle(tester);
+      await tab(tester, '가족회의');
       await finish(tester);
     }
   });
@@ -462,6 +524,19 @@ void main() {
       await s.fulfillWish(order, by: '엄마');
       await s.requestWish('k', 'wi_s0', by: '아들');
       expect(await s.balance('k'), 10);
+    });
+
+    test('가장 많이 빠진 할 일: 같은 횟수면 함께 나온다', () {
+      DayTask t(String id) => DayTask(id: id, title: id, group: 'basic');
+      final all = [t('밥'), t('가방'), t('방')];
+      final r = mostMissed([
+        (all, {'밥'}),
+        (all, {'밥', '방'}),
+        (all, {'밥', '가방'}),
+      ]);
+      expect(r.count, 2);
+      expect(r.titles, ['가방', '방']);
+      expect(mostMissed([(all, {'밥', '가방', '방'})]).count, 0);
     });
 
     test('바로잡기로 하트가 0보다 작아지지 않는다', () async {
