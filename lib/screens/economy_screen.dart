@@ -9,6 +9,7 @@ import '../providers/settings_provider.dart';
 import '../providers/topic_progress_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/money_mascot.dart';
 import '../widgets/ui_kit.dart';
 import 'compound_simulator_screen.dart';
 import 'exchange_calculator_screen.dart';
@@ -288,7 +289,7 @@ class _QuizCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Text('🏆', style: TextStyle(fontSize: AppEmoji.sm)),
+              MoneyMascot(state.weekDone ? MascotPose.cheer : MascotPose.point, height: 72),
               const SizedBox(width: AppGap.cozy),
               Expanded(
                 child: Column(

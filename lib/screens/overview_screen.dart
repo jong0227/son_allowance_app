@@ -17,6 +17,7 @@ import '../widgets/bonus_home_card.dart';
 import '../widgets/interest_celebration.dart';
 import '../widgets/interest_home_card.dart';
 import '../widgets/invest_status_strip.dart';
+import '../widgets/money_mascot.dart';
 import '../widgets/rates_strip.dart';
 import '../widgets/tier_widgets.dart';
 import '../widgets/ui_kit.dart';
@@ -83,6 +84,7 @@ class OverviewScreen extends ConsumerWidget {
           // (예전엔 레벨업 8, 티어 0, 투자 5, 백업 12, 요청 0으로 다 달랐다)
           // 여기서 _homeGap으로 한 번에 12씩 띄운다. 숨겨진 카드는 SizedBox.shrink를
           // 돌려주므로 빈 간격이 남지 않는다.
+          _homeGap(MascotHello(balance: balanceNow, goals: goalsAsync.valueOrNull ?? const [])),
           _homeGap(_buildLevelUpBanner(context, ref)),
           _homeGap(_buildTierCard(ref)),
           _homeGap(InvestStatusStrip(childId: child.id)),

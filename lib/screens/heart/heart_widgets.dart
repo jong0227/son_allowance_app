@@ -1,7 +1,9 @@
+import 'dart:math' show max;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
 import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
@@ -71,6 +73,60 @@ TextStyle lifeText(
   height: height,
   letterSpacing: -0.3,
 );
+
+/// 줄이 바뀔 때 낱말이 가운데서 잘리지 않게 한다("정리했구/나!").
+/// 큰 글씨로 보여 주는 문장에만 쓴다.
+String keepWords(String text) => text.replaceAll(RegExp(r'(?<=[가-힣])(?=[가-힣.,!?~])'), '\u2060');
+
+/// 칭찬 카드의 색: 힘마다 (바탕, 글자). 분홍빨강은 하트 자리라 쓰지 않는다.
+(Color, Color) powerColors(HeartPower? p) => switch (p) {
+  null => (LifeColors.warm, warmInk),
+  HeartPower.self => (const Color(0xFFFFF1C2), const Color(0xFF7A5600)),
+  HeartPower.first => (const Color(0xFFDDE9FF), const Color(0xFF2B4F94)),
+  HeartPower.others => (const Color(0xFFE8E2FF), const Color(0xFF57459F)),
+  HeartPower.challenge => (const Color(0xFFFFE2D1), warmInk),
+  HeartPower.health => (const Color(0xFFDBF3E2), const Color(0xFF1F6B45)),
+  HeartPower.siblings => (const Color(0xFFD3F0F2), const Color(0xFF17636B)),
+};
+
+/// 첫마디 버튼을 누르면 글 끝에 이어 붙인다.
+void insertText(TextEditingController c, String text, {bool newLine = true}) {
+  final before = c.text;
+  final glue = before.isEmpty || before.endsWith('\n') || before.endsWith(' ')
+      ? ''
+      : newLine
+      ? '\n'
+      : ' ';
+  final next = '$before$glue$text';
+  c.value = TextEditingValue(
+    text: next,
+    selection: TextSelection.collapsed(offset: next.length),
+  );
+}
+
+/// 첫마디 버튼 묶음
+class StarterChips extends StatelessWidget {
+  const StarterChips(this.starters, {super.key, required this.controller, this.color});
+  final List<String> starters;
+  final TextEditingController controller;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: AppGap.snug,
+    runSpacing: AppGap.snug,
+    children: [
+      for (final s in starters)
+        ActionChip(
+          label: Text(s),
+          backgroundColor: color ?? LifeColors.fog,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          onPressed: () => insertText(controller, starterText(s)),
+        ),
+    ],
+  );
+}
 
 void heartToast(BuildContext context, String text) => ScaffoldMessenger.of(context)
   ..clearSnackBars()
@@ -163,16 +219,29 @@ class PillButton extends StatelessWidget {
 }
 
 class SectionTitle extends StatelessWidget {
-  const SectionTitle(this.title, {super.key, this.trailing});
+  const SectionTitle(this.title, {super.key, this.trailing, this.action});
   final String title;
+
+  /// 제목 바로 옆에 붙는 작은 버튼
+  final Widget? action;
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      Expanded(
-        child: Text(title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
-      ),
+      if (action != null) ...[
+        Text(title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+        const SizedBox(width: AppGap.sm),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FittedBox(fit: BoxFit.scaleDown, child: action),
+          ),
+        ),
+      ] else
+        Expanded(
+          child: Text(title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+        ),
       ?trailing,
     ],
   );
@@ -238,23 +307,39 @@ class TickMark extends StatelessWidget {
 
 /// 화면 본문. 넓은 화면(폴드 펼침)에서 줄이 너무 길어지지 않게 가운데로 모은다.
 class HeartBody extends StatelessWidget {
-  const HeartBody({super.key, required this.children, this.gap = AppGap.lg});
+  const HeartBody({super.key, required this.children, this.gap = AppGap.lg, this.fillHeight});
   final List<Widget> children;
   final double gap;
 
+  /// 주면 마지막 칸이 이 높이의 바닥까지 늘어난다(화면이 긴 폰에서 아래가 비지 않게).
+  /// 내용이 더 길면 평소처럼 스크롤된다.
+  final double? fillHeight;
+
+  static const _padding = EdgeInsets.fromLTRB(16, 2, 16, 12);
+
+  Widget _column() {
+    final fill = fillHeight;
+    final column = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, w) in children.indexed) ...[
+          if (i > 0) SizedBox(height: gap),
+          if (fill != null && i == children.length - 1) Expanded(child: w) else w,
+        ],
+      ],
+    );
+    if (fill == null) return column;
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: max(0, fill - _padding.vertical)),
+      child: IntrinsicHeight(child: column),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+    padding: _padding,
     child: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final (i, w) in children.indexed) ...[if (i > 0) SizedBox(height: gap), w],
-          ],
-        ),
-      ),
+      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 560), child: _column()),
     ),
   );
 }
@@ -408,12 +493,14 @@ class HeartFormPage extends StatelessWidget {
     required this.action,
     required this.onAction,
     required this.dirty,
+    this.gap = AppGap.lg,
   });
   final String title;
   final List<Widget> children;
   final String action;
   final VoidCallback? onAction;
   final bool dirty;
+  final double gap;
 
   Future<void> _askLeave(BuildContext context) async {
     final leave = await showDialog<bool>(
@@ -450,7 +537,9 @@ class HeartFormPage extends StatelessWidget {
         body: SafeArea(
           child: Column(
             children: [
-              Expanded(child: HeartBody(children: children)),
+              Expanded(
+                child: HeartBody(gap: gap, children: children),
+              ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
                 child: ConstrainedBox(
@@ -464,6 +553,31 @@ class HeartFormPage extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    ),
+  );
+}
+
+/// 하트 모드 바탕의 안쪽 화면(도감, 이야기 책, 추천 소원)
+class HeartSubPage extends StatelessWidget {
+  const HeartSubPage({super.key, required this.title, required this.child});
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Theme(
+    data: heartTheme,
+    child: Container(
+      decoration: const BoxDecoration(gradient: LifeColors.heartBackground),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: Text(title),
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          systemOverlayStyle: SystemUiOverlayStyle.dark,
+        ),
+        body: SafeArea(child: child),
       ),
     ),
   );
@@ -484,12 +598,41 @@ Future<void> showHeartSheet(BuildContext context, Widget child) => showModalBott
     child: ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.85),
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.paddingOf(c).bottom),
+        // 글을 쓰는 창에서는 키보드 위로 올라와야 한다.
+        padding: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          20 + MediaQuery.paddingOf(c).bottom + MediaQuery.viewInsetsOf(c).bottom,
+        ),
         child: child,
       ),
     ),
   ),
 );
+
+/// 카드가 펼쳐지는 움직임
+class _Unfold extends StatelessWidget {
+  const _Unfold({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0, end: 1),
+    duration: MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 500),
+    curve: Curves.easeOutBack,
+    builder: (_, v, child) => Transform(
+      alignment: Alignment.topCenter,
+      transform: Matrix4.identity()
+        ..setEntry(3, 2, 0.0015)
+        ..rotateX((1 - v) * -1.2),
+      child: Opacity(opacity: v.clamp(0, 1).toDouble(), child: child),
+    ),
+    child: child,
+  );
+}
 
 /// 화면 가득 축하. 자주 나오지 않게 정해진 때만 쓴다(PLAN 1-1장).
 Future<void> showCheer(
@@ -497,6 +640,7 @@ Future<void> showCheer(
   required String small,
   required String big,
   Widget? extra,
+  Widget? picture,
   String button = '좋아!',
 }) => showDialog<void>(
   context: context,
@@ -505,26 +649,13 @@ Future<void> showCheer(
     child: Dialog(
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.all(AppGap.xxl),
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: MediaQuery.disableAnimationsOf(c)
-            ? Duration.zero
-            : const Duration(milliseconds: 500),
-        curve: Curves.easeOutBack,
-        // 카드가 펼쳐지는 느낌
-        builder: (_, v, child) => Transform(
-          alignment: Alignment.topCenter,
-          transform: Matrix4.identity()
-            ..setEntry(3, 2, 0.0015)
-            ..rotateX((1 - v) * -1.2),
-          child: Opacity(opacity: v.clamp(0, 1).toDouble(), child: child),
-        ),
+      child: _Unfold(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppGap.xxl),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Fox(FoxFace.cheer, size: 140),
+              picture ?? const Fox(FoxFace.cheer, size: 140),
               const SizedBox(height: AppGap.md),
               Text(
                 small,
@@ -533,7 +664,7 @@ Future<void> showCheer(
               ),
               const SizedBox(height: AppGap.sm),
               Text(
-                big,
+                keepWords(big),
                 textAlign: TextAlign.center,
                 style: lifeText(AppText.numSm, weight: FontWeight.w800, height: 1.4),
               ),
@@ -551,43 +682,288 @@ Future<void> showCheer(
   ),
 );
 
-/// 칭찬 카드 펼치기. 아이 폰이면 펼친 카드를 기억한다.
-Future<void> openPraiseCard(BuildContext context, WidgetRef ref, HeartNote note) async {
-  final power = HeartPower.of(note.power);
-  if (ref.read(settingsProvider).isChild) {
-    ref.read(openedCardsProvider.notifier).open(note.id);
-  }
-  await showCheer(
-    context,
-    small: '${note.author}의 칭찬 카드',
-    big: note.message,
-    extra: Column(
-      children: [
-        // 하트 수는 늦게 읽힐 수 있어 지켜본다(한 번만 읽으면 0으로 보여 하트가 사라진다).
-        Consumer(
-          builder: (_, ref, _) {
-            final amounts = ref.watch(heartAmountsProvider(note.childId)).valueOrNull;
-            final hearts = amounts?[note.ledgerId] ?? 0;
-            return hearts == 0
-                ? const SizedBox.shrink()
-                : HeartCount(hearts, size: AppText.numMd, icon: PixelSize.md);
-          },
+/// 칭찬 카드 펼치기. 아이가 처음 여는 카드는 봉투부터 보여 준다.
+Future<void> openPraiseCard(BuildContext context, WidgetRef ref, HeartNote note) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => Theme(
+        data: heartTheme,
+        child: _PraiseCard(
+          note,
+          sealed:
+              ref.read(settingsProvider).isChild &&
+              !ref.read(openedCardsProvider).contains(note.id),
         ),
-        if (power != null) ...[
-          const SizedBox(height: AppGap.sm),
-          Row(
+      ),
+    );
+
+class _PraiseCard extends ConsumerStatefulWidget {
+  const _PraiseCard(this.note, {required this.sealed});
+  final HeartNote note;
+  final bool sealed;
+
+  @override
+  ConsumerState<_PraiseCard> createState() => _PraiseCardState();
+}
+
+class _PraiseCardState extends ConsumerState<_PraiseCard> {
+  late bool _sealed = widget.sealed;
+
+  void _open() {
+    HapticFeedback.mediumImpact();
+    // 봉투만 보고 닫으면 아직 새 카드로 남는다.
+    ref.read(openedCardsProvider.notifier).open(widget.note.id);
+    setState(() => _sealed = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final power = HeartPower.of(widget.note.power);
+    final (tint, _) = powerColors(power);
+    return Dialog(
+      backgroundColor: tint,
+      insetPadding: const EdgeInsets.all(AppGap.xxl),
+      child: _Unfold(
+        key: ValueKey(_sealed),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppGap.xl),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              PixelIcon(power.icon, size: 18),
-              const SizedBox(width: AppGap.xs),
-              Text(power.label, style: lifeText(AppText.body, color: LifeColors.sub)),
-            ],
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _sealed ? _envelope() : _card(power),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _envelope() => [
+    const SizedBox(height: AppGap.lg),
+    GestureDetector(
+      onTap: _open,
+      child: const Center(child: PixelIcon('praise_card', size: 128)),
+    ),
+    const SizedBox(height: AppGap.lg),
+    Text(
+      '${widget.note.author}가 보낸 칭찬 카드',
+      textAlign: TextAlign.center,
+      style: lifeText(AppText.numSm, weight: FontWeight.w800),
+    ),
+    const SizedBox(height: AppGap.xl),
+    PillButton('열어 보기', onPressed: _open),
+  ];
+
+  List<Widget> _card(HeartPower? power) {
+    final note = widget.note;
+    final (_, ink) = powerColors(power);
+    // 하트 수는 늦게 읽힐 수 있어 지켜본다(한 번만 읽으면 0으로 보여 하트가 사라진다).
+    final hearts = ref.watch(heartAmountsProvider(note.childId)).valueOrNull?[note.ledgerId] ?? 0;
+    return [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          PixelIcon(power?.icon ?? 'praise_card', size: PixelSize.md),
+          const SizedBox(width: AppGap.sm),
+          Flexible(
+            child: Text(
+              power?.label ?? '칭찬 카드',
+              style: lifeText(AppText.heading, weight: FontWeight.w900, color: ink),
+            ),
           ),
         ],
+      ),
+      const SizedBox(height: AppGap.md),
+      LifeCard(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        child: Column(
+          children: [
+            const Fox(FoxFace.cheer, size: 120),
+            const SizedBox(height: AppGap.sm),
+            Text(
+              keepWords(note.message),
+              semanticsLabel: note.message,
+              textAlign: TextAlign.center,
+              style: lifeText(AppText.numSm, weight: FontWeight.w800, height: 1.4),
+            ),
+            if (hearts != 0) ...[
+              const SizedBox(height: AppGap.md),
+              HeartCount(hearts, size: AppText.numMd, icon: PixelSize.md),
+            ],
+          ],
+        ),
+      ),
+      const SizedBox(height: AppGap.md),
+      Text(
+        '${note.date.month}월 ${note.date.day}일 · ${note.author}',
+        textAlign: TextAlign.center,
+        style: lifeText(AppText.body, weight: FontWeight.w700, color: ink),
+      ),
+      const SizedBox(height: AppGap.md),
+      PillButton('닫기', onPressed: () => Navigator.pop(context)),
+    ];
+  }
+}
+
+/// 칭찬 카드를 [주별 | 월별 | 전체]로 골라 본다. 처음에는 이번 주.
+class PraiseByPeriod extends ConsumerStatefulWidget {
+  const PraiseByPeriod({super.key, required this.cards, required this.builder});
+  final List<HeartNote> cards;
+
+  /// 고른 기간의 이름('이번 주')과 그 기간의 카드
+  final Widget Function(BuildContext context, String label, List<HeartNote> cards) builder;
+
+  @override
+  ConsumerState<PraiseByPeriod> createState() => _PraiseByPeriodState();
+}
+
+class _PraiseByPeriodState extends ConsumerState<PraiseByPeriod> {
+  PraisePeriod _period = PraisePeriod.week;
+
+  /// 이번 주(달)에서 몇 번 뒤로 갔는지
+  int _back = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final span = praiseSpan(_period, ref.watch(todayProvider), _back);
+    final from = span.from;
+    final shown = widget.cards.where((n) => span.has(n.date)).toList();
+    final older = from != null && widget.cards.any((n) => n.date.isBefore(from));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            for (final (i, p) in PraisePeriod.values.indexed) ...[
+              if (i > 0) const SizedBox(width: AppGap.snug),
+              Expanded(child: _tab(p)),
+            ],
+          ],
+        ),
+        if (_period == PraisePeriod.all)
+          const SizedBox(height: AppGap.cozy)
+        else
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: _period == PraisePeriod.week ? '앞의 주' : '앞의 달',
+                onPressed: older ? () => setState(() => _back++) : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text(span.label, style: lifeText(AppText.title, weight: FontWeight.w800)),
+              IconButton(
+                tooltip: _period == PraisePeriod.week ? '다음 주' : '다음 달 카드',
+                onPressed: _back == 0 ? null : () => setState(() => _back--),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        widget.builder(context, span.label, shown),
       ],
-    ),
-    button: '닫기',
+    );
+  }
+
+  Widget _tab(PraisePeriod p) {
+    final on = p == _period;
+    return Semantics(
+      selected: on,
+      button: true,
+      child: LifeCard(
+        radius: AppRadius.md,
+        color: on ? LifeColors.ink : LifeColors.fog,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        onTap: () => setState(() {
+          _period = p;
+          _back = 0;
+        }),
+        child: Text(
+          p.label,
+          maxLines: 1,
+          textAlign: TextAlign.center,
+          style: lifeText(
+            AppText.body,
+            weight: FontWeight.w800,
+            color: on ? Colors.white : LifeColors.ink,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 칭찬 카드 앨범. 힘마다 색이 달라 어떤 칭찬을 받았는지 색으로도 보인다.
+class PraiseAlbum extends ConsumerWidget {
+  const PraiseAlbum(this.cards, {super.key});
+  final List<HeartNote> cards;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LayoutBuilder(
+    builder: (context, box) {
+      final n = box.maxWidth > 460 ? 3 : 2;
+      return Column(
+        children: [
+          for (var r = 0; r < cards.length; r += n)
+            Padding(
+              padding: EdgeInsets.only(top: r == 0 ? 0 : AppGap.sm),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = r; i < r + n; i++) ...[
+                      if (i > r) const SizedBox(width: AppGap.sm),
+                      Expanded(
+                        child: i < cards.length
+                            ? _mini(context, ref, cards[i])
+                            : const SizedBox.shrink(),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
   );
+
+  Widget _mini(BuildContext context, WidgetRef ref, HeartNote note) {
+    final hearts = ref.watch(heartAmountsProvider(note.childId)).valueOrNull?[note.ledgerId] ?? 0;
+    final power = HeartPower.of(note.power);
+    final (tint, ink) = powerColors(power);
+    return LifeCard(
+      color: tint,
+      radius: AppRadius.md,
+      padding: const EdgeInsets.all(AppGap.cozy),
+      onTap: () => openPraiseCard(context, ref, note),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              PixelIcon(power?.icon ?? 'praise_card', size: PixelSize.sm),
+              const Spacer(),
+              if (hearts > 0) HeartCount(hearts),
+            ],
+          ),
+          const SizedBox(height: AppGap.snug),
+          Text(
+            note.message,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
+          ),
+          const Spacer(),
+          const SizedBox(height: AppGap.xs),
+          Text(
+            '${note.date.month}월 ${note.date.day}일 · ${note.author}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: lifeText(AppText.label, color: ink),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 칭찬 카드 한 줄
@@ -632,7 +1008,7 @@ class PraiseLine extends ConsumerWidget {
   }
 }
 
-/// 여우 한 마리와 짧은 말(빈 화면)
+/// 하트 친구 한 명과 짧은 말(빈 화면)
 class FoxNote extends StatelessWidget {
   const FoxNote(this.face, this.title, {super.key, this.body, this.action});
   final FoxFace face;
@@ -682,6 +1058,10 @@ class DaySheet extends ConsumerWidget {
     if (day == null) return const SizedBox(height: 120);
     final editable = !day.rest && (isParent || childCanEdit(date, DateTime.now()));
     final seen = ref.watch(seenProvider(childId))[HeartService.dayId(childId, date)];
+    final dids = [
+      for (final n in ref.watch(didsProvider(childId)))
+        if (dayOf(n.date) == dayOf(date) && (only == null || only!.no == n.power)) n,
+    ];
     final groups = [
       if (only == null) ('기본 할 일', day.basics),
       for (final p in HeartPower.values)
@@ -713,7 +1093,7 @@ class DaySheet extends ConsumerWidget {
           Text('지난 기록은 엄마 아빠가 고칠 수 있어요.', style: sub),
         if (seen != null && only == null)
           Text('${seen.author}가 봤어요', style: lifeText(AppText.body, color: LifeColors.lav)),
-        if (groups.isEmpty)
+        if (groups.isEmpty && dids.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Text('등록된 할 일이 없어요.', style: sub),
@@ -738,6 +1118,21 @@ class DaySheet extends ConsumerWidget {
                     TickMark(day.done.contains(t.id)),
                   ],
                 ),
+              ),
+            ),
+        ],
+        if (dids.isNotEmpty) ...[
+          const SizedBox(height: AppGap.md),
+          SectionTitle('또 한 일', trailing: Text('${dids.length}', style: sub)),
+          for (final n in dids)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Row(
+                children: [
+                  PixelIcon(HeartPower.of(n.power)?.icon ?? 'day_record', size: PixelSize.sm),
+                  const SizedBox(width: AppGap.cozy),
+                  Expanded(child: Text(n.message, style: lifeText(AppText.title))),
+                ],
               ),
             ),
         ],

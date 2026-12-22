@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
+import '../../data/stickers.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'buddy_screen.dart';
 import 'heart_widgets.dart';
+import 'sticker_screen.dart';
+import 'story_book.dart';
 
 /// 아이 '이야기': 글 활동, 자랑, 할 일 제안. 하트는 붙지 않는다.
 class StoryScreen extends ConsumerWidget {
@@ -15,27 +20,44 @@ class StoryScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final stories = ref.watch(storiesProvider(child.id));
-    void write(StoryKind k) => openHeartPage(context, StoryPage(childId: child.id, kind: k));
+    void write(StoryKind k, {String? question}) =>
+        openHeartPage(context, StoryPage(childId: child.id, kind: k, question: question));
+    final today = ref.watch(todayProvider);
+    final question = pickOfDay(dailyQuestions, today);
+    final answered = answeredQuestion(stories, today, question);
+    final month = stories
+        .where((s) => s.date.year == today.year && s.date.month == today.month)
+        .length;
 
     return HeartBody(
       children: [
         Text('이야기', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
         LifeCard(
           color: LifeColors.warm,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          onTap: answered ? null : () => write(StoryKind.mind, question: question),
           child: Row(
             children: [
-              const Fox(FoxFace.encourage, size: 68),
+              Fox(answered ? FoxFace.cheer : FoxFace.thinking, size: 84),
               const SizedBox(width: AppGap.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '오늘은 어떤 일이 있었어?',
-                      style: lifeText(AppText.titleLg, weight: FontWeight.w800),
+                      '오늘의 질문',
+                      style: lifeText(AppText.label, weight: FontWeight.w800, color: warmInk),
                     ),
-                    Text('한 줄만 써도 좋아!', style: lifeText(AppText.body, color: warmInk)),
+                    Text(
+                      keepWords(question),
+                      semanticsLabel: question,
+                      style: lifeText(AppText.heading, weight: FontWeight.w800, height: 1.35),
+                    ),
+                    const SizedBox(height: AppGap.xs),
+                    Text(
+                      answered ? '답했어! 내일 새 질문이 와.' : '한 줄로 답하기 ›',
+                      style: lifeText(AppText.body, weight: FontWeight.w800, color: warmInk),
+                    ),
                   ],
                 ),
               ),
@@ -58,6 +80,16 @@ class StoryScreen extends ConsumerWidget {
                         k.label,
                         maxLines: 1,
                         style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                      ),
+                      Text(
+                        switch (k) {
+                          StoryKind.english => '오늘 단어 3개',
+                          StoryKind.reading => '별점 주기',
+                          _ => '기분 고르기',
+                        },
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: lifeText(AppText.caption, color: LifeColors.sub),
                       ),
                     ],
                   ),
@@ -93,7 +125,16 @@ class StoryScreen extends ConsumerWidget {
             ],
           ],
         ),
-        const SectionTitle('내가 남긴 이야기'),
+        StickerCard(childId: child.id),
+        SectionTitle(
+          '내가 남긴 이야기',
+          trailing: month == 0
+              ? null
+              : Text(
+                  '이번 달 $month개',
+                  style: lifeText(AppText.body, weight: FontWeight.w700, color: LifeColors.lav),
+                ),
+        ),
         if (stories.isEmpty)
           LifeCard(
             child: Text(
@@ -102,23 +143,40 @@ class StoryScreen extends ConsumerWidget {
               style: lifeText(AppText.body, color: LifeColors.sub),
             ),
           )
-        else
+        else ...[
           LifeCard(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
             child: Column(
               children: [
-                for (final s in stories.take(50))
+                for (final (i, s) in stories.take(5).indexed)
                   StoryLine(
                     s,
-                    onTap: () => showHeartSheet(context, _StoryView(childId: child.id, id: s.id)),
+                    onTap: () => openHeartPage(
+                      context,
+                      StoryReadPage(
+                        childId: child.id,
+                        ids: [for (final x in stories) x.id],
+                        start: i,
+                      ),
+                    ),
                   ),
               ],
             ),
           ),
+          StoryBookCard(childId: child.id),
+        ],
       ],
     );
   }
 }
+
+/// 오늘의 질문에 이미 답했는지
+bool answeredQuestion(List<Story> stories, DateTime today, String question) => stories.any(
+  (s) =>
+      s.kind == StoryKind.mind &&
+      dayOf(s.date) == today &&
+      splitMindTitle(s.title).question == question,
+);
 
 class StoryLine extends StatelessWidget {
   const StoryLine(this.story, {super.key, this.onTap});
@@ -128,24 +186,29 @@ class StoryLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = story;
+    final mind = s.kind == StoryKind.mind;
+    final mood = mind ? moodOf(splitMindTitle(s.title).mood) : null;
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            PixelIcon(HeartPower.of(s.power)?.icon ?? s.kind.icon, size: PixelSize.sm),
+            if (mood != null)
+              Icon(mood.icon, size: PixelSize.sm, color: mood.color)
+            else
+              PixelIcon(HeartPower.of(s.power)?.icon ?? s.kind.icon, size: PixelSize.sm),
             const SizedBox(width: AppGap.cozy),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${s.kind.label} · ${s.date.month}월 ${s.date.day}일',
+                    [s.kind.label, '${s.date.month}월 ${s.date.day}일', ?mood?.label].join(' · '),
                     style: lifeText(AppText.label, color: LifeColors.sub),
                   ),
                   Text(
-                    s.title == null ? s.text : '${s.title} · ${s.text}',
+                    s.title == null || mind ? s.text : '${s.title} · ${s.text}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
@@ -163,52 +226,6 @@ class StoryLine extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 남긴 이야기 다시 보기 + 부모의 답
-class _StoryView extends ConsumerWidget {
-  const _StoryView({required this.childId, required this.id});
-  final String childId;
-  final String id;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(storiesProvider(childId)).where((s) => s.id == id).firstOrNull;
-    if (s == null) return const SizedBox(height: 80);
-    final seen = s.seen;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(s.kind.label, style: lifeText(AppText.heading, weight: FontWeight.w800)),
-        Text(dayLabel(s.date), style: lifeText(AppText.body, color: LifeColors.sub)),
-        const SizedBox(height: AppGap.md),
-        StoryText(s),
-        const SizedBox(height: AppGap.md),
-        if (seen != null)
-          LifeCard(
-            color: LifeColors.warm,
-            child: Text(
-              seen.message.isEmpty ? '${seen.author}가 봤어요' : '${seen.author}: ${seen.message}',
-              style: lifeText(AppText.title, weight: FontWeight.w700),
-            ),
-          )
-        else
-          PillButton(
-            '고치기',
-            dark: false,
-            onPressed: () {
-              final nav = Navigator.of(context);
-              nav.pop();
-              nav.push(
-                MaterialPageRoute<void>(
-                  builder: (_) => StoryPage(childId: childId, kind: s.kind, editing: s),
-                ),
-              );
-            },
-          ),
-      ],
     );
   }
 }
@@ -239,11 +256,23 @@ class StoryPage extends ConsumerStatefulWidget {
     required this.childId,
     required this.kind,
     this.power,
+    this.question,
+    this.challenge,
     this.editing,
+    this.draft,
   });
   final String childId;
   final StoryKind kind;
+
+  /// AI 친구와 이야기해서 만든 일기. 남기기 전에 아이가 고친다.
+  final String? draft;
   final int? power;
+
+  /// 마음 일기로 답하는 오늘의 질문
+  final String? question;
+
+  /// 해 본 오늘의 도전(자랑하기로 남긴다)
+  final String? challenge;
   final Story? editing;
 
   @override
@@ -251,22 +280,41 @@ class StoryPage extends ConsumerStatefulWidget {
 }
 
 class _StoryPageState extends ConsumerState<StoryPage> {
-  late final _title = TextEditingController(text: widget.editing?.title);
-  late final _body = TextEditingController(text: widget.editing?.text);
+  late final _title = TextEditingController(text: _book.book);
+  late final _body = TextEditingController(text: widget.draft ?? _old.text);
   late int? _power = widget.editing?.power ?? widget.power;
   bool _busy = false;
 
-  /// 정답이 아니라 첫마디. AI 도우미는 나중 단계(PLAN 1-1장).
-  static const _starters = [
-    'Today I …',
-    'I felt happy because …',
-    'My favorite thing was …',
-    'I want to …',
-  ];
+  // 고칠 때는 제목·글에 함께 남긴 기분, 질문, 별점, 도전을 다시 나눠 채운다.
+  late final _book = splitBookTitle(
+    widget.kind == StoryKind.reading ? widget.editing?.title : null,
+  );
+  late final _mind = splitMindTitle(widget.kind == StoryKind.mind ? widget.editing?.title : null);
+  late final _old = splitChallenge(widget.editing?.text ?? '');
+  late int _stars = _book.stars;
+  late String? _mood = _mind.mood;
+  late final _question = widget.question ?? _mind.question;
+  late final _challenge = widget.challenge ?? _old.challenge;
+  late final _words = pickOfDay(dailyWords, widget.editing?.date ?? DateTime.now());
+  late final String _titleAtStart;
+
+  String get _titleNow => switch (widget.kind) {
+    StoryKind.reading => bookTitle(_title.text, _stars),
+    StoryKind.mind => mindTitle(_mood, _question),
+    _ => '',
+  };
+
+  /// 기분만 골라도 남길 수 있다.
+  String get _bodyNow {
+    final text = _body.text.trim();
+    if (text.isEmpty && _mood != null && _question == null) return '오늘 기분은 $_mood';
+    return text.isEmpty || _challenge == null ? text : '$text$challengeMark$_challenge';
+  }
 
   @override
   void initState() {
     super.initState();
+    _titleAtStart = _titleNow;
     _title.addListener(_changed);
     _body.addListener(_changed);
   }
@@ -280,23 +328,13 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     super.dispose();
   }
 
-  bool get _dirty =>
-      _body.text.trim() != (widget.editing?.text ?? '') ||
-      _title.text.trim() != (widget.editing?.title ?? '');
-
-  void _start(String text) {
-    final clean = text.replaceAll('…', '');
-    final before = _body.text;
-    final next = before.isEmpty || before.endsWith('\n') ? '$before$clean' : '$before\n$clean';
-    _body.value = TextEditingValue(
-      text: next,
-      selection: TextSelection.collapsed(offset: next.length),
-    );
-  }
+  bool get _dirty => _body.text.trim() != _old.text || _titleNow != _titleAtStart;
 
   Future<void> _save() async {
     setState(() => _busy = true);
     final service = ref.read(heartServiceProvider);
+    // 저장하면 목록이 바뀌므로 스티커는 저장 전에 세어 둔다.
+    final dates = [for (final s in ref.read(storiesProvider(widget.childId))) s.date];
     final ok = await heartTry(
       context,
       () => widget.kind.isNote
@@ -304,7 +342,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
               widget.childId,
               id: widget.editing?.id,
               kind: widget.kind.name,
-              message: _body.text,
+              message: _bodyNow,
               power: _power,
               by: editorName(ref),
             )
@@ -312,15 +350,19 @@ class _StoryPageState extends ConsumerState<StoryPage> {
               widget.childId,
               id: widget.editing?.id,
               type: widget.kind.name,
-              title: _title.text,
-              body: _body.text,
+              title: _titleNow,
+              body: _bodyNow,
             ),
     );
     if (!mounted) return;
     if (!ok) return setState(() => _busy = false);
-    heartToast(context, widget.editing == null ? '이야기를 남겼어!' : '고쳤어!');
+    final count = stickerCount([...dates, DateTime.now()]);
+    final fresh = widget.editing == null && count > stickerCount(dates);
+    if (!fresh) heartToast(context, widget.editing == null ? '이야기를 남겼어!' : '고쳤어!');
+    final nav = Navigator.of(context);
     // pop()은 '나갈까요?'를 묻지 않는다(뒤로 가기에만 묻는다).
-    Navigator.of(context).pop();
+    nav.pop();
+    if (fresh) await showNewSticker(nav.context, count);
   }
 
   @override
@@ -328,59 +370,27 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     title: widget.kind.label,
     action: widget.editing == null ? '남기기' : '고치기',
     dirty: _dirty,
-    onAction: _busy || _body.text.trim().isEmpty ? null : _save,
+    onAction: _busy || _bodyNow.isEmpty ? null : _save,
     children: [
-      if (widget.kind == StoryKind.brag) ...[
-        Text('어떤 힘을 썼어?', style: lifeText(AppText.title, weight: FontWeight.w800)),
-        PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
-      ],
-      if (widget.kind == StoryKind.reading)
-        TextField(
-          controller: _title,
-          maxLength: 60,
-          decoration: const InputDecoration(hintText: '책 제목', counterText: ''),
-        ),
-      TextField(
-        controller: _body,
-        minLines: 6,
-        maxLines: 12,
-        maxLength: 1000,
-        textCapitalization: TextCapitalization.sentences,
-        style: lifeText(AppText.titleLg, height: 1.6),
-        decoration: InputDecoration(hintText: widget.kind.hint, counterText: ''),
-      ),
-      if (widget.kind == StoryKind.english)
+      if (_question ?? _challenge case final prompt?)
         LifeCard(
-          color: LifeColors.heartBgTop,
+          color: LifeColors.warm,
           child: Row(
             children: [
-              const Fox(FoxFace.thinking, size: 64),
+              Fox(_challenge == null ? FoxFace.thinking : FoxFace.encourage, size: 64),
               const SizedBox(width: AppGap.md),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '이렇게 시작해 볼까?',
-                      style: lifeText(
-                        AppText.body,
-                        weight: FontWeight.w800,
-                        color: LifeColors.lav,
-                      ),
+                      _challenge == null ? '오늘의 질문' : '오늘의 도전, 해 보니 어땠어?',
+                      style: lifeText(AppText.label, weight: FontWeight.w800, color: warmInk),
                     ),
-                    const SizedBox(height: AppGap.snug),
-                    Wrap(
-                      spacing: AppGap.snug,
-                      runSpacing: AppGap.sm,
-                      children: [
-                        for (final s in _starters)
-                          ActionChip(
-                            label: Text(s),
-                            backgroundColor: Colors.white,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            onPressed: () => _start(s),
-                          ),
-                      ],
+                    Text(
+                      keepWords(prompt),
+                      semanticsLabel: prompt,
+                      style: lifeText(AppText.titleLg, weight: FontWeight.w800, height: 1.35),
                     ),
                   ],
                 ),
@@ -388,6 +398,211 @@ class _StoryPageState extends ConsumerState<StoryPage> {
             ],
           ),
         ),
+      if (widget.kind == StoryKind.brag && _challenge == null) ...[
+        Text('어떤 힘을 썼어?', style: lifeText(AppText.title, weight: FontWeight.w800)),
+        PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
+      ],
+      if (widget.kind == StoryKind.mind) _moodPicker(),
+      if (widget.kind == StoryKind.english && widget.editing == null && widget.draft == null)
+        BuddyEntry(childId: widget.childId),
+      if (widget.draft != null)
+        Text(
+          '네가 들려준 이야기로 만든 일기야. 소리 내어 읽어 보고, 바꾸고 싶은 곳을 고쳐 봐!',
+          style: lifeText(AppText.bodyLg, weight: FontWeight.w800, height: 1.5),
+        )
+      else if (widget.kind == StoryKind.english)
+        _wordCard(),
+      if (widget.kind == StoryKind.reading) ...[
+        TextField(
+          controller: _title,
+          maxLength: 60,
+          decoration: const InputDecoration(hintText: '책 제목', counterText: ''),
+        ),
+        _starPicker(),
+      ],
+      TextField(
+        controller: _body,
+        minLines: widget.kind == StoryKind.english ? 3 : 5,
+        maxLines: 12,
+        maxLength: 1000,
+        textCapitalization: TextCapitalization.sentences,
+        style: lifeText(AppText.titleLg, height: 1.6),
+        decoration: InputDecoration(
+          hintText: _challenge != null
+              ? '잘 안 됐어도 괜찮아. 해 본 이야기를 들려줘'
+              : _question != null
+              ? '한 줄만 써도 좋아'
+              : widget.kind.hint,
+          counterText: '',
+        ),
+      ),
+      if (widget.kind == StoryKind.english) _LengthNote(_body.text.trim().characters.length),
+      if (switch (widget.kind) {
+            StoryKind.english => englishStarters,
+            StoryKind.reading => readingStarters,
+            StoryKind.mind when _question == null => mindStarters,
+            _ => null,
+          }
+          case final starters?) ...[
+        Text(
+          '이렇게 시작해 볼까?',
+          style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+        ),
+        StarterChips(starters, controller: _body, color: LifeColors.heartBgTop),
+      ],
     ],
   );
+
+  Widget _moodPicker() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('지금 기분은?', style: lifeText(AppText.title, weight: FontWeight.w800)),
+      const SizedBox(height: AppGap.sm),
+      Row(
+        children: [
+          for (final (i, m) in moods.indexed) ...[
+            if (i > 0) const SizedBox(width: AppGap.xs),
+            Expanded(
+              child: Semantics(
+                selected: m.label == _mood,
+                button: true,
+                child: LifeCard(
+                  color: m.label == _mood ? LifeColors.heartBgTop : LifeColors.fog,
+                  radius: AppRadius.md,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  onTap: () => setState(() => _mood = m.label == _mood ? null : m.label),
+                  child: Column(
+                    children: [
+                      Icon(m.icon, size: 30, color: m.color),
+                      Text(
+                        m.label,
+                        maxLines: 1,
+                        style: lifeText(
+                          AppText.label,
+                          weight: m.label == _mood ? FontWeight.w900 : FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    ],
+  );
+
+  /// 오늘의 단어. 누르면 글에 들어가고, 쓴 단어에는 체크가 붙는다.
+  Widget _wordCard() {
+    final text = _body.text.toLowerCase();
+    return LifeCard(
+      color: LifeColors.heartBgTop,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '오늘의 단어 · 하나만 써 봐도 좋아',
+            style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+          ),
+          const SizedBox(height: AppGap.sm),
+          Row(
+            children: [
+              for (final (i, (word, meaning)) in _words.indexed) ...[
+                if (i > 0) const SizedBox(width: AppGap.sm),
+                Expanded(child: _word(word, meaning, RegExp('\\b$word').hasMatch(text))),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _word(String word, String meaning, bool used) => LifeCard(
+    radius: AppRadius.md,
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+    onTap: () => insertText(_body, '$word ', newLine: false),
+    child: Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(word, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+              ),
+            ),
+            if (used) const SizedBox(width: AppGap.xxs),
+            if (used) const Icon(Icons.check_circle, size: 16, color: LifeColors.lav),
+          ],
+        ),
+        Text(
+          meaning,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: lifeText(AppText.label, color: LifeColors.sub),
+        ),
+      ],
+    ),
+  );
+
+  Widget _starPicker() => Row(
+    children: [
+      Expanded(
+        child: Text('얼마나 재미있었어?', style: lifeText(AppText.title, weight: FontWeight.w800)),
+      ),
+      for (var i = 1; i <= 5; i++)
+        IconButton(
+          tooltip: '별 $i개',
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints(minWidth: 36, minHeight: 44),
+          padding: EdgeInsets.zero,
+          onPressed: () => setState(() => _stars = _stars == i ? 0 : i),
+          icon: Icon(
+            i <= _stars ? Icons.star_rounded : Icons.star_outline_rounded,
+            size: 32,
+            color: i <= _stars ? LifeColors.fire : LifeColors.sub,
+          ),
+        ),
+    ],
+  );
+}
+
+/// 영어 일기 권장 글자 수. 한두 문장이면 이 안에 들어온다. 막지는 않고 알려 주기만 한다.
+const englishGoal = 100;
+
+/// 글 상자 밑의 '40/100'. 권장보다 길어지면 주황색으로 바뀐다.
+class _LengthNote extends StatelessWidget {
+  const _LengthNote(this.length);
+  final int length;
+
+  @override
+  Widget build(BuildContext context) {
+    final over = length > englishGoal;
+    final color = over ? LifeColors.over : LifeColors.sub;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: over ? LifeColors.warm : null,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              over ? '권장보다 길어졌어. 그대로 남겨도 돼!' : '한두 문장이면 충분해',
+              style: lifeText(AppText.body, weight: FontWeight.w700, color: color),
+            ),
+          ),
+          const SizedBox(width: AppGap.sm),
+          Text(
+            '$length/$englishGoal',
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
 }

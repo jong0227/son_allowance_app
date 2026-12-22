@@ -42,4 +42,19 @@ void main() {
     expect(list.map((t) => t.id), ['a']);
     expect(DayTask.decodeList('not json'), isEmpty);
   });
+
+  test('칭찬 카드 기간: 주는 월요일부터, 달과 해가 바뀌어도 맞다', () {
+    final today = DateTime(2027, 1, 6); // 수요일
+    final week = praiseSpan(PraisePeriod.week, today, 0);
+    expect((week.label, week.from, week.to), ('이번 주', DateTime(2027, 1, 4), DateTime(2027, 1, 11)));
+    expect(week.has(DateTime(2027, 1, 10, 23, 59)), isTrue);
+    expect(week.has(DateTime(2027, 1, 11)), isFalse);
+    expect(week.has(DateTime(2027, 1, 3, 23)), isFalse);
+    expect(praiseSpan(PraisePeriod.week, today, 1).label, '지난주');
+    expect(praiseSpan(PraisePeriod.week, today, 2).label, '2026년 12월 21일~27일');
+    expect(praiseSpan(PraisePeriod.month, today, 0).label, '이번 달');
+    expect(praiseSpan(PraisePeriod.month, today, 1).label, '2026년 12월');
+    expect(praiseSpan(PraisePeriod.month, today, 1).has(DateTime(2026, 12, 31, 22)), isTrue);
+    expect(praiseSpan(PraisePeriod.all, today, 0).has(DateTime(2020)), isTrue);
+  });
 }

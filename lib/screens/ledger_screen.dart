@@ -8,6 +8,7 @@ import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/money_mascot.dart';
 
 /// 빠른 금액 칩 라벨용: 1000→"1천", 10000→"1만", 50000→"5만", 100000→"10만"
 String _shortWon(int won) {
@@ -253,13 +254,20 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.all(AppGap.xl),
-                    child: Text(
-                      (query.isNotEmpty || period != _Period.all)
-                          ? '조건에 맞는 내역이 없어요.'
-                          : '내역이 없어요. 오른쪽 아래 + 버튼으로 추가해보세요.',
-                      style: TextStyle(
-                        color: palette.savings.fg.withValues(alpha: 0.8),
-                      ),
+                    child: Column(
+                      children: [
+                        const MoneyMascot(MascotPose.oops, height: 120),
+                        const SizedBox(height: AppGap.sm),
+                        Text(
+                          (query.isNotEmpty || period != _Period.all)
+                              ? '조건에 맞는 내역이 없어요.'
+                              : '내역이 없어요. 오른쪽 아래 + 버튼으로 추가해보세요.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: palette.savings.fg.withValues(alpha: 0.8),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 );

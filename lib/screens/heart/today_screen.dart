@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
@@ -8,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
 import '../life_shell.dart';
+import 'did_sheet.dart';
 import 'heart_shell.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
@@ -26,11 +28,27 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// 고른 날. null이면 오늘(자정이 지나면 저절로 새 오늘을 따라간다).
   DateTime? _picked;
 
-  static const _barColors = {
-    HeartPower.self: Color(0xFFEC9956),
-    HeartPower.first: Color(0xFF8875CC),
-    HeartPower.health: Color(0xFF4DB190),
-  };
+  /// 점검표에서 누르고 온 할 일(테를 둘러 준다). 체크하거나 날을 바꾸면 사라진다.
+  String? _focusId;
+
+  @override
+  void initState() {
+    super.initState();
+    final focus = ref.read(todayFocusProvider);
+    if (focus == null) return;
+    _picked = focus.date == ref.read(todayProvider) ? null : focus.date;
+    _focusId = focus.taskId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(todayFocusProvider.notifier).state = null;
+    });
+  }
+
+  /// 여섯 가지 힘에서 고른 탭. null이면 전체 통계.
+  HeartPower? _power;
+
+  /// 본문 높이가 이만큼 되면 더 자세히 보여 준다.
+  static const _storyRoom = 676.0;
+  static const _powersRoom = 740.0;
 
   String get _id => widget.child.id;
 
@@ -46,21 +64,35 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         : picked;
     final day = ref.watch(heartDayViewProvider((childId: _id, date: date)));
 
-    return HeartBody(
-      gap: AppGap.cozy,
-      children: [
-        _header(date, date == today),
-        _week(today, date),
-        _praise(),
-        if (day != null) ...[_basics(day, date, date == today), _powers(day, date)],
-        _bottom(today),
-      ],
+    // 폰마다 화면 길이가 다르다. 길면 이야기 카드와 여섯 가지 힘을 더 자세히 보여 주고,
+    // 그래도 남는 높이는 마지막 칸이 채운다.
+    return LayoutBuilder(
+      builder: (context, box) {
+        final tight = box.maxHeight < 600;
+        return HeartBody(
+          gap: tight ? AppGap.snug : AppGap.cozy,
+          fillHeight: box.maxHeight,
+          children: [
+            _header(date, date == today),
+            _week(today, date),
+            _praise(small: tight),
+            _story(today, roomy: box.maxHeight >= _storyRoom),
+            if (day != null) _basics(day, date, date == today, small: tight),
+            if (date == today) _challenge(today),
+            if (day != null)
+              _powers(day, date, roomy: box.maxHeight >= _powersRoom)
+            else
+              const SizedBox.shrink(),
+          ],
+        );
+      },
     );
   }
 
   Widget _header(DateTime date, bool isToday) {
     final balance = ref.watch(heartBalanceProvider(_id)).valueOrNull ?? 0;
-    final sub = lifeText(AppText.body, color: LifeColors.sub);
+    final money = ref.watch(summaryProvider(_id)).valueOrNull?['balance'];
+    final caption = lifeText(AppText.caption, color: LifeColors.sub);
     return Row(
       children: [
         Text(
@@ -68,10 +100,35 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           style: lifeText(AppText.numMd, weight: FontWeight.w900),
         ),
         const SizedBox(width: AppGap.sm),
-        Expanded(child: Text('${date.month}월 ${date.day}일', maxLines: 1, style: sub)),
-        Text('내 하트', style: sub),
-        const SizedBox(width: AppGap.snug),
-        HeartCount(balance, size: AppText.numLg, icon: PixelSize.sm),
+        Expanded(
+          child: Text(
+            '${date.month}월 ${date.day}일',
+            maxLines: 1,
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text('내 하트', style: caption),
+            HeartCount(balance, size: AppText.heading),
+          ],
+        ),
+        const SizedBox(width: AppGap.md),
+        InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.sm),
+          onTap: () => ref.read(appModeProvider.notifier).state = AppMode.money,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text('내 돈 ›', style: caption),
+              Text(
+                money == null ? '…' : formatWon(money),
+                style: lifeText(AppText.heading, weight: FontWeight.w900),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -102,7 +159,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: () => setState(() => _picked = d == today ? null : d),
+          onTap: () => setState(() {
+            _picked = d == today ? null : d;
+            _focusId = null;
+          }),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -128,13 +188,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   /// 이루어진 소원이 있으면 그것부터(자리는 하나라 화면이 길어지지 않는다).
-  Widget _praise() {
+  Widget _praise({required bool small}) {
     final granted = ref.watch(grantedWishesProvider(_id)).firstOrNull;
     if (granted != null) return GrantedWishCard(granted);
     final fresh = ref.watch(newCardsProvider(_id));
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
     final (top, bottom) = latest == null
-        ? ('안녕!', '오늘 있었던 일을 들려줘')
+        ? ('안녕!', '칭찬 카드가 오면 여기서 알려 줄게')
         : fresh.isNotEmpty
         ? ('새 칭찬 카드 ${fresh.length}장', '눌러서 펼쳐 봐!')
         : ('${latest.author}의 칭찬 카드', latest.message);
@@ -144,7 +204,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       onTap: latest == null ? _goStory : () => openPraiseCard(context, ref, latest),
       child: Row(
         children: [
-          Fox(fresh.isNotEmpty ? FoxFace.cheer : FoxFace.normal, size: 48),
+          Fox(fresh.isNotEmpty ? FoxFace.cheer : FoxFace.normal, size: small ? 40 : 48),
           const SizedBox(width: AppGap.sm),
           Expanded(
             child: Column(
@@ -169,9 +229,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  Widget _basics(DayView day, DateTime date, bool isToday) {
+  Widget _basics(DayView day, DateTime date, bool isToday, {required bool small}) {
     final list = day.basics;
     final done = day.doneIn(list);
+    // 네 칸만 보인다. 점검표에서 누르고 온 할 일이 뒤에 있으면 마지막 칸에 보여 준다.
+    final shown = list.take(4).toList();
+    final focus = list.indexWhere((t) => t.id == _focusId);
+    if (focus >= 4) shown[3] = list[focus];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -182,36 +246,35 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (list.length > 4)
-                  Text('전체 보기  ', style: lifeText(AppText.label, color: LifeColors.sub)),
                 Text(
                   day.rest ? '쉼' : '$done / ${list.length}',
                   style: lifeText(AppText.body, weight: FontWeight.w800),
                 ),
                 if (list.isNotEmpty && !day.rest) ...[
                   const SizedBox(width: AppGap.snug),
-                  SizedBox(width: 56, child: LifeBar(done / list.length)),
+                  SizedBox(width: 40, child: LifeBar(done / list.length)),
                 ],
                 const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
               ],
             ),
           ),
+          action: _canAdd(date) ? _didButton(date) : null,
         ),
-        const SizedBox(height: AppGap.snug),
+        const SizedBox(height: AppGap.xxs),
         if (day.rest)
           _note('푹 쉬는 날이에요.')
         else if (list.isEmpty)
           _note(isToday ? '아직 할 일이 없어요. 엄마 아빠가 넣어 줄 거예요.' : '이날은 할 일이 없어요.')
         else
-          for (var i = 0; i < list.length && i < 4; i += 2) ...[
+          for (var i = 0; i < shown.length; i += 2) ...[
             if (i > 0) const SizedBox(height: AppGap.sm),
             Row(
               children: [
-                Expanded(child: _task(list[i], day, date)),
+                Expanded(child: _task(shown[i], day, date, small)),
                 const SizedBox(width: AppGap.sm),
                 Expanded(
-                  child: i + 1 < list.length
-                      ? _task(list[i + 1], day, date)
+                  child: i + 1 < shown.length
+                      ? _task(shown[i + 1], day, date, small)
                       : const SizedBox.shrink(),
                 ),
               ],
@@ -221,6 +284,26 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
+  bool _canAdd(DateTime date) => childCanEdit(date, DateTime.now());
+
+  /// 정해 둔 할 일에 없는 일을 했을 때
+  Widget _didButton(DateTime date) => LifeCard(
+    color: LifeColors.lav,
+    radius: AppRadius.xl,
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    onTap: () => showDidSheet(context, _id, date, power: _power?.no),
+    child: Text(
+      '+ 또 한 일',
+      maxLines: 1,
+      style: lifeText(AppText.label, weight: FontWeight.w800, color: Colors.white),
+    ),
+  );
+
+  List<HeartNote> _dids(DateTime date) => [
+    for (final n in ref.watch(didsProvider(_id)))
+      if (dayOf(n.date) == date) n,
+  ];
+
   Widget _note(String text) => LifeCard(
     child: Text(
       text,
@@ -229,20 +312,25 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     ),
   );
 
-  Widget _task(DayTask t, DayView day, DateTime date) {
+  Widget _task(DayTask t, DayView day, DateTime date, bool small) {
     final done = day.done.contains(t.id);
     final time = (ref.watch(heartTasksProvider(_id)).valueOrNull ?? const <HeartTask>[])
         .where((x) => x.id == t.id)
         .firstOrNull
         ?.timeLabel;
-    return Semantics(
+    final focused = t.id == _focusId;
+    final card = Semantics(
       checked: done,
       child: LifeCard(
+        color: focused ? LifeColors.warm : Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         radius: AppRadius.md,
-        onTap: () => toggleTask(context, ref, _id, date, t, day),
+        onTap: () {
+          if (focused) setState(() => _focusId = null);
+          toggleTask(context, ref, _id, date, t, day);
+        },
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 46),
+          constraints: BoxConstraints(minHeight: small ? 40 : 46),
           child: Row(
             children: [
               PixelIcon(taskIcon(t.title, power: t.power), size: PixelSize.md),
@@ -270,132 +358,507 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ),
       ),
     );
-  }
-
-  Widget _powers(DayView day, DateTime date) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SectionTitle('여섯 가지 힘'),
-      const SizedBox(height: AppGap.snug),
-      LifeCard(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          children: [
-            for (var r = 0; r < 6; r += 3)
-              Row(
-                children: [
-                  for (final p in HeartPower.values.sublist(r, r + 3))
-                    Expanded(child: _power(p, day, date)),
-                ],
-              ),
-          ],
-        ),
+    if (!focused) return card;
+    return DecoratedBox(
+      key: const Key('focusedTask'),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border.all(color: LifeColors.fire, width: 2),
+        borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-    ],
-  );
-
-  Widget _power(HeartPower p, DayView day, DateTime date) {
-    final Widget status;
-    if (p.byStory) {
-      final n = ref.watch(powerStoriesProvider((childId: _id, power: p.no))).length;
-      status = Text(
-        n == 0 ? '들려줘' : '이번 주 $n개',
-        style: lifeText(
-          AppText.micro,
-          weight: FontWeight.w700,
-          color: n == 0 ? LifeColors.sub : LifeColors.lav,
-        ),
-      );
-    } else {
-      final tasks = day.ofPower(p);
-      status = SizedBox(
-        width: 52,
-        child: LifeBar(
-          tasks.isEmpty || day.rest ? 0 : day.doneIn(tasks) / tasks.length,
-          color: _barColors[p]!,
-          height: 5,
-        ),
-      );
-    }
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      onTap: () => showHeartSheet(
-        context,
-        p.byStory
-            ? _PowerStories(childId: _id, power: p)
-            : DaySheet(childId: _id, date: date, only: p),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          children: [
-            PixelIcon(p.icon, size: PixelSize.sm),
-            Text(
-              p.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: lifeText(AppText.label, weight: FontWeight.w700, height: 1.4),
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 14),
-              child: Center(heightFactor: 1, child: status),
-            ),
-          ],
-        ),
-      ),
+      child: card,
     );
   }
 
-  /// [오늘의 이야기 | 내 돈]
-  Widget _bottom(DateTime today) {
-    final wrote = ref.watch(storiesProvider(_id)).where((s) => dayOf(s.date) == today).length;
-    final money = ref.watch(summaryProvider(_id)).valueOrNull?['balance'];
-    return Row(
-      children: [
-        Expanded(
-          child: _tile('act_english', '오늘의 이야기', wrote == 0 ? '써 볼까?' : '$wrote개 남겼어', _goStory),
-        ),
-        const SizedBox(width: AppGap.sm),
-        Expanded(
-          child: _tile(
-            'coin',
-            '내 돈',
-            money == null ? '…' : formatWon(money),
-            () => ref.read(appModeProvider.notifier).state = AppMode.money,
+  /// 오늘의 도전 하나. 체크가 아니라 초대다: 해 봤으면 이야기로, 안 해도 표시가 없다.
+  Widget _challenge(DateTime today) {
+    final (power, text) = pickOfDay(dailyChallenges, today);
+    final (tint, ink) = powerColors(power);
+    final told = ref
+        .watch(storiesProvider(_id))
+        .any((s) => dayOf(s.date) == today && splitChallenge(s.text).challenge == text);
+    return LifeCard(
+      color: tint,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onTap: told
+          ? _goStory
+          : () => openHeartPage(
+              context,
+              StoryPage(childId: _id, kind: StoryKind.brag, power: power.no, challenge: text),
+            ),
+      child: Row(
+        children: [
+          PixelIcon(power.icon, size: PixelSize.lg),
+          const SizedBox(width: AppGap.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '오늘의 도전',
+                  style: lifeText(AppText.label, weight: FontWeight.w800, color: ink),
+                ),
+                Text(
+                  keepWords(text),
+                  semanticsLabel: text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: lifeText(AppText.title, weight: FontWeight.w800, height: 1.3),
+                ),
+              ],
+            ),
           ),
-        ),
-      ],
+          const SizedBox(width: AppGap.sm),
+          Text(
+            told ? '들려줬어' : '해 봤어 ›',
+            style: lifeText(AppText.body, weight: FontWeight.w800, color: ink),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _tile(String icon, String top, String bottom, VoidCallback onTap) => LifeCard(
-    onTap: onTap,
-    radius: AppRadius.md,
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    child: Row(
-      children: [
-        PixelIcon(icon, size: PixelSize.sm),
-        const SizedBox(width: AppGap.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+  /// 오늘의 이야기. 아이가 직접 하는 일 가운데 가장 중요해서 할 일보다 위에, 가장 진하게 둔다.
+  Widget _story(DateTime today, {required bool roomy}) {
+    final stories = ref.watch(storiesProvider(_id));
+    final wrote = stories.where((s) => dayOf(s.date) == today).length;
+    final question = pickOfDay(dailyQuestions, today);
+    final answered = answeredQuestion(stories, today, question);
+    final text = answered ? '오늘의 질문에 답했어!' : question;
+    void write(StoryKind k, {String? question}) =>
+        openHeartPage(context, StoryPage(childId: _id, kind: k, question: question));
+    return LifeCard(
+      color: LifeColors.lav,
+      onTap: answered ? _goStory : () => write(StoryKind.mind, question: question),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
             children: [
-              Text(top, style: lifeText(AppText.caption, color: LifeColors.sub)),
-              Text(
-                bottom,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+              const PixelIcon('act_mind', size: PixelSize.lg),
+              const SizedBox(width: AppGap.cozy),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      wrote == 0 ? '오늘의 이야기 · 새 스티커 받기' : '오늘의 이야기 · $wrote개 남겼어',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: lifeText(AppText.label, weight: FontWeight.w800, color: Colors.white),
+                    ),
+                    Text(
+                      keepWords(text),
+                      semanticsLabel: text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: lifeText(
+                        AppText.titleLg,
+                        weight: FontWeight.w800,
+                        color: Colors.white,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppGap.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                ),
+                child: Text(
+                  answered ? '더 쓰기' : '답하기',
+                  style: lifeText(AppText.body, weight: FontWeight.w800),
+                ),
               ),
             ],
           ),
+          if (roomy) ...[
+            const SizedBox(height: AppGap.cozy),
+            Row(
+              children: [
+                for (final (i, k) in const [
+                  StoryKind.english,
+                  StoryKind.reading,
+                  StoryKind.mind,
+                  StoryKind.brag,
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(width: AppGap.snug),
+                  Expanded(
+                    child: LifeCard(
+                      radius: AppRadius.md,
+                      color: LifeColors.heartBgTop,
+                      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+                      onTap: () => write(k),
+                      child: Column(
+                        children: [
+                          PixelIcon(k.icon, size: PixelSize.sm),
+                          Text(
+                            k.label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: lifeText(AppText.label, weight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// 여섯 가지 힘. 처음에는 전체 통계, 탭을 누르면 그 힘의 할 일이나 이야기가 바로 나온다.
+  /// 화면이 긴 폰에서는 이 칸이 바닥까지 늘어난다.
+  Widget _powers(DayView day, DateTime date, {required bool roomy}) {
+    final power = _power;
+    return LifeCard(
+      padding: const EdgeInsets.all(AppGap.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              _powerTab(null, '전체'),
+              for (final p in HeartPower.values) _powerTab(p, p.short),
+            ],
+          ),
+          const SizedBox(height: AppGap.xs),
+          Expanded(
+            child: power == null
+                ? (roomy ? _overview(day, date) : _overviewLine(day, date))
+                : Padding(
+                    padding: const EdgeInsets.all(AppGap.xs),
+                    child: power.byStory
+                        ? _powerStories(power, day, date)
+                        : _powerTasks(power, day, date),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _powerTab(HeartPower? p, String label) {
+    final on = p == _power;
+    return Expanded(
+      child: Semantics(
+        selected: on,
+        button: true,
+        child: LifeCard(
+          radius: AppRadius.sm,
+          color: on ? LifeColors.ink : Colors.white,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          onTap: () => setState(() => _power = p),
+          child: Text(
+            label,
+            maxLines: 1,
+            textAlign: TextAlign.center,
+            style: lifeText(
+              AppText.label,
+              weight: FontWeight.w800,
+              color: on ? Colors.white : LifeColors.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 힘 하나의 요약: 할 일은 '1/2'와 그 비율, 마음 셋은 이번 주 이야기 수(비율 없음)
+  ({String text, bool some, double ratio}) _stat(HeartPower p, DayView day, DateTime date) {
+    if (p.byStory) {
+      final n = ref.watch(powerStoriesProvider((childId: _id, power: p.no))).length;
+      return (text: n > 0 ? '$n개' : '들려줘', some: n > 0, ratio: 0);
+    }
+    return _ratio(day.ofPower(p), day, _dids(date).where((n) => n.power == p.no).length);
+  }
+
+  /// [extra]는 정해 둔 할 일 말고 더 한 일. '1/2 +1'로 보인다.
+  ({String text, bool some, double ratio}) _ratio(List<DayTask> tasks, DayView day, int extra) {
+    if (extra > 0) {
+      final base = day.rest || tasks.isEmpty ? '' : '${day.doneIn(tasks)}/${tasks.length} ';
+      return (
+        text: '$base+$extra',
+        some: true,
+        ratio: base.isEmpty ? 1 : day.doneIn(tasks) / tasks.length,
+      );
+    }
+    if (day.rest) return (text: '쉼', some: false, ratio: 0);
+    if (tasks.isEmpty) return (text: '–', some: false, ratio: 0);
+    final done = day.doneIn(tasks);
+    return (text: '$done/${tasks.length}', some: done > 0, ratio: done / tasks.length);
+  }
+
+  TextStyle _statStyle(bool some) => lifeText(
+    AppText.label,
+    weight: FontWeight.w800,
+    color: some ? LifeColors.lav : LifeColors.sub,
+  );
+
+  /// 짧은 화면의 전체 통계: 탭 바로 아래에 힘마다 아이콘과 숫자 한 줄
+  Widget _overviewLine(DayView day, DateTime date) {
+    final all = _ratio(
+      [
+        for (final p in HeartPower.values)
+          if (!p.byStory) ...day.ofPower(p),
+      ],
+      day,
+      _dids(date).where((n) => !(HeartPower.of(n.power)?.byStory ?? false)).length,
+    );
+    Widget cell(String icon, ({String text, bool some, double ratio}) s, [HeartPower? p]) =>
+        Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            onTap: p == null ? null : () => setState(() => _power = p),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                PixelIcon(icon, size: PixelSize.sm),
+                Text(s.text, maxLines: 1, style: _statStyle(s.some)),
+              ],
+            ),
+          ),
+        );
+    return Row(
+      children: [
+        cell('day_record', all),
+        for (final p in HeartPower.values) cell(p.icon, _stat(p, day, date), p),
+      ],
+    );
+  }
+
+  /// 긴 화면의 전체 통계: 이름과 막대까지. 왼쪽은 할 일 셋, 오른쪽은 마음 셋.
+  Widget _overview(DayView day, DateTime date) => Column(
+    children: [
+      for (final (a, b) in const [
+        (HeartPower.self, HeartPower.others),
+        (HeartPower.first, HeartPower.challenge),
+        (HeartPower.health, HeartPower.siblings),
+      ])
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: _overviewCell(a, day, date)),
+              Expanded(child: _overviewCell(b, day, date)),
+            ],
+          ),
+        ),
+    ],
+  );
+
+  Widget _overviewCell(HeartPower p, DayView day, DateTime date) {
+    final s = _stat(p, day, date);
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => setState(() => _power = p),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        child: Row(
+          children: [
+            PixelIcon(p.icon, size: PixelSize.sm),
+            const SizedBox(width: AppGap.sm),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          p.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: lifeText(AppText.body, weight: FontWeight.w800),
+                        ),
+                      ),
+                      if (!p.byStory) Text(s.text, style: _statStyle(s.some)),
+                    ],
+                  ),
+                  if (p.byStory)
+                    Text(s.some ? '이번 주 ${s.text}' : s.text, maxLines: 1, style: _statStyle(s.some))
+                  else ...[
+                    const SizedBox(height: AppGap.xs),
+                    LifeBar(s.ratio),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// 둘씩 나란히
+  Widget _pairs(List<Widget> tiles) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (var i = 0; i < tiles.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: AppGap.snug),
+        Row(
+          children: [
+            Expanded(child: tiles[i]),
+            const SizedBox(width: AppGap.snug),
+            Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+          ],
         ),
       ],
-    ),
+    ],
   );
+
+  Widget _powerTile(String title, Widget trailing, VoidCallback? onTap, {int lines = 1}) =>
+      LifeCard(
+        color: LifeColors.fog,
+        radius: AppRadius.md,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        onTap: onTap,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                maxLines: lines,
+                overflow: TextOverflow.ellipsis,
+                style: lifeText(AppText.body, weight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: AppGap.xs),
+            trailing,
+          ],
+        ),
+      );
+
+  Widget _powerTasks(HeartPower p, DayView day, DateTime date) {
+    final tasks = day.ofPower(p);
+    final did = {for (final n in _dids(date)) n.message};
+    final canAdd = _canAdd(date);
+    // 전에 한 일은 두 개까지만 두고(한 번 누르면 적힌다), 그날 한 일은 모두 보여 준다.
+    final recent = ref.watch(recentDidsProvider(_id)).where((n) => n.power == p.no).toList();
+    final today = recent.where((n) => did.contains(n.message)).toList();
+    final again = canAdd
+        ? recent.where((n) => !did.contains(n.message)).take(2).toList()
+        : const <HeartNote>[];
+    if (day.rest || (tasks.isEmpty && !canAdd && today.isEmpty)) {
+      return Center(
+        child: Text(
+          day.rest ? '푹 쉬는 날이에요.' : '이 힘에는 아직 할 일이 없어요.',
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _pairs([
+          for (final t in tasks)
+            Semantics(
+              checked: day.done.contains(t.id),
+              child: _powerTile(
+                t.title,
+                TickMark(day.done.contains(t.id)),
+                () => toggleTask(context, ref, _id, date, t, day),
+              ),
+            ),
+          if (canAdd)
+            _powerTile(
+              '+ 또 한 일 적기',
+              const SizedBox(height: 22),
+              () => showDidSheet(context, _id, date, power: p.no),
+            ),
+        ]),
+        // 아이가 쓴 문장은 길어서 한 줄을 통째로 쓴다.
+        for (final n in [...today, ...again]) ...[
+          const SizedBox(height: AppGap.snug),
+          Semantics(
+            checked: did.contains(n.message),
+            child: _powerTile(
+              n.message,
+              TickMark(did.contains(n.message)),
+              canAdd ? () => toggleDid(context, ref, _id, date, n) : null,
+              lines: 2,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// 마음 힘(마음 헤아리기·도전하기·사이좋게): 체크 대신 이번 주 이야기와 칭찬.
+  /// 부모가 넣은 일은 '해 봤어'로 이야기를 남긴다.
+  Widget _powerStories(HeartPower p, DayView day, DateTime date) {
+    final notes = ref.watch(powerStoriesProvider((childId: _id, power: p.no)));
+    final told = {
+      for (final s in ref.watch(storiesProvider(_id)))
+        if (dayOf(s.date) == date) splitChallenge(s.text).challenge,
+    };
+    final tries = date == ref.watch(todayProvider) && !day.rest
+        ? day.ofPower(p)
+        : const <DayTask>[];
+    void write([String? challenge]) => openHeartPage(
+      context,
+      StoryPage(childId: _id, kind: StoryKind.brag, power: p.no, challenge: challenge),
+    );
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (tries.isNotEmpty)
+          _pairs([
+            for (final t in tries)
+              _powerTile(
+                t.title,
+                Text(
+                  told.contains(t.title) ? '들려줬어' : '해 봤어 ›',
+                  style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
+                ),
+                told.contains(t.title) ? _goStory : () => write(t.title),
+              ),
+          ])
+        else
+          Text(
+            notes.isEmpty
+                ? '이번 주에는 아직 이야기가 없어. 작은 일도 좋아!'
+                : splitChallenge(notes.first.message).text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: notes.isEmpty
+                ? lifeText(AppText.body, color: LifeColors.sub)
+                : lifeText(AppText.bodyLg, weight: FontWeight.w700),
+          ),
+        const SizedBox(height: AppGap.snug),
+        Row(
+          children: [
+            if (notes.isNotEmpty) ...[
+              Expanded(
+                child: PillButton(
+                  '이번 주 ${notes.length}개 보기',
+                  small: true,
+                  dark: false,
+                  onPressed: () => showHeartSheet(context, _PowerStories(childId: _id, power: p)),
+                ),
+              ),
+              const SizedBox(width: AppGap.sm),
+            ],
+            Expanded(child: PillButton('이야기 남기기', small: true, onPressed: write)),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
-/// 마음 힘(마음 헤아리기·도전하기·사이좋게): 체크 대신 이번 주 이야기와 칭찬
+/// 마음 힘 하나의 이번 주 이야기와 칭찬 전부
 class _PowerStories extends ConsumerWidget {
   const _PowerStories({required this.childId, required this.power});
   final String childId;
@@ -453,8 +916,7 @@ class _PowerStories extends ConsumerWidget {
             nav.pop();
             nav.push(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    StoryPage(childId: childId, kind: StoryKind.brag, power: power.no),
+                builder: (_) => StoryPage(childId: childId, kind: StoryKind.brag, power: power.no),
               ),
             );
           },

@@ -16,6 +16,16 @@ class HeartRules {
   /// 소원 가격은 이 여섯 칸만 쓴다(PLAN 2장).
   static const wishPrices = [10, 25, 50, 100, 200, 500];
 
+  /// 하트 룰렛: 한 번에 쓰는 하트, 일주일에 돌리는 횟수, 할인권 칸.
+  /// 할인권은 모두 낸 하트 이상이라 손해 보는 칸이 없다.
+  static const spinCost = 5;
+  static const spinsPerWeek = 2;
+  static const spinCoupons = [5, 8, 15];
+
+  /// 부모가 넣은 선물이 이만큼은 있어야 룰렛이 열린다.
+  static const spinMinGifts = 3;
+  static const spinMaxGifts = 7;
+
   /// 아이는 그날 체크를 다음 날 이 시각까지 고칠 수 있다(자기 전에 깜빡한 것).
   /// 그 뒤로는 부모만 고친다.
   static const childEditUntilHour = 6;
@@ -27,15 +37,18 @@ class HeartRules {
 /// 여섯 가지 힘. 마음 셋([byStory])은 체크하지 않고 이야기·칭찬 개수만 보여 준다
 /// (마음이 숙제가 되지 않게. PLAN 1-1장).
 enum HeartPower {
-  self(1, '스스로', '스스로 하기', 'power_1_self'),
-  first(2, '할 일 먼저', '할 일 먼저 하기', 'power_2_first'),
-  others(3, '마음 헤아리기', '다른 사람 입장에서 생각하기', 'power_3_others', byStory: true),
-  challenge(4, '도전하기', '포기하지 않고 도전하기', 'power_4_challenge', byStory: true),
-  health(5, '튼튼하게', '건강하게 자라기', 'power_5_health'),
-  siblings(6, '사이좋게', '오빠 동생 사이좋게', 'power_6_siblings', byStory: true);
+  self(1, '스스로', '스스로', '스스로 하기', 'power_1_self'),
+  first(2, '먼저', '할 일 먼저', '할 일 먼저 하기', 'power_2_first'),
+  others(3, '마음', '마음 헤아리기', '다른 사람 입장에서 생각하기', 'power_3_others', byStory: true),
+  challenge(4, '도전', '도전하기', '포기하지 않고 도전하기', 'power_4_challenge', byStory: true),
+  health(5, '튼튼', '튼튼하게', '건강하게 자라기', 'power_5_health'),
+  siblings(6, '사이', '사이좋게', '오빠 동생 사이좋게', 'power_6_siblings', byStory: true);
 
-  const HeartPower(this.no, this.label, this.title, this.icon, {this.byStory = false});
+  const HeartPower(this.no, this.short, this.label, this.title, this.icon, {this.byStory = false});
   final int no;
+
+  /// 한 줄에 여섯을 놓을 때 쓰는 짧은 이름
+  final String short;
   final String label;
   final String title;
   final String icon;
@@ -49,11 +62,61 @@ enum HeartPower {
   }
 }
 
+/// 아이가 적은 글에 어울리는 힘을 짐작한다. 아이가 바꿀 수 있으니 틀려도 괜찮다.
+HeartPower? guessPower(String text) {
+  const words = {
+    HeartPower.siblings: ['동생', '오빠', '언니', '누나', '형이', '형한테', '형이랑'],
+    HeartPower.first: ['먼저', '전에', '미루지'],
+    HeartPower.self: ['스스로', '혼자', '알아서'],
+    HeartPower.challenge: ['끝까지', '도전', '어려', '처음', '다시 해'],
+    HeartPower.health: ['운동', '줄넘기', '달리기', '자전거', '채소', '골고루', '스트레칭'],
+    HeartPower.others: ['도와', '도왔', '양보', '고맙', '고마', '위로', '나눠'],
+  };
+  for (final MapEntry(:key, :value) in words.entries) {
+    if (value.any(text.contains)) return key;
+  }
+  return null;
+}
+
+/// 가족회의 발표: 고른 자랑(글)과 하고 싶은 말. HeartNotes kind 'week'에 JSON으로 남긴다.
+class WeekPitch {
+  const WeekPitch({this.say = '', this.picks = const []});
+  final String say;
+  final List<String> picks;
+
+  /// 자랑은 세 개까지. 고르는 일이 생각하는 연습이라 전부 늘어놓지 않는다.
+  static const most = 3;
+
+  bool get isEmpty => say.isEmpty && picks.isEmpty;
+
+  String encode() => jsonEncode({'say': say, 'picks': picks});
+
+  static WeekPitch decode(String raw) {
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return WeekPitch(
+        say: j['say'] as String? ?? '',
+        picks: (j['picks'] as List? ?? const []).whereType<String>().take(most).toList(),
+      );
+    } catch (_) {
+      return const WeekPitch();
+    }
+  }
+
+  @override
+  bool operator ==(Object other) => other is WeekPitch && other.encode() == encode();
+  @override
+  int get hashCode => encode().hashCode;
+}
+
+/// 영어 낱말 수
+int englishWords(String text) => RegExp(r"[A-Za-z]+(?:['’][A-Za-z]+)*").allMatches(text).length;
+
 /// 할 일 이름에 어울리는 픽셀 아이콘. 못 고르면 힘 아이콘, 그것도 없으면 기록장.
 String taskIcon(String title, {int? power}) {
   bool has(List<String> words) => words.any(title.contains);
   if (has(['영어'])) return 'act_english';
-  if (has(['밥', '먹기', '식사', '반찬'])) return 'task_meal';
+  if (has(['밥', '먹기', '식사', '반찬', '그릇', '식기', '설거지'])) return 'task_meal';
   if (has(['가방', '준비물'])) return 'task_bag';
   if (has(['양치', '샤워', '씻'])) return 'task_brush';
   if (has(['책', '독서', '읽'])) return 'act_reading';
@@ -112,6 +175,50 @@ DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// 그 주의 월요일
 DateTime mondayOf(DateTime d) => dayOf(d).subtract(Duration(days: d.weekday - 1));
+
+/// 칭찬 카드를 모아 보는 기간
+enum PraisePeriod {
+  week('주별'),
+  month('월별'),
+  all('전체');
+
+  const PraisePeriod(this.label);
+  final String label;
+}
+
+/// 기간 하나: [from]부터 [to] 전날까지. 전체는 둘 다 null.
+class PraiseSpan {
+  const PraiseSpan(this.label, [this.from, this.to]);
+  final String label;
+  final DateTime? from;
+  final DateTime? to;
+
+  bool has(DateTime d) => (from == null || !d.isBefore(from!)) && (to == null || d.isBefore(to!));
+}
+
+/// [today]가 든 주(달)에서 [back]번 앞의 기간.
+PraiseSpan praiseSpan(PraisePeriod period, DateTime today, int back) {
+  String year(DateTime d) => d.year == today.year ? '' : '${d.year}년 ';
+  switch (period) {
+    case PraisePeriod.all:
+      return const PraiseSpan('전체');
+    case PraisePeriod.week:
+      final m = mondayOf(today);
+      final from = DateTime(m.year, m.month, m.day - 7 * back);
+      final last = DateTime(from.year, from.month, from.day + 6);
+      final month = last.month == from.month ? '' : '${last.month}월 ';
+      final label = switch (back) {
+        0 => '이번 주',
+        1 => '지난주',
+        _ => '${year(from)}${from.month}월 ${from.day}일~$month${last.day}일',
+      };
+      return PraiseSpan(label, from, DateTime(from.year, from.month, from.day + 7));
+    case PraisePeriod.month:
+      final from = DateTime(today.year, today.month - back);
+      final label = back == 0 ? '이번 달' : '${year(from)}${from.month}월';
+      return PraiseSpan(label, from, DateTime(from.year, from.month + 1));
+  }
+}
 
 /// 아이가 그날 체크를 아직 고칠 수 있는지(다음 날 [HeartRules.childEditUntilHour]시 전까지).
 bool childCanEdit(DateTime date, DateTime now) => now.isBefore(

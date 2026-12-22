@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/database_provider.dart';
 import 'data/app_database.dart';
+import 'demo.dart';
 import 'providers/settings_provider.dart';
 import 'screens/lock_screen.dart';
 import 'screens/life_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'theme/app_theme.dart';
+
+final _demoNavigator = GlobalKey<NavigatorState>();
 
 final _unlockedProvider = StateProvider<bool>((ref) => false);
 
@@ -23,6 +26,10 @@ class AllowanceApp extends ConsumerWidget {
       themeMode: settings.themeMode,
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
+      navigatorKey: kDemo ? _demoNavigator : null,
+      builder: kDemo
+          ? (_, child) => DemoFrame(navigator: _demoNavigator, child: child!)
+          : null,
       home: const _RootGate(),
     );
   }

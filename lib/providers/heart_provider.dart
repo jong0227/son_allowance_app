@@ -2,10 +2,13 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../data/friends.dart';
+import '../data/stickers.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import 'database_provider.dart';
 import 'settings_provider.dart';
+import 'tier_provider.dart';
 
 final heartServiceProvider = Provider((ref) => HeartService(ref.watch(databaseProvider)));
 
@@ -140,6 +143,58 @@ final praiseCardsProvider = Provider.family<List<HeartNote>, String>((ref, child
         .where((n) => n.kind == 'praise')
         .toList());
 
+/// 기본 친구 외에 가끔 나올 동물 친구들. 부모가 아이마다 고른다.
+final friendsOfProvider = Provider.family<List<HeartFriend>, String>((ref, childId) {
+  final id = HeartService.friendsId(childId);
+  return decodeFriends((ref.watch(heartNotesProvider(childId)).valueOrNull ?? const [])
+      .where((n) => n.id == id)
+      .firstOrNull
+      ?.message);
+});
+
+/// 지금 보고 있는 아이의 친구들
+final friendsProvider = Provider<List<HeartFriend>>((ref) {
+  final settings = ref.watch(settingsProvider);
+  final id = (settings.isChild ? settings.deviceChildId : null) ??
+      ref.watch(selectedChildIdProvider) ??
+      ref.watch(childrenListProvider).valueOrNull?.firstOrNull?.id;
+  return id == null ? HeartFriend.values : ref.watch(friendsOfProvider(id));
+});
+
+/// 그 주에 아이가 고른 가족회의 발표
+final pitchProvider =
+    Provider.family<WeekPitch?, ({String childId, DateTime monday})>((ref, k) {
+  final id = HeartService.pitchId(k.childId, k.monday);
+  final row = (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const [])
+      .where((n) => n.id == id)
+      .firstOrNull;
+  return row == null ? null : WeekPitch.decode(row.message);
+});
+
+/// 최근 4주 동안 그 할 일이 있던 날과 해낸 날(습관 졸업을 정할 때 본다). 쉰 날은 뺀다.
+typedef HabitScore = ({int done, int total});
+
+final habitScoresProvider = Provider.autoDispose.family<Map<String, HabitScore>, String>((ref, childId) {
+  final today = ref.watch(todayProvider);
+  final days = ref
+          .watch(heartRangeProvider((
+            childId: childId,
+            from: DateTime(today.year, today.month, today.day - 28),
+            to: today, // 오늘은 아직 안 끝났다
+          )))
+          .valueOrNull ??
+      const {};
+  final out = <String, HabitScore>{};
+  for (final d in days.values) {
+    if (d.rest) continue;
+    for (final t in d.tasks) {
+      final s = out[t.id] ?? (done: 0, total: 0);
+      out[t.id] = (done: s.done + (d.done.contains(t.id) ? 1 : 0), total: s.total + 1);
+    }
+  }
+  return out;
+});
+
 /// 대상 id → '봤어요' 줄
 final seenProvider = Provider.family<Map<String, HeartNote>, String>((ref, childId) => {
       for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
@@ -204,6 +259,97 @@ final storiesProvider = Provider.family<List<Story>, String>((ref, childId) {
   return out;
 });
 
+/// 정해 둔 할 일 말고 특별히 한 일. 새것부터.
+final didsProvider = Provider.family<List<HeartNote>, String>((ref, childId) =>
+    (ref.watch(heartNotesProvider(childId)).valueOrNull ?? const [])
+        .where((n) => n.kind == 'did')
+        .toList());
+
+/// 최근 두 달에 한 일을 같은 글끼리 한 번씩만. 새것부터(한 번 눌러 다시 적는 목록).
+final recentDidsProvider = Provider.family<List<HeartNote>, String>((ref, childId) {
+  final from = ref.watch(todayProvider).subtract(const Duration(days: 60));
+  final names = <String>{};
+  return ref
+      .watch(didsProvider(childId))
+      .where((n) => !n.date.isBefore(from) && names.add(n.message))
+      .toList();
+});
+
+/// 힘마다 무엇을 몇 번 했는지: 체크한 할 일 + 특별히 한 일 + 자랑 + 받은 칭찬
+typedef PowerTally = Map<HeartPower, Map<String, int>>;
+
+PowerTally tallyPowers(Map<DateTime, DayView> days, Iterable<HeartNote> notes) {
+  final out = <HeartPower, Map<String, int>>{};
+  void add(int? power, String what) {
+    final p = HeartPower.of(power);
+    if (p == null) return;
+    final m = out.putIfAbsent(p, () => {});
+    m[what] = (m[what] ?? 0) + 1;
+  }
+
+  for (final d in days.values) {
+    for (final t in d.tasks) {
+      if (d.done.contains(t.id)) add(t.power, t.title);
+    }
+  }
+  for (final n in notes) {
+    switch (n.kind) {
+      case 'did':
+        add(n.power, n.message);
+      case 'brag':
+        add(n.power, '이야기 남기기');
+      case 'praise':
+        add(n.power, '칭찬받기');
+    }
+  }
+  return out;
+}
+
+/// 도감에 모은 스티커 수(이야기에서 센다)
+final stickerCountProvider = Provider.family<int, String>(
+    (ref, childId) => stickerCount(ref.watch(storiesProvider(childId)).map((s) => s.date)));
+
+final stickersLeftTodayProvider = Provider.family<int, String>((ref, childId) {
+  final today = ref.watch(todayProvider);
+  final n = ref.watch(storiesProvider(childId)).where((s) => dayOf(s.date) == today).length;
+  return n >= stickersPerDay ? 0 : stickersPerDay - n;
+});
+
+/// 저축 등급 스티커: 기준 점수가 낮은 순서의 등급, 연 것의 수, 지금 저축 점수.
+/// 저장하지 않고 용돈 기록에서 센다 → 두 폰에서 늘 같다.
+typedef TierStickers = ({List<Tier> tiers, int have, int score});
+
+final tierStickersProvider = Provider.family<TierStickers?, String>((ref, childId) {
+  final tiers = ref.watch(savingsTiersProvider).valueOrNull;
+  final score = ref.watch(tierBreakdownProvider(childId)).valueOrNull;
+  if (tiers == null || tiers.isEmpty || score == null) return null;
+  final sorted = [...tiers]..sort((a, b) {
+      final c = a.threshold.compareTo(b.threshold);
+      return c != 0 ? c : a.sortOrder.compareTo(b.sortOrder);
+    });
+  return (
+    tiers: sorted,
+    have: sorted.where((t) => t.threshold <= score.peakScore).length,
+    score: score.tierScore,
+  );
+});
+
+/// 이 폰에서 이미 축하한 등급 스티커 수(기기에만 저장)
+class CheeredTiersNotifier extends FamilyNotifier<int, String> {
+  String get _key => 'heartCheeredTiers_$arg';
+
+  @override
+  int build(String arg) => ref.watch(sharedPreferencesProvider).getInt(_key) ?? 0;
+
+  void set(int n) {
+    state = n;
+    ref.read(sharedPreferencesProvider).setInt(_key, n);
+  }
+}
+
+final cheeredTiersProvider =
+    NotifierProvider.family<CheeredTiersNotifier, int, String>(CheeredTiersNotifier.new);
+
 /// 이번 주 그 힘에 남은 이야기·칭찬 개수(마음 셋에 막대 대신 보여 준다)
 final powerStoriesProvider =
     Provider.family<List<HeartNote>, ({String childId, int power})>((ref, k) {
@@ -211,7 +357,7 @@ final powerStoriesProvider =
   return (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const [])
       .where((n) =>
           n.power == k.power &&
-          (n.kind == 'praise' || n.kind == 'brag') &&
+          (n.kind == 'praise' || n.kind == 'brag' || n.kind == 'did') &&
           !n.date.isBefore(monday))
       .toList();
 });
@@ -344,6 +490,30 @@ final wishOrdersProvider = StreamProvider.family<List<WishOrder>, String>((ref, 
 final waitingWishesProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>
     (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
         .where((o) => o.status == 'requested')
+        .toList());
+
+/// 룰렛에 넣은 선물(가족 공통)
+final spinGiftsProvider = StreamProvider<List<Wish>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.wishes)
+        ..where((t) => t.deletedAt.isNull() & t.enabled.equals(false) & t.price.equals(0))
+        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.id)]))
+      .watch();
+});
+
+/// 이번 주에 더 돌릴 수 있는 횟수
+final spinsLeftProvider = Provider.family<int, String>((ref, childId) {
+  final prefix = HeartService.spinPrefix(childId, ref.watch(todayProvider));
+  final used = (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+      .where((o) => o.id.startsWith(prefix))
+      .length;
+  return used >= HeartRules.spinsPerWeek ? 0 : HeartRules.spinsPerWeek - used;
+});
+
+/// 아직 안 쓴 할인권. 할인 하트는 priceAtOrder.
+final couponsProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>
+    (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+        .where((o) => o.status == 'coupon')
         .toList());
 
 /// 부모가 들어줬는데 아이가 아직 축하를 못 본 소원(최근 2주)

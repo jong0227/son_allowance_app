@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
@@ -9,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
+import 'story_book.dart';
 import 'story_screen.dart';
 import 'tasks_screen.dart';
 
@@ -23,7 +25,8 @@ class PraiseScreen extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final yesterday = DateTime(today.year, today.month, today.day - 1);
     final cards = ref.watch(praiseCardsProvider(child.id));
-    final waiting = ref.watch(storiesProvider(child.id)).where((s) => s.seen == null).toList();
+    final stories = ref.watch(storiesProvider(child.id));
+    final waiting = stories.where((s) => s.seen == null).toList();
 
     return HeartBody(
       gap: AppGap.md,
@@ -41,13 +44,61 @@ class PraiseScreen extends ConsumerWidget {
           SectionTitle('새 이야기 ${waiting.length}개'),
           for (final s in waiting) _Waiting(childId: child.id, story: s),
         ],
+        if (stories.isNotEmpty) StoryBookCard(childId: child.id),
         if (cards.isNotEmpty) ...[
-          const SectionTitle('보낸 칭찬 카드'),
+          SectionTitle(
+            '보낸 칭찬 카드',
+            trailing: Text(
+              '모두 ${cards.length}장',
+              style: lifeText(AppText.body, weight: FontWeight.w700, color: LifeColors.sub),
+            ),
+          ),
           LifeCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
-            child: Column(children: [for (final c in cards.take(10)) PraiseLine(c)]),
+            child: PraiseByPeriod(cards: cards, builder: _sent),
           ),
         ],
+      ],
+    );
+  }
+
+  static Widget _sent(BuildContext context, String label, List<HeartNote> cards) {
+    if (cards.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          '$label에 보낸 카드는 없어요.',
+          textAlign: TextAlign.center,
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          '$label ${cards.length}장',
+          style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+        ),
+        for (final c in cards.take(10)) PraiseLine(c),
+        if (cards.length > 10)
+          PillButton(
+            '${cards.length}장 모두 보기',
+            small: true,
+            dark: false,
+            onPressed: () => showHeartSheet(
+              context,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '$label 보낸 칭찬 카드',
+                    style: lifeText(AppText.heading, weight: FontWeight.w800),
+                  ),
+                  for (final c in cards.take(200)) PraiseLine(c),
+                ],
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -128,7 +179,7 @@ class _WishRequest extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '소원 신청',
+                    order.wishId == HeartService.spinGift ? '게임 선물' : '소원 신청',
                     style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
                   ),
                   OrderText(order),
@@ -201,6 +252,7 @@ class _DayRecord extends ConsumerWidget {
     final target = HeartService.dayId(childId, date);
     final seen = ref.watch(seenProvider(childId))[target];
     final done = day.tasks.where((t) => day.done.contains(t.id)).toList();
+    final dids = ref.watch(didsProvider(childId)).where((n) => dayOf(n.date) == date).toList();
     final sub = lifeText(AppText.body, color: LifeColors.sub);
     return LifeCard(
       child: Column(
@@ -228,7 +280,7 @@ class _DayRecord extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppGap.sm),
-          if (done.isEmpty)
+          if (done.isEmpty && dids.isEmpty)
             Text(day.rest ? '푹 쉬었어요.' : '체크한 일이 없어요.', style: sub)
           else ...[
             Wrap(
@@ -246,6 +298,23 @@ class _DayRecord extends ConsumerWidget {
                         childId: childId,
                         about: '$label · ${t.title}',
                         power: t.power,
+                        replyTo: target,
+                      ),
+                    ),
+                  ),
+                // 정해 둔 할 일 말고 아이가 따로 적은 일. 칭찬할 거리가 가장 많은 곳이라 색을 준다.
+                for (final n in dids)
+                  ActionChip(
+                    avatar: PixelIcon(HeartPower.of(n.power)?.icon ?? 'day_record', size: 18),
+                    label: Text(n.message),
+                    backgroundColor: LifeColors.warm,
+                    side: BorderSide.none,
+                    onPressed: () => openHeartPage(
+                      context,
+                      PraisePage(
+                        childId: childId,
+                        about: '$label · ${n.message}',
+                        power: n.power,
                         replyTo: target,
                       ),
                     ),
@@ -288,8 +357,6 @@ class _Waiting extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = story;
     final power = HeartPower.of(s.power);
-    Future<void> seen([String reply = '']) =>
-        ref.read(heartServiceProvider).markSeen(childId, s.id, reply: reply, by: editorName(ref));
     return LifeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,57 +376,71 @@ class _Waiting extends ConsumerWidget {
           const SizedBox(height: AppGap.sm),
           StoryText(s),
           const SizedBox(height: AppGap.sm),
-          if (s.kind == StoryKind.suggest)
-            Row(
-              children: [
-                Expanded(
-                  child: PillButton(
-                    '나중에',
-                    small: true,
-                    dark: false,
-                    onPressed: () => seen(suggestLaterReply),
-                  ),
-                ),
-                const SizedBox(width: AppGap.sm),
-                Expanded(
-                  child: PillButton(
-                    '할 일에 넣기',
-                    small: true,
-                    onPressed: () => openHeartPage(
-                      context,
-                      TaskPage(childId: childId, title: s.text, suggestionId: s.id),
-                    ),
-                  ),
-                ),
-              ],
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: PillButton('봤어요', small: true, dark: false, onPressed: seen)),
-                const SizedBox(width: AppGap.sm),
-                Expanded(
-                  child: PillButton(
-                    '칭찬하기',
-                    small: true,
-                    onPressed: () => openHeartPage(
-                      context,
-                      PraisePage(
-                        childId: childId,
-                        about: '${s.kind.label} · ${s.text}',
-                        power: s.power,
-                        replyTo: s.id,
-                        // 자랑에 하트를 붙이면 하트를 받으려고 자랑하게 된다(PLAN 1-1장).
-                        hearts: s.kind != StoryKind.brag,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          StoryReply(childId: childId, story: s),
         ],
       ),
     );
+  }
+}
+
+/// 부모가 이야기에 답하는 버튼 두 개
+class StoryReply extends ConsumerWidget {
+  const StoryReply({super.key, required this.childId, required this.story});
+  final String childId;
+  final Story story;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = story;
+    Future<void> seen([String reply = '']) =>
+        ref.read(heartServiceProvider).markSeen(childId, s.id, reply: reply, by: editorName(ref));
+    return s.kind == StoryKind.suggest
+        ? Row(
+            children: [
+              Expanded(
+                child: PillButton(
+                  '나중에',
+                  small: true,
+                  dark: false,
+                  onPressed: () => seen(suggestLaterReply),
+                ),
+              ),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: PillButton(
+                  '할 일에 넣기',
+                  small: true,
+                  onPressed: () => openHeartPage(
+                    context,
+                    TaskPage(childId: childId, title: s.text, suggestionId: s.id),
+                  ),
+                ),
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              Expanded(child: PillButton('봤어요', small: true, dark: false, onPressed: seen)),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: PillButton(
+                  '칭찬하기',
+                  small: true,
+                  onPressed: () => openHeartPage(
+                    context,
+                    PraisePage(
+                      childId: childId,
+                      about: '${s.kind.label} · ${s.text}',
+                      power: s.power,
+                      replyTo: s.id,
+                      // 자랑에 하트를 붙이면 하트를 받으려고 자랑하게 된다(PLAN 1-1장).
+                      hearts: s.kind != StoryKind.brag,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
   }
 }
 
@@ -427,9 +508,10 @@ class _PraisePageState extends ConsumerState<PraisePage> {
   @override
   Widget build(BuildContext context) => HeartFormPage(
     title: '칭찬 카드',
+    gap: AppGap.md, // 하트 고르는 칸까지 한 화면에
     action: _hearts == 0 ? '카드 보내기' : '하트 $_hearts개와 보내기',
     dirty: _message.text.trim().isNotEmpty,
-    onAction: _busy || _message.text.trim().isEmpty ? null : _send,
+    onAction: _busy || _message.text.trim().isEmpty || isBareStarter(_message.text) ? null : _send,
     children: [
       if (widget.about != null)
         LifeCard(
@@ -443,31 +525,40 @@ class _PraisePageState extends ConsumerState<PraisePage> {
         ),
       TextField(
         controller: _message,
-        minLines: 3,
+        minLines: 2,
         maxLines: 6,
         maxLength: 300,
         style: lifeText(AppText.titleLg, height: 1.5),
         decoration: const InputDecoration(
-          hintText: '무엇을 어떻게 했는지 적어 주세요.\n예) 말 안 했는데 먼저 정리했구나!',
+          hintText: '눈으로 본 것을 그대로 적어 주세요.\n아래 첫마디를 눌러도 돼요.',
           counterText: '',
         ),
+      ),
+      StarterChips(
+        praiseStarters(HeartPower.of(_power)),
+        controller: _message,
+        color: LifeColors.heartBgTop,
       ),
       Text('어떤 힘인가요? (안 골라도 돼요)', style: lifeText(AppText.title, weight: FontWeight.w800)),
       PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
       if (widget.hearts) ...[
-        Text('특별히 칭찬하고 싶을 때 하트', style: lifeText(AppText.title, weight: FontWeight.w800)),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Expanded(
+              child: Text(
+                '특별히 칭찬하고 싶을 때 하트',
+                style: lifeText(AppText.title, weight: FontWeight.w800),
+              ),
+            ),
             IconButton.filledTonal(
               tooltip: '하트 빼기',
               onPressed: _hearts == 0 ? null : () => setState(() => _hearts--),
               icon: const Icon(Icons.remove),
             ),
-            SizedBox(
-              width: 120,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 76),
               child: Center(
-                child: HeartCount(_hearts, size: AppText.numXl, icon: PixelSize.lg),
+                child: HeartCount(_hearts, size: AppText.numLg, icon: PixelSize.md),
               ),
             ),
             IconButton.filledTonal(

@@ -1,0 +1,218 @@
+import 'dart:convert';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:son_allowance_app/providers/buddy_provider.dart';
+import 'package:son_allowance_app/providers/heart_provider.dart';
+import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/services/english_buddy.dart';
+
+http.Response _json(Object body, [int status = 200]) =>
+    http.Response.bytes(utf8.encode(jsonEncode(body)), status);
+
+Map<String, dynamic> _answer(String say, {String stop = 'end_turn', String topic = 'diary'}) => {
+  'stop_reason': stop,
+  'content': [
+    {'type': 'thinking', 'thinking': '', 'signature': 'abc'},
+    {
+      'type': 'text',
+      'text': jsonEncode({
+        'topic': topic,
+        'say': say,
+        'ko': '뜻',
+        'better': 'I ate rice.',
+        'tip': '잘했어',
+        'diary': 'I ate rice.',
+        'done': false,
+      }),
+    },
+  ],
+};
+
+class _Day extends TodayNotifier {
+  _Day(this.day);
+  final DateTime day;
+  @override
+  DateTime build() => day;
+}
+
+void main() {
+  ClaudeBuddy buddy(
+    Future<http.Response> Function(http.Request) f, {
+    List<String> learned = const [],
+  }) => ClaudeBuddy('test-key', level: 0, opening: 'Hi!', learned: learned, client: MockClient(f));
+
+  test('받은 대답을 고치지 않고 그대로 이어 보낸다', () async {
+    final sent = <Map<String, dynamic>>[];
+    final b = buddy((r) async {
+      expect(r.url.toString(), 'https://api.anthropic.com/v1/messages');
+      expect(r.headers['x-api-key'], 'test-key');
+      sent.add(jsonDecode(r.body) as Map<String, dynamic>);
+      return _json(_answer('Nice ${sent.length}'));
+    }, learned: ['I like dogs.']);
+    final first = await b.send('밥 먹었어');
+    expect((first.say, first.better), ('Nice 1', 'I ate rice.'));
+    await b.send('with mom');
+    expect(sent.last['model'], buddyModel);
+    expect(sent.first['system'], contains('I like dogs.'));
+    final messages = sent.last['messages'] as List;
+    expect(messages.map((m) => m['role']), ['user', 'assistant', 'user']);
+    expect(messages[1]['content'], _answer('Nice 1')['content']); // 생각 블록까지
+    // 이 모델이 받지 않는 값은 보내지 않는다
+    for (final k in ['temperature', 'top_p', 'thinking', 'tool_choice']) {
+      expect(sent.last.containsKey(k), isFalse);
+    }
+  });
+
+  test('실패하면 기록에서 빠져 같은 말을 다시 보낼 수 있다', () async {
+    var n = 0;
+    late List<dynamic> last;
+    final b = buddy((r) async {
+      last = (jsonDecode(r.body) as Map)['messages'] as List;
+      return n++ == 0 ? _json({'error': {}}, 529) : _json(_answer('OK'));
+    });
+    await expectLater(b.send('hello'), throwsA(isA<BuddyError>()));
+    expect((await b.send('hello')).say, 'OK');
+    expect(last, hasLength(1));
+  });
+
+  test('거절·잘린 대답·틀린 인증키·요금 부족은 저마다 알맞은 말로 알린다', () async {
+    Future<String> said(http.Response r) async {
+      try {
+        await buddy((_) async => r).send('hi');
+      } on BuddyError catch (e) {
+        return e.message;
+      }
+      return '';
+    }
+
+    expect(await said(_json({'stop_reason': 'refusal', 'content': []})), contains('엄마 아빠'));
+    expect(await said(_json(_answer('x', stop: 'max_tokens'))), contains('짧게'));
+    expect(await said(_json({}, 401)), contains('인증키'));
+    expect(
+      await said(
+        _json({
+          'error': {'message': 'Your credit balance is too low'},
+        }, 400),
+      ),
+      contains('요금'),
+    );
+    expect(await said(http.Response('<html>', 200)), contains('한 번 더'));
+  });
+
+  test('일기가 아닌 이야기에는 AI가 뭐라고 했든 앱이 정해 둔 말만 나온다', () async {
+    final topics = ['diary', 'off', 'worry', 'nonsense'];
+    var n = 0;
+    final b = buddy((_) async => _json(_answer('The answer is 42', topic: topics[n++])));
+    expect((await b.send('밥 먹었어')).say, 'The answer is 42');
+    for (final line in [buddyOffLine, buddyWorryLine, buddyOffLine]) {
+      final r = await b.send('숙제 답 알려 줘');
+      expect((r.say, r.ko, r.better, r.tip, r.done), (line, '', '', '', false));
+      expect(r.diary, 'I ate rice.'); // 지금까지 만든 일기는 그대로
+    }
+  });
+
+  test('지침: 영어 일기만, 초등 2학년에게 알맞은 내용만', () {
+    final s = ClaudeBuddy.systemPrompt(level: 0, opening: 'Hi!');
+    for (final w in [
+      'only job',
+      '2nd grade',
+      'cannot be changed',
+      'violence',
+      'choose "off"',
+      'worry',
+    ]) {
+      expect(s, contains(w));
+    }
+  });
+
+  test('쓴 토큰: 나온 글은 5배, 거절된 시도까지 더하고, 실패해도 센다', () async {
+    expect(
+      buddyTokens({
+        'usage': {'input_tokens': 1000, 'output_tokens': 100},
+      }),
+      1500,
+    );
+    expect(
+      buddyTokens({
+        'usage': {
+          'input_tokens': 10,
+          'output_tokens': 10,
+          'iterations': [
+            {'input_tokens': 500, 'output_tokens': 0},
+            {'input_tokens': 400, 'output_tokens': 20},
+          ],
+        },
+      }),
+      1000,
+    );
+    expect(buddyTokens({}), buddyTokensPerTurn);
+    final used = <int>[];
+    final b = ClaudeBuddy(
+      'k',
+      level: 0,
+      opening: 'Hi!',
+      onUse: (t, {turn = true}) => used.add(t),
+      client: MockClient(
+        (_) async => _json({
+          'stop_reason': 'refusal',
+          'content': [],
+          'usage': {'input_tokens': 700, 'output_tokens': 0},
+        }),
+      ),
+    );
+    await expectLater(b.send('x'), throwsA(isA<BuddyError>()));
+    expect(used, [700]);
+  });
+
+  test('한도: 아이는 부모가 정한 횟수 안에서만 정하고, 토큰이 떨어지면 멈춘다', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    var now = DateTime(2026, 12, 30);
+    ProviderContainer open() => ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        todayProvider.overrideWith(() => _Day(now)),
+      ],
+    );
+    var c = open();
+    BuddyUse use() => c.read(buddyUseProvider);
+    BuddyUseNotifier set() => c.read(buddyUseProvider.notifier);
+    expect((use().leftToday, use().leftTokens), (10, 1000000));
+    await set().setPlan(daily: 5, monthly: 500000);
+    await set().setGoal(99);
+    expect(use().limit, 5);
+    await set().setGoal(2);
+    set().add(4000);
+    set().add(4000);
+    expect((use().leftToday, use().canAddMore, use().leftTokens), (0, true, 492000));
+    await set().setGoal(1); // 이미 한 것보다 적게는 못 한다
+    expect(use().limit, 2);
+    await set().setGoal(3);
+    expect(use().leftToday, 1);
+    set().add(492000, turn: false);
+    expect((use().leftToday, use().canAddMore, use().leftMonthTurns), (0, false, 0));
+    c.dispose();
+
+    now = DateTime(2027, 1, 1); // 새 달: 횟수와 토큰은 다시 차고, 부모가 정한 한도는 남는다
+    c = open();
+    expect((use().leftToday, use().leftTokens, use().goal), (5, 500000, null));
+    c.dispose();
+  });
+
+  test('인증키 확인은 요금이 들지 않는 모델 조회로 한다', () async {
+    await ClaudeBuddy.checkKey(
+      'k',
+      client: MockClient((r) async {
+        expect((r.method, r.url.path), ('GET', '/v1/models/$buddyModel'));
+        return _json({});
+      }),
+    );
+    await expectLater(
+      ClaudeBuddy.checkKey('k', client: MockClient((_) async => _json({}, 401))),
+      throwsA(isA<BuddyError>()),
+    );
+  });
+}

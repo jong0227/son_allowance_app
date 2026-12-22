@@ -261,6 +261,7 @@ class LifeColors {
   static const heart = Color(0xFFD1215A); // 하트만 쓰는 분홍빨강. 다른 버튼에 쓰지 않는다.
   static const lav = Color(0xFF7461BD); // 하트 모드 포인트(진행 막대, 선택 표시)
   static const fire = Color(0xFFFF994A); // 따뜻한 주황(체크, 여우)
+  static const over = Color(0xFFB85000); // 권장량을 넘었을 때 글자(읽히는 진한 주황)
   static const warm = Color(0xFFFFF0DB); // 칭찬 카드 바탕
   static const heartBgTop = Color(0xFFEDEAFF); // 연보라 바탕(위)
   static const heartBgBottom = Color(0xFFD9EFFF); // 하늘빛 바탕(아래)
