@@ -1,13 +1,14 @@
-# Moneycraft (아이 용돈·경제교육 앱)
+# Lifecraft (하트 + 용돈 가족 앱, 옛 이름 Moneycraft)
 
 부모(아빠/엄마)가 각자 안드로이드 폰에서 아이의 용돈을 관리하고, 아이는 자기 폰에서
 잔액·목표를 보고 경제를 배우는 Flutter 앱. 로컬 저장(drift) + Firebase 실시간 동기화.
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.33.1+54** (앱 표시명 "Moneycraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.34.0+55** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
-- **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18, 아직 배포 전) — 앱 이름은 앞으로 **Lifecraft**(하트 + 용돈).
+- **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18). v1.34.0은 **시험판(pre-release)**으로만 올렸다.
+  시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식은 **1.34.1 이상**으로 올려야 시험판 폰에도 알림이 간다.
   - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[하트 | 용돈]` 스위치가 나온다.
   - 원칙: **할 일은 기록만, 하트는 부모의 칭찬 카드로만** 생긴다(`HeartService.praise`).
     마음 헤아리기·도전하기·사이좋게는 체크하지 않고 이야기·칭찬 수만 보여 준다.
@@ -116,8 +117,8 @@ Set-Location "C:\dev\son_allowance_app"
 - 릴리스 빌드(서명됨): `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`
 - 데이터 유지 업데이트 설치: `adb install -r <apk경로>`
   - ⚠️ `flutter install`은 기존 앱 삭제 후 설치(데이터 손실). 업데이트는 반드시 `adb install -r`.
-- 릴리스 게시: APK를 `Moneycraft-v<버전>.apk`로 복사 → `git tag v1.x.x && git push origin v1.x.x`
-  → `gh release create v1.x.x Moneycraft-v1.x.x.apk --title "Moneycraft v1.x.x" --notes-file <노트>`
+- 릴리스 게시: APK를 `Lifecraft-v<버전>.apk`로 복사 → `git tag v1.x.x && git push origin v1.x.x`
+  → `gh release create v1.x.x Lifecraft-v1.x.x.apk --title "Lifecraft v1.x.x" --notes-file <노트>`
 
 ## 작업 규칙 (1인 개발)
 - 저장소 https://github.com/jong0227/son_allowance_app — 주인 jong0227이 **혼자 개발**한다.
@@ -263,4 +264,4 @@ InvestTrades**.
 - drift 부분 컬럼 갱신은 `upsert` 대신 `update().write()` 사용(NOT NULL 제약 회피).
 - drift Table에서 `text`는 예약어 — 컬럼명으로 쓸 수 없음(PromiseComments는 `message`로 우회).
 - 스키마를 바꾸면 export_import_service의 직렬화/역직렬화에도 **반드시** 반영할 것(동기화 누락).
-- applicationId `com.moneycraft.app`, namespace `com.family.son_allowance_app`, 표시명 "Moneycraft".
+- applicationId `com.moneycraft.app`, namespace `com.family.son_allowance_app`, 표시명 "Lifecraft".

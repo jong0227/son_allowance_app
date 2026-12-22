@@ -243,7 +243,7 @@ class SettingsScreen extends ConsumerWidget {
             child: SwitchListTile(
               secondary: const Icon(Icons.favorite_border),
               title: Text('${child.name}에게 하트 모드 켜기'),
-              subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 아직 만드는 중이에요.'),
+              subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 꺼도 기록은 남아요.'),
               value: child.heartEnabled,
               onChanged: (v) => ref.read(databaseProvider).updateChildPartial(
                     child.id,
