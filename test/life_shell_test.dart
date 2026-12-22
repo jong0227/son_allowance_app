@@ -56,9 +56,9 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('부모: 칭찬하기 / 할 일 관리 / 가족회의', (tester) async {
+  testWidgets('부모: 칭찬하기 / 할 일·소원 / 가족회의', (tester) async {
     await pumpHeart(tester, '엄마');
-    for (final t in ['칭찬하기', '할 일 관리', '가족회의']) {
+    for (final t in ['칭찬하기', '할 일·소원', '가족회의']) {
       expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)),
           findsOneWidget,
           reason: t);

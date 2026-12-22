@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
@@ -427,9 +428,10 @@ class _PraisePageState extends ConsumerState<PraisePage> {
   @override
   Widget build(BuildContext context) => HeartFormPage(
     title: '칭찬 카드',
+    gap: AppGap.md, // 하트 고르는 칸까지 한 화면에
     action: _hearts == 0 ? '카드 보내기' : '하트 $_hearts개와 보내기',
     dirty: _message.text.trim().isNotEmpty,
-    onAction: _busy || _message.text.trim().isEmpty ? null : _send,
+    onAction: _busy || _message.text.trim().isEmpty || isBareStarter(_message.text) ? null : _send,
     children: [
       if (widget.about != null)
         LifeCard(
@@ -443,31 +445,40 @@ class _PraisePageState extends ConsumerState<PraisePage> {
         ),
       TextField(
         controller: _message,
-        minLines: 3,
+        minLines: 2,
         maxLines: 6,
         maxLength: 300,
         style: lifeText(AppText.titleLg, height: 1.5),
         decoration: const InputDecoration(
-          hintText: '무엇을 어떻게 했는지 적어 주세요.\n예) 말 안 했는데 먼저 정리했구나!',
+          hintText: '눈으로 본 것을 그대로 적어 주세요.\n아래 첫마디를 눌러도 돼요.',
           counterText: '',
         ),
+      ),
+      StarterChips(
+        praiseStarters(HeartPower.of(_power)),
+        controller: _message,
+        color: LifeColors.heartBgTop,
       ),
       Text('어떤 힘인가요? (안 골라도 돼요)', style: lifeText(AppText.title, weight: FontWeight.w800)),
       PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
       if (widget.hearts) ...[
-        Text('특별히 칭찬하고 싶을 때 하트', style: lifeText(AppText.title, weight: FontWeight.w800)),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            Expanded(
+              child: Text(
+                '특별히 칭찬하고 싶을 때 하트',
+                style: lifeText(AppText.title, weight: FontWeight.w800),
+              ),
+            ),
             IconButton.filledTonal(
               tooltip: '하트 빼기',
               onPressed: _hearts == 0 ? null : () => setState(() => _hearts--),
               icon: const Icon(Icons.remove),
             ),
-            SizedBox(
-              width: 120,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 76),
               child: Center(
-                child: HeartCount(_hearts, size: AppText.numXl, icon: PixelSize.lg),
+                child: HeartCount(_hearts, size: AppText.numLg, icon: PixelSize.md),
               ),
             ),
             IconButton.filledTonal(

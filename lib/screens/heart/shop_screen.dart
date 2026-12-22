@@ -439,7 +439,7 @@ String wishIcon(String icon) => wishIcons.contains(icon) ? icon : 'wish_gift';
 
 // ---------------- 부모 ----------------
 
-/// 부모: 소원 목록과 하트 내역('할 일 관리' 안의 '소원' 칸)
+/// 부모: 소원 목록과 하트 내역('할 일·소원' 안의 '소원' 칸)
 class WishManage extends ConsumerWidget {
   const WishManage({super.key, required this.child});
   final Child child;
@@ -452,6 +452,12 @@ class WishManage extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        PillButton(
+          '소원 추가',
+          dark: wishes.isNotEmpty,
+          onPressed: () => openHeartPage(context, const WishPage()),
+        ),
+        const SizedBox(height: AppGap.md),
         LifeCard(
           onTap: () => showHeartSheet(context, _ParentHistory(childId: child.id)),
           child: Row(
@@ -516,12 +522,6 @@ class WishManage extends ConsumerWidget {
             style: lifeText(AppText.body, color: LifeColors.sub),
           ),
         ],
-        const SizedBox(height: AppGap.md),
-        PillButton(
-          '소원 추가',
-          dark: wishes.isNotEmpty,
-          onPressed: () => openHeartPage(context, const WishPage()),
-        ),
       ],
     );
   }

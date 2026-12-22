@@ -55,7 +55,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
   ];
   static const _parentTabs = [
     _Tab('칭찬하기', Icons.chat_bubble_outline, Icons.chat_bubble),
-    _Tab('할 일 관리', Icons.checklist_outlined, Icons.checklist),
+    _Tab('할 일·소원', Icons.checklist_outlined, Icons.checklist),
     _Tab('가족회의', Icons.groups_outlined, Icons.groups),
   ];
 

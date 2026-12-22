@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
@@ -26,12 +27,6 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// 고른 날. null이면 오늘(자정이 지나면 저절로 새 오늘을 따라간다).
   DateTime? _picked;
 
-  static const _barColors = {
-    HeartPower.self: Color(0xFFEC9956),
-    HeartPower.first: Color(0xFF8875CC),
-    HeartPower.health: Color(0xFF4DB190),
-  };
-
   String get _id => widget.child.id;
 
   void _goStory() => ref.read(heartTabIndexProvider.notifier).state = heartStoryTab;
@@ -52,7 +47,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         _header(date, date == today),
         _week(today, date),
         _praise(),
-        if (day != null) ...[_basics(day, date, date == today), _powers(day, date)],
+        if (day != null) _basics(day, date, date == today),
+        if (date == today) _challenge(today),
+        if (day != null) _powers(day, date),
         _bottom(today),
       ],
     );
@@ -272,75 +269,105 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  Widget _powers(DayView day, DateTime date) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SectionTitle('여섯 가지 힘'),
-      const SizedBox(height: AppGap.snug),
-      LifeCard(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        child: Column(
-          children: [
-            for (var r = 0; r < 6; r += 3)
-              Row(
-                children: [
-                  for (final p in HeartPower.values.sublist(r, r + 3))
-                    Expanded(child: _power(p, day, date)),
-                ],
-              ),
-          ],
-        ),
+  /// 오늘의 도전 하나. 체크가 아니라 초대다: 해 봤으면 이야기로, 안 해도 표시가 없다.
+  Widget _challenge(DateTime today) {
+    final (power, text) = pickOfDay(dailyChallenges, today);
+    final (tint, ink) = powerColors(power);
+    final told = ref
+        .watch(storiesProvider(_id))
+        .any((s) => dayOf(s.date) == today && splitChallenge(s.text).challenge == text);
+    return LifeCard(
+      color: tint,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      onTap: told
+          ? _goStory
+          : () => openHeartPage(
+              context,
+              StoryPage(childId: _id, kind: StoryKind.brag, power: power.no, challenge: text),
+            ),
+      child: Row(
+        children: [
+          PixelIcon(power.icon, size: PixelSize.lg),
+          const SizedBox(width: AppGap.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '오늘의 도전',
+                  style: lifeText(AppText.label, weight: FontWeight.w800, color: ink),
+                ),
+                Text(
+                  keepWords(text),
+                  semanticsLabel: text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: lifeText(AppText.title, weight: FontWeight.w800, height: 1.3),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppGap.sm),
+          Text(
+            told ? '들려줬어' : '해 봤어 ›',
+            style: lifeText(AppText.body, weight: FontWeight.w800, color: ink),
+          ),
+        ],
       ),
-    ],
+    );
+  }
+
+  /// 여섯 가지 힘은 한 줄로. 자세한 것은 눌러서 본다.
+  Widget _powers(DayView day, DateTime date) => LifeCard(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+    child: Row(
+      children: [for (final p in HeartPower.values) Expanded(child: _power(p, day, date))],
+    ),
   );
 
   Widget _power(HeartPower p, DayView day, DateTime date) {
-    final Widget status;
+    final String status;
+    final bool some;
     if (p.byStory) {
       final n = ref.watch(powerStoriesProvider((childId: _id, power: p.no))).length;
-      status = Text(
-        n == 0 ? '들려줘' : '이번 주 $n개',
-        style: lifeText(
-          AppText.micro,
-          weight: FontWeight.w700,
-          color: n == 0 ? LifeColors.sub : LifeColors.lav,
-        ),
-      );
+      some = n > 0;
+      status = some ? '$n개' : '들려줘';
     } else {
       final tasks = day.ofPower(p);
-      status = SizedBox(
-        width: 52,
-        child: LifeBar(
-          tasks.isEmpty || day.rest ? 0 : day.doneIn(tasks) / tasks.length,
-          color: _barColors[p]!,
-          height: 5,
-        ),
-      );
+      final done = day.doneIn(tasks);
+      some = done > 0;
+      status = tasks.isEmpty || day.rest ? '–' : '$done/${tasks.length}';
     }
-    return InkWell(
-      borderRadius: BorderRadius.circular(AppRadius.sm),
-      onTap: () => showHeartSheet(
-        context,
-        p.byStory
-            ? _PowerStories(childId: _id, power: p)
-            : DaySheet(childId: _id, date: date, only: p),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          children: [
-            PixelIcon(p.icon, size: PixelSize.sm),
-            Text(
-              p.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: lifeText(AppText.label, weight: FontWeight.w700, height: 1.4),
-            ),
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 14),
-              child: Center(heightFactor: 1, child: status),
-            ),
-          ],
+    return Semantics(
+      button: true,
+      label: '${p.label} $status',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onTap: () => showHeartSheet(
+          context,
+          p.byStory
+              ? _PowerStories(childId: _id, power: p)
+              : DaySheet(childId: _id, date: date, only: p),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            children: [
+              PixelIcon(p.icon, size: PixelSize.sm),
+              const SizedBox(height: AppGap.xxs),
+              Text(p.short, maxLines: 1, style: lifeText(AppText.label, weight: FontWeight.w800)),
+              Text(
+                status,
+                maxLines: 1,
+                style: lifeText(
+                  AppText.caption,
+                  weight: FontWeight.w700,
+                  color: some ? LifeColors.lav : LifeColors.sub,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -453,8 +480,7 @@ class _PowerStories extends ConsumerWidget {
             nav.pop();
             nav.push(
               MaterialPageRoute<void>(
-                builder: (_) =>
-                    StoryPage(childId: childId, kind: StoryKind.brag, power: power.no),
+                builder: (_) => StoryPage(childId: childId, kind: StoryKind.brag, power: power.no),
               ),
             );
           },

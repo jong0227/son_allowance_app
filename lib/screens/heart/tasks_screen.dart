@@ -10,7 +10,7 @@ import 'heart_widgets.dart';
 import 'praise_screen.dart';
 import 'shop_screen.dart';
 
-/// 부모 '할 일 관리': 할 일 | 소원
+/// 부모 '할 일·소원': 할 일 | 소원
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key, required this.child});
   final Child child;
@@ -35,7 +35,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
     return HeartBody(
       gap: AppGap.md,
       children: [
-        HeartParentHeader(title: '할 일 관리', child: child),
+        HeartParentHeader(title: '할 일·소원', child: child),
         HeartTabs(
           labels: const ['할 일', '소원'],
           value: _tab,
@@ -55,6 +55,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   ) {
     void edit([HeartTask? t]) => openHeartPage(context, TaskPage(childId: child.id, editing: t));
     return [
+      // 목록이 길어 맨 아래에 두면 찾기 어렵다.
+      PillButton('할 일 추가', dark: all.isNotEmpty, onPressed: edit),
       if (all.isEmpty)
         FoxNote(
           FoxFace.encourage,
@@ -81,7 +83,6 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
           style: lifeText(AppText.body, color: LifeColors.sub),
         ),
       ],
-      PillButton('할 일 추가', dark: all.isNotEmpty, onPressed: edit),
       if (graduated.isNotEmpty) _group(context, '졸업한 할 일 ${graduated.length}개', graduated, null),
     ];
   }
@@ -118,7 +119,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                           ),
                         ),
                         Text(
-                          [?t.timeLabel, if (onTap != null) weekdaysLabel(t.weekdays)].join(' · '),
+                          [
+                            ?t.timeLabel,
+                            // '매일'은 모든 줄에 붙어 눈에 걸리기만 한다.
+                            if (onTap != null && t.weekdays & 127 != 127) weekdaysLabel(t.weekdays),
+                          ].join(' · '),
                           style: lifeText(AppText.label, color: LifeColors.sub),
                         ),
                         if (onTap != null)

@@ -41,11 +41,7 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
   Widget build(BuildContext context) {
     final all = ref.watch(praiseCardsProvider(widget.childId));
     if (all.isEmpty) {
-      return const FoxNote(
-        FoxFace.normal,
-        '칭찬 카드가 오면 여기에 모여요',
-        body: '받은 카드는 언제든 다시 펼쳐 볼 수 있어요.',
-      );
+      return const FoxNote(FoxFace.normal, '칭찬 카드가 오면 여기에 모여요', body: '받은 카드는 언제든 다시 펼쳐 볼 수 있어요.');
     }
     final cards = all.where((n) => _power == null || n.power == _power).toList();
     return LifeCard(
@@ -57,10 +53,7 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
               const PixelIcon('praise_card', size: PixelSize.lg),
               const SizedBox(width: AppGap.sm),
               Expanded(
-                child: Text(
-                  '받은 칭찬 카드',
-                  style: lifeText(AppText.titleLg, weight: FontWeight.w800),
-                ),
+                child: Text('받은 칭찬 카드', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
               ),
               Text('${all.length}장', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
             ],
@@ -69,12 +62,11 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
           PowerPicker(
             value: _power,
             counts: {
-              for (final p in HeartPower.values)
-                p.no: all.where((n) => n.power == p.no).length,
+              for (final p in HeartPower.values) p.no: all.where((n) => n.power == p.no).length,
             },
             onChanged: (v) => setState(() => _power = v),
           ),
-          const SizedBox(height: AppGap.xs),
+          const SizedBox(height: AppGap.cozy),
           if (cards.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 12),
@@ -84,8 +76,9 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
                 style: lifeText(AppText.body, color: LifeColors.sub),
               ),
             ),
-          for (final n in cards.take(3)) PraiseLine(n),
-          if (cards.length > 3)
+          PraiseAlbum(cards.take(4).toList()),
+          if (cards.length > 4) ...[
+            const SizedBox(height: AppGap.cozy),
             PillButton(
               '${cards.length}장 모두 보기',
               small: true,
@@ -99,11 +92,13 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
                       HeartPower.of(_power)?.title ?? '받은 칭찬 카드',
                       style: lifeText(AppText.heading, weight: FontWeight.w800),
                     ),
-                    for (final n in cards.take(200)) PraiseLine(n),
+                    const SizedBox(height: AppGap.md),
+                    PraiseAlbum(cards.take(200).toList()),
                   ],
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
@@ -168,8 +163,7 @@ class _Blocks extends ConsumerWidget {
   }
 }
 
-DayMark markOf(DayView day) =>
-    markDay(tasks: day.tasks, doneTaskIds: day.done, rest: day.rest);
+DayMark markOf(DayView day) => markDay(tasks: day.tasks, doneTaskIds: day.done, rest: day.rest);
 
 /// 달력. 날짜를 누르면 그날 무엇을 했는지 나온다.
 class _MonthCard extends ConsumerStatefulWidget {
@@ -337,11 +331,7 @@ class WeekTable extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final monday = this.monday ?? mondayOf(today);
     final dates = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
-    final days =
-        ref
-            .watch(heartRangeProvider(weekRange(childId, monday)))
-            .valueOrNull ??
-        const {};
+    final days = ref.watch(heartRangeProvider(weekRange(childId, monday))).valueOrNull ?? const {};
     final titles = {
       for (final d in days.values)
         for (final t in d.basics) t.id: t.title,
@@ -352,10 +342,7 @@ class WeekTable extends ConsumerWidget {
       children: [
         SectionTitle(
           monday == mondayOf(today) ? '이번 주 점검표' : '지난주 점검표',
-          trailing: Text(
-            '해낸 날 $full일',
-            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
-          ),
+          trailing: Text('해낸 날 $full일', style: lifeText(AppText.bodyLg, weight: FontWeight.w800)),
         ),
         const SizedBox(height: AppGap.sm),
         LifeCard(
@@ -371,8 +358,7 @@ class WeekTable extends ConsumerWidget {
                       child: InkWell(
                         onTap: d.isAfter(today)
                             ? null
-                            : () =>
-                                  showHeartSheet(context, DaySheet(childId: childId, date: d)),
+                            : () => showHeartSheet(context, DaySheet(childId: childId, date: d)),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: Text(

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/data/app_database.dart';
+import 'package:son_allowance_app/data/heart_prompts.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
 import 'package:son_allowance_app/screens/heart/heart_shell.dart';
@@ -17,7 +18,7 @@ import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 import 'package:son_allowance_app/theme/app_theme.dart';
 
-/// 아이 '오늘'·'이야기', 부모 '칭찬하기'·'할 일 관리'를 일반 폰 크기(360×740)에서 써 본다.
+/// 아이 '오늘'·'이야기', 부모 '칭찬하기'·'할 일·소원'를 일반 폰 크기(360×740)에서 써 본다.
 ///
 /// 화면을 그림으로 보고 싶으면(윈도우): SHOT_DIR=<폴더> flutter test test/heart_screens_test.dart
 /// (그림은 나오지만, 테스트가 인터넷 글꼴을 못 받아 실패로 표시된다. 결과는 SHOT_DIR 없이 볼 것)
@@ -129,10 +130,10 @@ void main() {
 
   testWidgets('오늘: 다 채워져도 스크롤 없이 한 화면에 들어간다', (tester) async {
     await open(tester, AppSettings.childRole, seed: full);
-    for (final t in ['오늘', '기본 할 일', '0 / 4', '방 정리하기', '20:30', '사이좋게', '내 돈', '새 칭찬 카드 1장']) {
+    for (final t in ['오늘', '기본 할 일', '0 / 4', '방 정리하기', '20:30', '오늘의 도전', '사이', '내 돈', '새 칭찬 카드 1장']) {
       expect(find.text(t), findsWidgets, reason: t);
     }
-    expect(find.text('이번 주 1개'), findsOneWidget); // 마음 헤아리기 자랑
+    expect(find.text('1개'), findsOneWidget); // 마음 헤아리기 자랑
     await shot(tester, '1_today');
     expect(bodyScroll(tester).maxScrollExtent, 0);
     await finish(tester);
@@ -162,6 +163,15 @@ void main() {
     await open(tester, AppSettings.childRole, seed: full);
     await tester.tap(find.text('새 칭찬 카드 1장'));
     await settle(tester);
+    // 처음 여는 카드는 봉투부터. 봉투만 보고 닫으면 아직 새 카드다.
+    await shot(tester, '3_envelope');
+    expect(find.text('말 안 했는데 먼저 방을 정리했구나!'), findsNothing);
+    await tester.tapAt(const Offset(5, 5));
+    await settle(tester);
+    await tester.tap(find.text('새 칭찬 카드 1장'));
+    await settle(tester);
+    await tester.tap(find.text('열어 보기'));
+    await settle(tester);
     // 카드에 붙은 하트 수도 보여야 한다.
     expect(find.descendant(of: find.byType(Dialog), matching: find.text('7')), findsOneWidget);
     await shot(tester, '3_card');
@@ -173,10 +183,85 @@ void main() {
 
   testWidgets('마음 힘은 체크 대신 이야기로 이어진다', (tester) async {
     await open(tester, AppSettings.childRole, seed: full);
-    await tester.tap(find.text('도전하기'));
+    await tester.tap(find.text('도전'));
     await settle(tester);
     expect(find.text('이야기 남기기'), findsOneWidget);
     expect(find.byType(TickMark), findsNWidgets(4)); // 뒤에 있는 기본 할 일 넷뿐
+    await finish(tester);
+  });
+
+  testWidgets('오늘의 도전: 해 본 이야기를 남기면 들려줬어로 바뀐다', (tester) async {
+    final s = await open(tester, AppSettings.childRole, seed: full);
+    final (power, text) = pickOfDay(dailyChallenges, dayOf(DateTime.now()));
+    await tester.tap(find.text('해 봤어 ›'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '생각보다 쉬웠어');
+    await settle(tester);
+    await shot(tester, '1c_challenge');
+    await tester.tap(find.text('남기기'));
+    await settle(tester);
+    expect(find.text('들려줬어'), findsOneWidget);
+    final note = (await s.db.select(s.db.heartNotes).get()).singleWhere(
+      (n) => n.message.startsWith('생각보다'),
+    );
+    expect(note.power, power.no);
+    expect(splitChallenge(note.message), (text: '생각보다 쉬웠어', challenge: text));
+    expect(await s.balance('k'), 7); // 도전해도 하트가 저절로 생기지 않는다
+    await finish(tester);
+  });
+
+  testWidgets('이야기: 오늘의 질문에 기분과 함께 답하고, 고쳐도 그대로 남는다', (tester) async {
+    final s = await open(tester, AppSettings.childRole);
+    final question = pickOfDay(dailyQuestions, dayOf(DateTime.now()));
+    await tab(tester, '이야기');
+    await tester.tap(find.text('한 줄로 답하기 ›'));
+    await settle(tester);
+    await tester.tap(find.text('신나'));
+    await tester.enterText(find.byType(TextField), '축구할 때 웃었어');
+    await settle(tester);
+    await shot(tester, '5b_question');
+    await tester.tap(find.text('남기기'));
+    await settle(tester);
+    expect(find.text('답했어! 내일 새 질문이 와.'), findsOneWidget);
+    expect(find.text('축구할 때 웃었어'), findsOneWidget);
+    await tester.tap(find.text('축구할 때 웃었어'));
+    await settle(tester);
+    await tester.tap(find.text('고치기'));
+    await settle(tester);
+    await tester.tap(find.text('고마워'));
+    await settle(tester);
+    await tester.tap(find.text('고치기'));
+    await settle(tester);
+    final row = (await s.db.select(s.db.heartActivities).get()).single;
+    expect(row.title, '고마워 · $question');
+    expect(row.body, '축구할 때 웃었어');
+    await finish(tester);
+  });
+
+  testWidgets('이야기: 독서 기록에 별점을, 마음 일기에 기분만 남길 수 있다', (tester) async {
+    final s = await open(tester, AppSettings.childRole);
+    await tab(tester, '이야기');
+    await tester.tap(find.text('독서 기록'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, '어린 왕자');
+    await tester.tap(find.byTooltip('별 4개'));
+    await tester.enterText(find.byType(TextField).last, '여우가 나오는 장면');
+    await settle(tester);
+    await shot(tester, '5c_reading');
+    await tester.tap(find.text('남기기'));
+    await settle(tester);
+    await tester.tap(find.text('마음 일기'));
+    await settle(tester);
+    await tester.tap(find.text('피곤해'));
+    await settle(tester);
+    await tester.tap(find.text('남기기'));
+    await settle(tester);
+    expect(find.text('어린 왕자 ★★★★☆ · 여우가 나오는 장면'), findsOneWidget);
+    expect(find.text('오늘 기분은 피곤해'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2)); // 아래 알림이 사라진 뒤
+    await settle(tester);
+    await shot(tester, '4b_story');
+    expect(await s.db.select(s.db.heartActivities).get(), hasLength(2));
     await finish(tester);
   });
 
@@ -187,6 +272,13 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('Today I …'));
     await settle(tester);
+    final (word, _) = pickOfDay(dailyWords, DateTime.now()).first;
+    await tester.tap(find.text(word));
+    await settle(tester);
+    expect(find.text('Today I $word '), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Today I learned the word "$word".');
+    await settle(tester);
+    expect(find.byIcon(Icons.check_circle), findsOneWidget); // 쓴 단어에 체크
     await shot(tester, '5_write');
     await tester.enterText(find.byType(TextField), 'Today I made a cake.');
     await settle(tester);
@@ -222,8 +314,17 @@ void main() {
     await settle(tester);
     await tester.tap(find.widgetWithText(PillButton, '칭찬하기'));
     await settle(tester);
+    // 첫마디만으로는 보낼 수 없다(말이 끊긴 카드가 된다)
+    await tester.tap(find.text('말 안 했는데 먼저 …'));
+    await settle(tester);
+    expect(
+      tester.widget<PillButton>(find.widgetWithText(PillButton, '카드 보내기')).onPressed,
+      isNull,
+    );
     await tester.enterText(find.byType(TextField), '고마움을 알아챘구나');
     await settle(tester);
+    // 하트 고르는 칸까지 스크롤 없이 보인다
+    expect(bodyScroll(tester).maxScrollExtent, 0);
     await tester.tap(find.text('5개'));
     await settle(tester);
     await shot(tester, '7_compose');
@@ -250,9 +351,9 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('할 일 관리: 한 번에 넣고, 하나 추가한다', (tester) async {
+  testWidgets('할 일·소원: 한 번에 넣고, 하나 추가한다', (tester) async {
     final s = await open(tester, '엄마');
-    await tab(tester, '할 일 관리');
+    await tab(tester, '할 일·소원');
     await tester.tap(find.text('한 번에 넣기'));
     await settle(tester);
     expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length));
@@ -295,6 +396,7 @@ void main() {
     expect(find.text('5장'), findsOneWidget);
     expect(find.text('5장 모두 보기'), findsOneWidget);
     await shot(tester, 'a_record');
+    await tester.ensureVisible(find.text('마음 헤아리기'));
     await tester.tap(find.text('마음 헤아리기'));
     await settle(tester);
     expect(find.text('칭찬 2번'), findsOneWidget);
@@ -449,7 +551,7 @@ void main() {
 
   testWidgets('부모: 소원을 한 번에 넣고, 하나 추가한다', (tester) async {
     final s = await open(tester, '엄마');
-    await tab(tester, '할 일 관리');
+    await tab(tester, '할 일·소원');
     await tester.tap(find.text('소원'));
     await settle(tester);
     await tester.tap(find.text('소원 한 번에 넣기'));
@@ -482,6 +584,13 @@ void main() {
       await open(tester, AppSettings.childRole, seed: full, size: size);
       await shot(tester, 'x_${size.width.toInt()}_$scale');
       await tab(tester, '이야기');
+      for (final kind in ['영어 일기', '독서 기록', '마음 일기']) {
+        await tester.tap(find.text(kind));
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: '$kind $size $scale');
+        await tester.binding.handlePopRoute();
+        await settle(tester);
+      }
       await finish(tester);
       await open(tester, AppSettings.childRole, seed: history, size: size);
       await tab(tester, '내 기록');
@@ -489,12 +598,37 @@ void main() {
       await tab(tester, '하트 가게');
       await finish(tester);
       await open(tester, '엄마', seed: full, size: size);
-      await tab(tester, '할 일 관리');
+      await tab(tester, '할 일·소원');
       await tester.tap(find.text('소원'));
       await settle(tester);
       await tab(tester, '가족회의');
       await finish(tester);
     }
+  });
+
+  group('날마다 바뀌는 글', () {
+    test('같은 날은 같고, 다음 날은 다르고, 힘이 날마다 바뀐다', () {
+      final d = DateTime(2026, 12, 22);
+      expect(pickOfDay(dailyQuestions, d), pickOfDay(dailyQuestions, DateTime(2026, 12, 22, 23)));
+      for (var i = 0; i < 60; i++) {
+        final a = DateTime(2026, 12, 1 + i), b = DateTime(2026, 12, 2 + i);
+        expect(pickOfDay(dailyQuestions, a), isNot(pickOfDay(dailyQuestions, b)));
+        expect(pickOfDay(dailyChallenges, a).$1, isNot(pickOfDay(dailyChallenges, b).$1));
+      }
+      expect(dailyQuestions.toSet(), hasLength(dailyQuestions.length));
+    });
+
+    test('기분·질문·별점·도전을 합쳤다가 그대로 나눈다', () {
+      expect(splitMindTitle(mindTitle('신나', 'A · B?')), (mood: '신나', question: 'A · B?'));
+      expect(splitMindTitle(mindTitle(null, '뭐야?')), (mood: null, question: '뭐야?'));
+      expect(splitMindTitle(mindTitle('화나', null)), (mood: '화나', question: null));
+      expect(splitMindTitle(null), (mood: null, question: null));
+      for (var i = 0; i <= 5; i++) {
+        expect(splitBookTitle(bookTitle('어린 왕자', i)), (book: '어린 왕자', stars: i));
+      }
+      expect(splitBookTitle(bookTitle('', 3)), (book: '', stars: 3));
+      expect(splitChallenge('그냥 글'), (text: '그냥 글', challenge: null));
+    });
   });
 
   group('데이터', () {

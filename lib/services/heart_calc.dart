@@ -27,15 +27,18 @@ class HeartRules {
 /// 여섯 가지 힘. 마음 셋([byStory])은 체크하지 않고 이야기·칭찬 개수만 보여 준다
 /// (마음이 숙제가 되지 않게. PLAN 1-1장).
 enum HeartPower {
-  self(1, '스스로', '스스로 하기', 'power_1_self'),
-  first(2, '할 일 먼저', '할 일 먼저 하기', 'power_2_first'),
-  others(3, '마음 헤아리기', '다른 사람 입장에서 생각하기', 'power_3_others', byStory: true),
-  challenge(4, '도전하기', '포기하지 않고 도전하기', 'power_4_challenge', byStory: true),
-  health(5, '튼튼하게', '건강하게 자라기', 'power_5_health'),
-  siblings(6, '사이좋게', '오빠 동생 사이좋게', 'power_6_siblings', byStory: true);
+  self(1, '스스로', '스스로', '스스로 하기', 'power_1_self'),
+  first(2, '먼저', '할 일 먼저', '할 일 먼저 하기', 'power_2_first'),
+  others(3, '마음', '마음 헤아리기', '다른 사람 입장에서 생각하기', 'power_3_others', byStory: true),
+  challenge(4, '도전', '도전하기', '포기하지 않고 도전하기', 'power_4_challenge', byStory: true),
+  health(5, '튼튼', '튼튼하게', '건강하게 자라기', 'power_5_health'),
+  siblings(6, '사이', '사이좋게', '오빠 동생 사이좋게', 'power_6_siblings', byStory: true);
 
-  const HeartPower(this.no, this.label, this.title, this.icon, {this.byStory = false});
+  const HeartPower(this.no, this.short, this.label, this.title, this.icon, {this.byStory = false});
   final int no;
+
+  /// 한 줄에 여섯을 놓을 때 쓰는 짧은 이름
+  final String short;
   final String label;
   final String title;
   final String icon;
