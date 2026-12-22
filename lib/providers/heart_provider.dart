@@ -38,14 +38,20 @@ final heartBalanceProvider = StreamProvider.family<int, String>((ref, childId) {
       .watchSingle();
 });
 
-/// 원장 id → 하트 수(칭찬 카드에 붙은 하트를 보여 줄 때)
-final heartAmountsProvider = StreamProvider.family<Map<String, int>, String>((ref, childId) {
+/// 하트가 오간 내역. 새것부터.
+final heartLedgerProvider = StreamProvider.family<List<HeartLedgerEntry>, String>((ref, childId) {
   final db = ref.watch(databaseProvider);
   return (db.select(db.heartLedger)
-        ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull()))
-      .watch()
-      .map((rows) => {for (final r in rows) r.id: r.amount});
+        ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull())
+        ..orderBy([(t) => OrderingTerm.desc(t.date)]))
+      .watch();
 });
+
+/// 원장 id → 하트 수(칭찬 카드에 붙은 하트를 보여 줄 때)
+final heartAmountsProvider = Provider.family<AsyncValue<Map<String, int>>, String>((ref, childId) =>
+    ref
+        .watch(heartLedgerProvider(childId))
+        .whenData((rows) => {for (final r in rows) r.id: r.amount}));
 
 /// 지워지지 않은 할 일 전부(졸업한 것 포함)
 final heartTasksProvider = StreamProvider.family<List<HeartTask>, String>((ref, childId) {
@@ -253,3 +259,112 @@ final newCardsProvider = Provider.family<List<HeartNote>, String>((ref, childId)
       .reversed
       .toList();
 });
+
+// ---------------- 내 기록 ----------------
+
+/// [from]부터 [to] 전날까지 하루하루의 모습. 앞으로 올 날은 없다.
+typedef DayRange = ({String childId, DateTime from, DateTime to});
+
+final heartRangeProvider = StreamProvider.autoDispose.family<Map<DateTime, DayView>, DayRange>((ref, k) {
+  final db = ref.watch(databaseProvider);
+  final today = ref.watch(todayProvider);
+  final tasks = ref.watch(heartTasksProvider(k.childId)).valueOrNull ?? const <HeartTask>[];
+  final days = db.select(db.heartDays)
+    ..where((t) =>
+        t.childId.equals(k.childId) &
+        t.deletedAt.isNull() &
+        t.date.isBiggerOrEqualValue(k.from) &
+        t.date.isSmallerThanValue(k.to));
+  final checks = db.select(db.heartChecks)
+    ..where((t) =>
+        t.childId.equals(k.childId) &
+        t.deletedAt.isNull() &
+        t.date.isBiggerOrEqualValue(k.from) &
+        t.date.isSmallerThanValue(k.to));
+
+  // 두 표 중 하나만 바뀌어도 함께 다시 읽는다.
+  Future<Map<DateTime, DayView>> load() async {
+    final rows = {for (final d in await days.get()) dayOf(d.date): d};
+    final done = <DateTime, Set<String>>{};
+    for (final c in await checks.get()) {
+      done.putIfAbsent(dayOf(c.date), () => {}).add(c.taskId);
+    }
+    final out = <DateTime, DayView>{};
+    for (var d = dayOf(k.from);
+        d.isBefore(k.to) && !d.isAfter(today);
+        d = DateTime(d.year, d.month, d.day + 1)) {
+      final row = rows[d];
+      final marks = done[d] ?? const <String>{};
+      out[d] = DayView(
+        HeartService.viewTasks(date: d, today: today, tasks: tasks, day: row, done: marks),
+        marks,
+        row?.rest ?? false,
+      );
+    }
+    return out;
+  }
+
+  return (() async* {
+    yield await load();
+    yield* db
+        .tableUpdates(TableUpdateQuery.onAllTables([db.heartDays, db.heartChecks]))
+        .asyncMap((_) => load());
+  })();
+});
+
+// ---------------- 하트 가게 ----------------
+
+/// 이 아이가 고를 수 있는 소원(가족 공통 + 이 아이 것). 싼 것부터.
+final wishesProvider = StreamProvider.family<List<Wish>, String>((ref, childId) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.wishes)
+        ..where((t) =>
+            t.deletedAt.isNull() &
+            t.enabled.equals(true) &
+            (t.childId.isNull() | t.childId.equals(childId)))
+        ..orderBy([(t) => OrderingTerm.asc(t.price), (t) => OrderingTerm.asc(t.sortOrder)]))
+      .watch();
+});
+
+/// 소원 신청. 새것부터.
+final wishOrdersProvider = StreamProvider.family<List<WishOrder>, String>((ref, childId) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.wishOrders)
+        ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull())
+        ..orderBy([(t) => OrderingTerm.desc(t.requestedAt)]))
+      .watch();
+});
+
+final waitingWishesProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>
+    (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+        .where((o) => o.status == 'requested')
+        .toList());
+
+/// 부모가 들어줬는데 아이가 아직 축하를 못 본 소원(최근 2주)
+final grantedWishesProvider = Provider.family<List<WishOrder>, String>((ref, childId) {
+  final from = ref.watch(todayProvider).subtract(const Duration(days: 14));
+  final opened = ref.watch(openedCardsProvider);
+  return (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+      .where((o) =>
+          o.status == 'done' &&
+          !opened.contains(o.id) &&
+          !(o.decidedAt ?? o.requestedAt).isBefore(from))
+      .toList();
+});
+
+/// 모으는 소원 하나(이 폰에만 저장). 값은 소원 id.
+class WishGoalNotifier extends FamilyNotifier<String?, String> {
+  String get _key => 'heartGoal_$arg';
+
+  @override
+  String? build(String arg) => ref.watch(sharedPreferencesProvider).getString(_key);
+
+  void pick(String? wishId) {
+    state = wishId;
+    final prefs = ref.read(sharedPreferencesProvider);
+    wishId == null ? prefs.remove(_key) : prefs.setString(_key, wishId);
+  }
+}
+
+final wishGoalProvider =
+    NotifierProvider.family<WishGoalNotifier, String?, String>(WishGoalNotifier.new);

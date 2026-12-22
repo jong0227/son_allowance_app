@@ -258,10 +258,19 @@ class HeartBody extends StatelessWidget {
 
 /// 여섯 가지 힘 고르기(하나, 다시 누르면 풀림)
 class PowerPicker extends StatelessWidget {
-  const PowerPicker({super.key, required this.value, required this.onChanged, this.options});
+  const PowerPicker({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.options,
+    this.counts,
+  });
   final int? value;
   final ValueChanged<int?> onChanged;
   final List<HeartPower>? options;
+
+  /// 힘 번호 → 개수. 주면 이름 옆에 보여 준다.
+  final Map<int, int>? counts;
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +318,11 @@ class PowerPicker extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: lifeText(AppText.label, weight: FontWeight.w700),
                 ),
+                if (counts != null)
+                  Text(
+                    '${counts![p.no] ?? 0}장',
+                    style: lifeText(AppText.label, color: LifeColors.sub),
+                  ),
               ],
             ),
           ),
@@ -317,6 +331,70 @@ class PowerPicker extends StatelessWidget {
     );
   }
 }
+
+/// 화면 안의 작은 탭. 고른 칸이 검정.
+class HeartTabs extends StatelessWidget {
+  const HeartTabs({super.key, required this.labels, required this.value, required this.onChanged});
+  final List<String> labels;
+  final int value;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) => LifeCard(
+    padding: const EdgeInsets.all(AppGap.xs),
+    child: Row(
+      children: [
+        for (final (i, t) in labels.indexed)
+          Expanded(
+            child: Semantics(
+              selected: i == value,
+              button: true,
+              child: LifeCard(
+                radius: AppRadius.md,
+                color: i == value ? LifeColors.ink : Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                onTap: () => onChanged(i),
+                child: Text(
+                  t,
+                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: lifeText(
+                    AppText.body,
+                    weight: FontWeight.w800,
+                    color: i == value ? Colors.white : LifeColors.sub,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+Future<bool> heartConfirm(
+  BuildContext context,
+  String title,
+  String body,
+  String yes, {
+  String no = '취소',
+}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => Theme(
+        data: heartTheme,
+        child: AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(no)),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
+          ],
+        ),
+      ),
+    ) ??
+    false;
 
 /// 글을 쓰는 전체 화면. 쓰던 글이 있으면 실수로 닫히지 않게 한 번 묻는다.
 class HeartFormPage extends StatelessWidget {

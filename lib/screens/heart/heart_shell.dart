@@ -11,6 +11,8 @@ import '../life_shell.dart';
 import '../settings_screen.dart';
 import 'heart_widgets.dart';
 import 'praise_screen.dart';
+import 'record_screen.dart';
+import 'shop_screen.dart';
 import 'story_screen.dart';
 import 'tasks_screen.dart';
 import 'today_screen.dart';
@@ -31,7 +33,7 @@ class _Tab {
 }
 
 /// 하트 모드 껍데기. 아이와 부모의 아래 메뉴가 다르다(PLAN 3장).
-/// 내 기록·하트 가게·가족회의는 다음 작업에서 채운다.
+/// 가족회의는 다음 작업에서 채운다.
 class HeartShell extends ConsumerStatefulWidget {
   const HeartShell({super.key, required this.child, this.active = true});
   final Child child;
@@ -127,7 +129,9 @@ class _HeartShellState extends ConsumerState<HeartShell> {
                 key: ValueKey('${child.id}/$isChild/$index'),
                 child: switch ((isChild, index)) {
                   (true, 0) => TodayScreen(child: child),
+                  (true, 1) => RecordScreen(child: child),
                   (true, heartStoryTab) => StoryScreen(child: child),
+                  (true, 3) => ShopScreen(child: child),
                   (false, 0) => PraiseScreen(child: child),
                   (false, 1) => TasksScreen(child: child),
                   _ => HeartBody(

@@ -10,6 +10,7 @@ import '../../widgets/life_art.dart';
 import '../life_shell.dart';
 import 'heart_shell.dart';
 import 'heart_widgets.dart';
+import 'shop_screen.dart';
 import 'story_screen.dart';
 
 /// 아이 '오늘'. 일반 폰(360×740)에서 스크롤 없이 다 보여야 한다(DESIGN-BRIEF 2-1).
@@ -126,7 +127,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
+  /// 이루어진 소원이 있으면 그것부터(자리는 하나라 화면이 길어지지 않는다).
   Widget _praise() {
+    final granted = ref.watch(grantedWishesProvider(_id)).firstOrNull;
+    if (granted != null) return GrantedWishCard(granted);
     final fresh = ref.watch(newCardsProvider(_id));
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
     final (top, bottom) = latest == null

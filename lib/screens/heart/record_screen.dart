@@ -1,0 +1,376 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/app_database.dart';
+import '../../providers/heart_provider.dart';
+import '../../services/heart_calc.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/life_art.dart';
+import 'heart_widgets.dart';
+
+/// 아이 '내 기록': 칭찬 모음 → 이번 달 → 이번 주 점검표.
+/// '가장 많이 빠진 할 일'은 여기 없다. 가족회의에서만 본다(PLAN 1-1장).
+class RecordScreen extends StatelessWidget {
+  const RecordScreen({super.key, required this.child});
+  final Child child;
+
+  @override
+  Widget build(BuildContext context) => HeartBody(
+    children: [
+      Text('내 기록', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
+      _PraiseBook(childId: child.id),
+      _MonthCard(childId: child.id),
+      WeekTable(childId: child.id),
+    ],
+  );
+}
+
+/// 받은 칭찬 카드를 힘별로 모아 본다.
+class _PraiseBook extends ConsumerStatefulWidget {
+  const _PraiseBook({required this.childId});
+  final String childId;
+
+  @override
+  ConsumerState<_PraiseBook> createState() => _PraiseBookState();
+}
+
+class _PraiseBookState extends ConsumerState<_PraiseBook> {
+  int? _power;
+
+  @override
+  Widget build(BuildContext context) {
+    final all = ref.watch(praiseCardsProvider(widget.childId));
+    if (all.isEmpty) {
+      return const FoxNote(
+        FoxFace.normal,
+        '칭찬 카드가 오면 여기에 모여요',
+        body: '받은 카드는 언제든 다시 펼쳐 볼 수 있어요.',
+      );
+    }
+    final cards = all.where((n) => _power == null || n.power == _power).toList();
+    return LifeCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const PixelIcon('praise_card', size: PixelSize.lg),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: Text(
+                  '받은 칭찬 카드',
+                  style: lifeText(AppText.titleLg, weight: FontWeight.w800),
+                ),
+              ),
+              Text('${all.length}장', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: AppGap.cozy),
+          PowerPicker(
+            value: _power,
+            counts: {
+              for (final p in HeartPower.values)
+                p.no: all.where((n) => n.power == p.no).length,
+            },
+            onChanged: (v) => setState(() => _power = v),
+          ),
+          const SizedBox(height: AppGap.xs),
+          if (cards.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                '이 힘으로 받은 카드는 아직 없어요.',
+                textAlign: TextAlign.center,
+                style: lifeText(AppText.body, color: LifeColors.sub),
+              ),
+            ),
+          for (final n in cards.take(3)) PraiseLine(n),
+          if (cards.length > 3)
+            PillButton(
+              '${cards.length}장 모두 보기',
+              small: true,
+              dark: false,
+              onPressed: () => showHeartSheet(
+                context,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      HeartPower.of(_power)?.title ?? '받은 칭찬 카드',
+                      style: lifeText(AppText.heading, weight: FontWeight.w800),
+                    ),
+                    for (final n in cards.take(200)) PraiseLine(n),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+DayMark markOf(DayView day) =>
+    markDay(tasks: day.tasks, doneTaskIds: day.done, rest: day.rest);
+
+/// 달력. 날짜를 누르면 그날 무엇을 했는지 나온다.
+class _MonthCard extends ConsumerStatefulWidget {
+  const _MonthCard({required this.childId});
+  final String childId;
+
+  @override
+  ConsumerState<_MonthCard> createState() => _MonthCardState();
+}
+
+class _MonthCardState extends ConsumerState<_MonthCard> {
+  /// 이번 달에서 몇 달 뒤로 갔는지
+  int _back = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = ref.watch(todayProvider);
+    final first = DateTime(today.year, today.month - _back);
+    final next = DateTime(first.year, first.month + 1);
+    final days =
+        ref
+            .watch(heartRangeProvider((childId: widget.childId, from: first, to: next)))
+            .valueOrNull ??
+        const {};
+    final full = days.values.where((d) => markOf(d) == DayMark.full).length;
+    final count = DateTime(next.year, next.month, 0).day;
+    final lead = first.weekday - 1;
+    final rows = ((lead + count) / 7).ceil();
+    return LifeCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                tooltip: '지난달',
+                onPressed: () => setState(() => _back++),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Text(
+                first.year == today.year ? '${first.month}월' : '${first.year}년 ${first.month}월',
+                style: lifeText(AppText.titleLg, weight: FontWeight.w800),
+              ),
+              IconButton(
+                tooltip: '다음 달',
+                onPressed: _back == 0 ? null : () => setState(() => _back--),
+                icon: const Icon(Icons.chevron_right),
+              ),
+              Expanded(
+                child: Text(
+                  '해낸 날 $full일',
+                  textAlign: TextAlign.end,
+                  style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              for (final w in weekdayNames)
+                Expanded(
+                  child: Text(
+                    w,
+                    textAlign: TextAlign.center,
+                    style: lifeText(AppText.label, color: LifeColors.sub),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppGap.xs),
+          for (var r = 0; r < rows; r++)
+            Row(
+              children: [
+                for (var i = r * 7 - lead + 1; i <= r * 7 - lead + 7; i++)
+                  Expanded(
+                    child: i < 1 || i > count
+                        ? const SizedBox.shrink()
+                        : _cell(DateTime(first.year, first.month, i), days),
+                  ),
+              ],
+            ),
+          const SizedBox(height: AppGap.sm),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: AppGap.md,
+            children: [
+              for (final (mark, name) in const [
+                (DayMark.full, '다 함'),
+                (DayMark.partial, '일부 함'),
+                (DayMark.none, '안 함'),
+                (DayMark.rest, '쉼'),
+              ])
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: _fill(mark),
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                      ),
+                    ),
+                    const SizedBox(width: AppGap.xs),
+                    Text(name, style: lifeText(AppText.label, color: LifeColors.sub)),
+                  ],
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 안 한 날도 빨간색으로 혼내지 않는다. 그냥 회색이다.
+  static Color _fill(DayMark? mark) => switch (mark) {
+    DayMark.full => LifeColors.fire,
+    DayMark.partial => const Color(0xFFFFDDBE),
+    DayMark.none => LifeColors.line,
+    DayMark.rest => const Color(0xFFD5CEF3),
+    _ => Colors.transparent,
+  };
+
+  Widget _cell(DateTime date, Map<DateTime, DayView> days) {
+    final day = days[date];
+    final mark = day == null ? null : markOf(day);
+    return Padding(
+      padding: const EdgeInsets.all(AppGap.xxs),
+      child: Material(
+        color: _fill(mark),
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: day == null
+              ? null
+              : () => showHeartSheet(context, DaySheet(childId: widget.childId, date: date)),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              '${date.day}',
+              textAlign: TextAlign.center,
+              style: lifeText(
+                AppText.body,
+                weight: FontWeight.w700,
+                color: day == null ? const Color(0xFFA9ABBC) : LifeColors.ink,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 이번 주 요일별 점검표(기본 할 일). 요일을 누르면 그날의 모든 할 일이 나온다.
+class WeekTable extends ConsumerWidget {
+  const WeekTable({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider);
+    final monday = mondayOf(today);
+    final dates = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
+    final days =
+        ref
+            .watch(
+              heartRangeProvider((
+                childId: childId,
+                from: monday,
+                to: DateTime(monday.year, monday.month, monday.day + 7),
+              )),
+            )
+            .valueOrNull ??
+        const {};
+    final titles = {
+      for (final d in days.values)
+        for (final t in d.basics) t.id: t.title,
+    };
+    final full = days.values.where((d) => markOf(d) == DayMark.full).length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          '이번 주 점검표',
+          trailing: Text(
+            '해낸 날 $full일',
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: AppGap.sm),
+        LifeCard(
+          padding: const EdgeInsets.fromLTRB(12, 4, 6, 8),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(child: SizedBox.shrink()),
+                  for (final d in dates)
+                    SizedBox(
+                      width: 30,
+                      child: InkWell(
+                        onTap: d.isAfter(today)
+                            ? null
+                            : () =>
+                                  showHeartSheet(context, DaySheet(childId: childId, date: d)),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Text(
+                            weekdayOf(d),
+                            textAlign: TextAlign.center,
+                            style: lifeText(
+                              AppText.body,
+                              weight: FontWeight.w800,
+                              color: d == today ? LifeColors.lav : LifeColors.sub,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              if (titles.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Text(
+                    '이번 주 기본 할 일이 아직 없어요.',
+                    style: lifeText(AppText.body, color: LifeColors.sub),
+                  ),
+                ),
+              for (final MapEntry(key: id, value: title) in titles.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: lifeText(AppText.body, height: 1.3),
+                        ),
+                      ),
+                      for (final d in dates)
+                        SizedBox(width: 30, child: Center(child: _mark(days[d], id))),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _mark(DayView? day, String id) {
+    if (day == null || !day.tasks.any((t) => t.id == id)) return const SizedBox.shrink();
+    if (day.rest) return Text('쉼', style: lifeText(AppText.caption, color: LifeColors.lav));
+    return day.done.contains(id)
+        ? const Icon(Icons.check_circle, size: 18, color: LifeColors.fire, semanticLabel: '했음')
+        : Text('–', style: lifeText(AppText.bodyLg, color: LifeColors.sub));
+  }
+}

@@ -13,6 +13,9 @@ class HeartRules {
   /// (두 부모가 비슷한 속도로 주게). 소원 가격표의 50 = 일주일에 맞춘 값.
   static const weeklyGuide = 50;
 
+  /// 소원 가격은 이 여섯 칸만 쓴다(PLAN 2장).
+  static const wishPrices = [10, 25, 50, 100, 200, 500];
+
   /// 아이는 그날 체크를 다음 날 이 시각까지 고칠 수 있다(자기 전에 깜빡한 것).
   /// 그 뒤로는 부모만 고친다.
   static const childEditUntilHour = 6;

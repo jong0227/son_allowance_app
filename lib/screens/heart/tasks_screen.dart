@@ -8,56 +8,82 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 import 'praise_screen.dart';
+import 'shop_screen.dart';
 
-/// 부모 '할 일 관리'
-class TasksScreen extends ConsumerWidget {
+/// 부모 '할 일 관리': 할 일 | 소원
+class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key, required this.child});
   final Child child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TasksScreen> createState() => _TasksScreenState();
+}
+
+class _TasksScreenState extends ConsumerState<TasksScreen> {
+  int _tab = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = widget.child;
     final all = ref.watch(heartTasksProvider(child.id)).valueOrNull;
     if (all == null) return const SizedBox.shrink();
     final live = all.where((t) => t.graduatedAt == null).toList();
     final graduated = all.where((t) => t.graduatedAt != null).toList();
-    final ready = ref.watch(graduationCandidatesProvider(child.id)).valueOrNull ?? const [];
-    void edit([HeartTask? t]) => openHeartPage(context, TaskPage(childId: child.id, editing: t));
+    final ready =
+        ref.watch(graduationCandidatesProvider(child.id)).valueOrNull ?? const <HeartTask>[];
 
     return HeartBody(
       gap: AppGap.md,
       children: [
         HeartParentHeader(title: '할 일 관리', child: child),
-        if (all.isEmpty)
-          FoxNote(
-            FoxFace.encourage,
-            '기본 할 일을 넣고 시작할까요?',
-            body: '밥, 가방, 방 정리, 양치 등 ${HeartService.starters.length}가지예요.\n넣은 뒤에 고치거나 지울 수 있어요.',
-            action: PillButton(
-              '한 번에 넣기',
-              onPressed: () =>
-                  ref.read(heartServiceProvider).addStarters(child.id, by: editorName(ref)),
-            ),
-          ),
-        for (final t in ready) _Graduate(task: t),
-        if (live.isNotEmpty) ...[
-          _group(context, '기본 할 일', live.where((t) => t.taskGroup != 'power').toList(), edit),
-          for (final p in HeartPower.values.where((p) => !p.byStory))
-            _group(
-              context,
-              p.title,
-              live.where((t) => t.taskGroup == 'power' && t.power == p.no).toList(),
-              edit,
-            ),
-          Text(
-            '마음 헤아리기 · 도전하기 · 사이좋게는 할 일로 체크하지 않아요. 이야기와 칭찬으로 남겨요.',
-            style: lifeText(AppText.body, color: LifeColors.sub),
-          ),
-        ],
-        PillButton('할 일 추가', dark: all.isNotEmpty, onPressed: edit),
-        if (graduated.isNotEmpty)
-          _group(context, '졸업한 할 일 ${graduated.length}개', graduated, null),
+        HeartTabs(
+          labels: const ['할 일', '소원'],
+          value: _tab,
+          onChanged: (i) => setState(() => _tab = i),
+        ),
+        if (_tab == 1) WishManage(child: child) else ..._tasks(child, all, live, graduated, ready),
       ],
     );
+  }
+
+  List<Widget> _tasks(
+    Child child,
+    List<HeartTask> all,
+    List<HeartTask> live,
+    List<HeartTask> graduated,
+    List<HeartTask> ready,
+  ) {
+    void edit([HeartTask? t]) => openHeartPage(context, TaskPage(childId: child.id, editing: t));
+    return [
+      if (all.isEmpty)
+        FoxNote(
+          FoxFace.encourage,
+          '기본 할 일을 넣고 시작할까요?',
+          body: '밥, 가방, 방 정리, 양치 등 ${HeartService.starters.length}가지예요.\n넣은 뒤에 고치거나 지울 수 있어요.',
+          action: PillButton(
+            '한 번에 넣기',
+            onPressed: () =>
+                ref.read(heartServiceProvider).addStarters(child.id, by: editorName(ref)),
+          ),
+        ),
+      for (final t in ready) _Graduate(task: t),
+      if (live.isNotEmpty) ...[
+        _group(context, '기본 할 일', live.where((t) => t.taskGroup != 'power').toList(), edit),
+        for (final p in HeartPower.values.where((p) => !p.byStory))
+          _group(
+            context,
+            p.title,
+            live.where((t) => t.taskGroup == 'power' && t.power == p.no).toList(),
+            edit,
+          ),
+        Text(
+          '마음 헤아리기 · 도전하기 · 사이좋게는 할 일로 체크하지 않아요. 이야기와 칭찬으로 남겨요.',
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+      ],
+      PillButton('할 일 추가', dark: all.isNotEmpty, onPressed: edit),
+      if (graduated.isNotEmpty) _group(context, '졸업한 할 일 ${graduated.length}개', graduated, null),
+    ];
   }
 
   Widget _group(
@@ -143,25 +169,8 @@ class _Graduate extends ConsumerWidget {
   );
 }
 
-Future<bool> _confirm(BuildContext context, String title, String body, String yes) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (c) => Theme(
-        data: heartTheme,
-        child: AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
-            TextButton(onPressed: () => Navigator.pop(c, true), child: Text(yes)),
-          ],
-        ),
-      ),
-    ) ??
-    false;
-
 Future<bool> graduate(BuildContext context, WidgetRef ref, HeartTask task) async {
-  final yes = await _confirm(
+  final yes = await heartConfirm(
     context,
     '‘${task.title}’ 졸업',
     '매일 목록에서 빠지고, 아이에게 축하 카드가 가요.',
@@ -244,7 +253,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
   }
 
   Future<void> _delete() async {
-    final yes = await _confirm(
+    final yes = await heartConfirm(
       context,
       '할 일을 지울까요?',
       '앞으로 목록에 나오지 않아요. 지난 기록은 그대로 남아요.',
@@ -321,9 +330,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
         if (editing != null)
           Row(
             children: [
-              Expanded(
-                child: PillButton('지우기', small: true, dark: false, onPressed: _delete),
-              ),
+              Expanded(child: PillButton('지우기', small: true, dark: false, onPressed: _delete)),
               const SizedBox(width: AppGap.sm),
               Expanded(
                 child: PillButton(

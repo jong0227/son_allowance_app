@@ -8,6 +8,7 @@ import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
+import 'shop_screen.dart';
 import 'story_screen.dart';
 import 'tasks_screen.dart';
 
@@ -33,6 +34,7 @@ class PraiseScreen extends ConsumerWidget {
           '칭찬 카드 쓰기',
           onPressed: () => openHeartPage(context, PraisePage(childId: child.id)),
         ),
+        for (final o in ref.watch(waitingWishesProvider(child.id))) _WishRequest(order: o),
         _DayRecord(childId: child.id, date: today, label: '오늘'),
         _DayRecord(childId: child.id, date: yesterday, label: '어제'),
         if (waiting.isNotEmpty) ...[
@@ -82,6 +84,79 @@ class PraiseScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 아이가 신청한 소원. 하트는 신청할 때 이미 빠져 있다.
+class _WishRequest extends ConsumerWidget {
+  const _WishRequest({required this.order});
+  final WishOrder order;
+
+  Future<void> _decide(BuildContext context, WidgetRef ref, bool grant) async {
+    final yes = grant
+        ? await heartConfirm(
+            context,
+            '‘${order.titleAtOrder}’ 들어줬나요?',
+            '소원을 실제로 들어준 뒤에 눌러 주세요. 아이 폰에 축하가 나와요.',
+            '들어줬어요',
+          )
+        : await heartConfirm(
+            context,
+            '다음에 할까요?',
+            '하트 ${order.priceAtOrder}개가 아이에게 돌아가요. 왜 어려운지 직접 이야기해 주세요.',
+            '하트 돌려주기',
+          );
+    if (!yes || !context.mounted) return;
+    final service = ref.read(heartServiceProvider);
+    final by = editorName(ref);
+    await heartTry(
+      context,
+      () => grant ? service.fulfillWish(order.id, by: by) : service.rejectWish(order.id, by: by),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => LifeCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const PixelIcon('wish_gift', size: PixelSize.lg),
+            const SizedBox(width: AppGap.cozy),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '소원 신청',
+                    style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
+                  ),
+                  OrderText(order),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppGap.cozy),
+        Row(
+          children: [
+            Expanded(
+              child: PillButton(
+                '다음에',
+                small: true,
+                dark: false,
+                onPressed: () => _decide(context, ref, false),
+              ),
+            ),
+            const SizedBox(width: AppGap.sm),
+            Expanded(
+              child: PillButton('들어줬어요', small: true, onPressed: () => _decide(context, ref, true)),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 /// 부모 화면 제목 + 아이 고르기(하트 모드를 켠 아이가 둘 이상일 때만)
@@ -183,11 +258,7 @@ class _DayRecord extends ConsumerWidget {
                 if (seen != null)
                   Text(
                     '${seen.author}가 봤어요',
-                    style: lifeText(
-                      AppText.body,
-                      weight: FontWeight.w800,
-                      color: LifeColors.lav,
-                    ),
+                    style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
                   )
                 else
                   PillButton(
@@ -217,9 +288,8 @@ class _Waiting extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = story;
     final power = HeartPower.of(s.power);
-    Future<void> seen([String reply = '']) => ref
-        .read(heartServiceProvider)
-        .markSeen(childId, s.id, reply: reply, by: editorName(ref));
+    Future<void> seen([String reply = '']) =>
+        ref.read(heartServiceProvider).markSeen(childId, s.id, reply: reply, by: editorName(ref));
     return LifeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -266,9 +336,7 @@ class _Waiting extends ConsumerWidget {
           else
             Row(
               children: [
-                Expanded(
-                  child: PillButton('봤어요', small: true, dark: false, onPressed: seen),
-                ),
+                Expanded(child: PillButton('봤어요', small: true, dark: false, onPressed: seen)),
                 const SizedBox(width: AppGap.sm),
                 Expanded(
                   child: PillButton(

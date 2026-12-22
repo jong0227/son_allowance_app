@@ -472,6 +472,9 @@ class HeartService {
   Future<void> fix(String childId, int amount, {required String reason, required String by}) async {
     if (reason.trim().isEmpty) throw HeartRefused('정정 이유를 적어 주세요.');
     if (amount == 0) return;
+    if (amount < 0 && await balance(childId) + amount < 0) {
+      throw HeartRefused('가진 하트보다 많이 뺄 수 없어요.');
+    }
     final now = DateTime.now();
     await db.into(db.heartLedger).insert(HeartLedgerCompanion.insert(
           id: const Uuid().v4(),
@@ -488,6 +491,68 @@ class HeartService {
 
   // ---------------- 소원 ----------------
 
+  /// 처음 넣어 주는 소원(PLAN 2장 가격표).
+  static const wishStarters = <(String, int, String)>[
+    ('잠들기 전 책 한 권 더', 10, 'act_reading'),
+    ('거실에서 다 같이 자기', 25, 'day_rest'),
+    ('무비데이', 50, 'ticket'),
+    ('외식 메뉴 고르기', 100, 'task_meal'),
+    ('점핑배틀', 200, 'power_5_health'),
+    ('에버랜드', 500, 'wish_gift'),
+  ];
+
+  /// 소원은 가족 공통이다. id가 고정이라 두 부모가 각자 눌러도 한 벌만 생긴다.
+  Future<void> addWishStarters({required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return db.transaction(() async {
+      for (final (i, (title, price, icon)) in wishStarters.indexed) {
+        await db.into(db.wishes).insertOnConflictUpdate(WishesCompanion.insert(
+              id: 'wi_s$i',
+              title: title,
+              price: price,
+              icon: Value(icon),
+              sortOrder: Value(i),
+              enabled: const Value(true),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+              deletedAt: const Value(null),
+            ));
+      }
+    });
+  }
+
+  /// 소원 추가([id] 없음) 또는 수정. 이미 신청한 소원의 이름·가격은 바뀌지 않는다.
+  Future<String> saveWish(
+      {String? id,
+      required String title,
+      required int price,
+      required String icon,
+      required String by,
+      DateTime? now}) async {
+    if (title.trim().isEmpty) throw HeartRefused('소원을 적어 주세요.');
+    if (price <= 0) throw HeartRefused('하트 수를 골라 주세요.');
+    final at = now ?? DateTime.now();
+    final fields = WishesCompanion(
+        title: Value(title.trim()),
+        price: Value(price),
+        icon: Value(icon),
+        editedBy: Value(by),
+        updatedAt: Value(at));
+    if (id != null) {
+      await (db.update(db.wishes)..where((t) => t.id.equals(id))).write(fields);
+      return id;
+    }
+    final newId = const Uuid().v4();
+    await db.into(db.wishes).insert(fields.copyWith(id: Value(newId)));
+    return newId;
+  }
+
+  Future<void> deleteWish(String id, {required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return (db.update(db.wishes)..where((t) => t.id.equals(id))).write(WishesCompanion(
+        deletedAt: Value(at), editedBy: Value(by), updatedAt: Value(at)));
+  }
+
   /// 소원 신청. 신청하는 순간 하트가 빠지고, 취소·거절하면 돌아온다.
   Future<String> requestWish(String childId, String wishId, {required String by}) {
     // 잔액 확인과 차감을 한 트랜잭션에. 버튼을 연달아 눌러도 잔액보다 많이 쓰지 못한다.
@@ -500,6 +565,14 @@ class HeartService {
           (wish.childId != null && wish.childId != childId)) {
         throw HeartRefused('지금은 신청할 수 없는 소원이에요.');
       }
+      final waiting = await (db.select(db.wishOrders)
+            ..where((t) =>
+                t.childId.equals(childId) &
+                t.wishId.equals(wishId) &
+                t.status.equals('requested') &
+                t.deletedAt.isNull()))
+          .get();
+      if (waiting.isNotEmpty) throw HeartRefused('이미 기다리고 있는 소원이에요.');
       final have = await balance(childId);
       if (have < wish.price) {
         throw HeartRefused('하트가 ${wish.price - have}개 더 필요해요.');
