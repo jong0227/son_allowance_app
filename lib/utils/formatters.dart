@@ -3,6 +3,8 @@ import '../data/app_database.dart';
 
 final _krwFormat = NumberFormat.decimalPattern('ko_KR');
 
+String formatNumber(int n) => _krwFormat.format(n);
+
 String formatWon(int amount) => '${_krwFormat.format(amount)}원';
 
 /// 앞 단어의 받침에 맞는 조사를 고른다. ('코스피는' / '코스닥은')

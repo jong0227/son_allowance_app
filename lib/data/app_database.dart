@@ -368,6 +368,14 @@ class TierScoreBreakdown {
     required this.tierScore,
   });
 
+  /// 지금까지 점수가 가장 높았던 때. 등급 스티커는 이 값으로 연다
+  /// (돈을 써서 점수가 내려가도 모은 스티커가 사라지지 않게).
+  int get peakScore {
+    if (steps.isEmpty) return tierScore;
+    final start = steps.last.scoreAfter - steps.last.scoreDelta;
+    return steps.fold(start, (a, s) => s.scoreAfter > a ? s.scoreAfter : a);
+  }
+
   /// 선물 주머니가 점수에 보태는 몫
   int get giftScore => (giftPool * 0.1).round();
 }

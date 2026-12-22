@@ -122,6 +122,19 @@ Future<void> seedDemo(AppDatabase db, SharedPreferences prefs, {DateTime? now}) 
     ),
   );
 
+  // 등급 스티커가 '밀'까지 네 장 열리는 만큼
+  await db.upsertTransaction(
+    TransactionEntriesCompanion.insert(
+      id: 'demo_start',
+      childId: demoChildId,
+      date: ago(10),
+      flow: 'income',
+      category: AppDatabase.kInitialBalance,
+      amount: 41000,
+      editedBy: const Value('아빠'),
+    ),
+  );
+
   final s = HeartService(db);
   const child = AppSettings.childRole;
   await s.addStarters(demoChildId, by: '엄마', now: ago(10));

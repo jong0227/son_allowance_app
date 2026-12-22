@@ -16,6 +16,8 @@
   - **스티커 도감**(`data/stickers.dart`, `sticker_screen.dart`): 이야기를 남길 때마다 정해진 순서로 하나씩 열린다.
     저장하지 않고 이야기 수에서 센다(하루 3개까지). 하트와 이어 주지 않고, '연속 ○일'도 세지 않는다.
     순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것.
+    맨 아래 '저축 등급' 판은 용돈 모드 등급(Tiers 'savings')이다. 역대 최고 저축 점수(`TierScoreBreakdown.peakScore`)로 열려
+    돈을 써도 사라지지 않는다. 주간 저축률 등급은 월요일마다 100%로 시작해 스티커로 쓰지 않는다.
   - **하트 룰렛**(`roulette_screen.dart`, `HeartService.spin`): 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지 않게 할 것.
     부모가 켜야 나온다. 꽝 없음·같은 확률·일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.

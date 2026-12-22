@@ -368,6 +368,104 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('점검표: 칸을 누르면 오늘 화면의 그날 그 할 일로 간다', (tester) async {
+    final now = DateTime.now();
+    final wed = DateTime(now.year, now.month, now.day - now.weekday + 1 - 7 + 2);
+    final mon = DateTime(wed.year, wed.month, wed.day - 2);
+    await open(
+      tester,
+      AppSettings.childRole,
+      today: wed,
+      seed: (s) async {
+        for (var i = 1; i <= 6; i++) {
+          await s.saveTask(
+            'k',
+            title: '할일$i',
+            by: '엄마',
+            now: DateTime(mon.year, mon.month, mon.day - 3),
+          );
+        }
+      },
+    );
+    await tab(tester, '내 기록');
+    // 여섯째 할 일은 오늘 화면의 네 칸에 원래 안 보인다
+    await tester.ensureVisible(find.text('칸을 누르면 그날 할 일로 가'));
+    await settle(tester);
+    await shot(tester, 't_table');
+    final name = tester.getRect(find.text('할일6'));
+    final monday = tester.getCenter(find.text('월').last).dx;
+    await tester.tapAt(Offset(monday, name.center.dy));
+    await settle(tester);
+    expect(find.text('월요일'), findsOneWidget);
+    final focused = find.byKey(const Key('focusedTask'));
+    expect(find.descendant(of: focused, matching: find.text('할일6')), findsOneWidget);
+    await shot(tester, 't_focus');
+    // 다시 들어오면 평소의 오늘이다
+    await tab(tester, '내 기록');
+    await tab(tester, '오늘');
+    expect(focused, findsNothing);
+    expect(find.text('월요일'), findsNothing);
+    // 이름을 누르면 오늘의 그 할 일
+    await tab(tester, '내 기록');
+    await tester.ensureVisible(find.text('할일2'));
+    await settle(tester);
+    await tester.tap(find.text('할일2'));
+    await settle(tester);
+    expect(find.descendant(of: focused, matching: find.text('할일2')), findsOneWidget);
+    expect(find.text('월요일'), findsNothing);
+    await tester.tap(find.text('할일2'));
+    await settle(tester);
+    expect(focused, findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('등급 스티커: 용돈을 모으면 열리고, 써도 남고, 축하는 한 번만', (tester) async {
+    await open(
+      tester,
+      AppSettings.childRole,
+      size: const Size(411, 960),
+      seed: (s) async {
+        await s.db.seedTiersIfEmpty();
+        Future<void> tx(String id, String flow, String category, int amount, int day) =>
+            s.db.upsertTransaction(
+              TransactionEntriesCompanion.insert(
+                id: id,
+                childId: 'k',
+                date: DateTime(2026, 9, day),
+                flow: flow,
+                category: category,
+                amount: amount,
+              ),
+            );
+        await tx('a', 'income', AppDatabase.kRegularAllowance, 41000, 1);
+        await tx('b', 'expense', '간식', 20000, 2);
+      },
+    );
+    await tab(tester, '이야기');
+    expect(find.text('새 등급 스티커가 왔어! 눌러 봐'), findsOneWidget);
+    expect(find.text('4 / 31'), findsOneWidget);
+    await shot(tester, 't_story');
+    await tester.tap(find.text('스티커 도감'));
+    await settle(tester);
+    expect(find.text('등급 스티커 4장이 왔어!'), findsOneWidget);
+    await shot(tester, 't_cheer');
+    await tester.tap(find.text('좋아!'));
+    await settle(tester);
+    expect(find.textContaining('다음은 유리, 24,000점 더!'), findsOneWidget);
+    await tester.ensureVisible(find.text('저축 등급'));
+    await settle(tester);
+    await tester.drag(find.byType(HeartBody).last, const Offset(0, -700));
+    await settle(tester);
+    await shot(tester, 't_tiers');
+    await tester.tap(find.byType(BackButton));
+    await settle(tester);
+    expect(find.text('저축 등급 스티커'), findsOneWidget);
+    await tester.tap(find.text('스티커 도감'));
+    await settle(tester);
+    expect(find.textContaining('왔어!'), findsNothing);
+    await finish(tester);
+  });
+
   testWidgets('스티커: 열두 장을 채우면 판을 축하하고, 다 채우면 금빛이 시작된다', (tester) async {
     for (final before in [11, 40]) {
       await open(

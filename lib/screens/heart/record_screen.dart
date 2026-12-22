@@ -5,21 +5,28 @@ import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'heart_shell.dart';
 import 'heart_widgets.dart';
 
 /// 아이 '내 기록': 칭찬 모음 → 이번 달 → 이번 주 점검표 → 졸업한 습관.
 /// '가장 많이 빠진 할 일'은 여기 없다. 가족회의에서만 본다(PLAN 1-1장).
-class RecordScreen extends StatelessWidget {
+class RecordScreen extends ConsumerWidget {
   const RecordScreen({super.key, required this.child});
   final Child child;
 
   @override
-  Widget build(BuildContext context) => HeartBody(
+  Widget build(BuildContext context, WidgetRef ref) => HeartBody(
     children: [
       Text('내 기록', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
       _PraiseBook(childId: child.id),
       _MonthCard(childId: child.id),
-      WeekTable(childId: child.id),
+      WeekTable(
+        childId: child.id,
+        onOpen: (date, taskId) {
+          ref.read(todayFocusProvider.notifier).state = (date: date, taskId: taskId);
+          ref.read(heartTabIndexProvider.notifier).state = 0;
+        },
+      ),
       _Blocks(childId: child.id),
     ],
   );
@@ -349,10 +356,13 @@ class _MonthCardState extends ConsumerState<_MonthCard> {
   }
 }
 
-/// 한 주의 요일별 점검표(기본 할 일). 요일을 누르면 그날의 모든 할 일이 나온다.
+/// 한 주의 요일별 점검표(기본 할 일). 요일이나 칸을 누르면 [onOpen], 없으면 그날의 모든 할 일이 나온다.
 class WeekTable extends ConsumerWidget {
-  const WeekTable({super.key, required this.childId, this.monday});
+  const WeekTable({super.key, required this.childId, this.monday, this.onOpen});
   final String childId;
+
+  /// 누른 날과 할 일로 가기(아이 '내 기록')
+  final void Function(DateTime date, String? taskId)? onOpen;
 
   /// 볼 주의 월요일. 없으면 이번 주.
   final DateTime? monday;
@@ -368,6 +378,11 @@ class WeekTable extends ConsumerWidget {
         for (final t in d.basics) t.id: t.title,
     };
     final full = days.values.where((d) => markOf(d) == DayMark.full).length;
+    final go = onOpen;
+    void open(DateTime d, [String? taskId]) =>
+        go != null ? go(d, taskId) : showHeartSheet(context, DaySheet(childId: childId, date: d));
+    bool has(DateTime d, String id) =>
+        !d.isAfter(today) && (days[d]?.tasks.any((t) => t.id == id) ?? false);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -387,9 +402,7 @@ class WeekTable extends ConsumerWidget {
                     SizedBox(
                       width: 30,
                       child: InkWell(
-                        onTap: d.isAfter(today)
-                            ? null
-                            : () => showHeartSheet(context, DaySheet(childId: childId, date: d)),
+                        onTap: d.isAfter(today) ? null : () => open(d),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           child: Text(
@@ -415,21 +428,44 @@ class WeekTable extends ConsumerWidget {
                   ),
                 ),
               for (final MapEntry(key: id, value: title) in titles.entries)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: lifeText(AppText.body, height: 1.3),
+                Row(
+                  children: [
+                    Expanded(
+                      // 이름을 누르면 그 할 일이 있는 가장 가까운 날로(보통 오늘)
+                      child: InkWell(
+                        onTap: switch (dates.where((d) => has(d, id)).lastOrNull) {
+                          final d? => () => open(d, id),
+                          null => null,
+                        },
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 40),
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: lifeText(AppText.body, height: 1.3),
+                          ),
                         ),
                       ),
-                      for (final d in dates)
-                        SizedBox(width: 30, child: Center(child: _mark(days[d], id))),
-                    ],
+                    ),
+                    for (final d in dates)
+                      InkWell(
+                        onTap: has(d, id) ? () => open(d, id) : null,
+                        child: SizedBox(
+                          width: 30,
+                          height: 40,
+                          child: Center(child: _mark(days[d], id)),
+                        ),
+                      ),
+                  ],
+                ),
+              if (go != null && titles.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '칸을 누르면 그날 할 일로 가',
+                    style: lifeText(AppText.label, color: LifeColors.sub),
                   ),
                 ),
             ],

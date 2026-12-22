@@ -23,6 +23,9 @@ final heartTabIndexProvider = StateProvider<int>((ref) => 0);
 /// 아이 메뉴에서 '이야기'의 자리(오늘 화면에서 바로 넘어간다).
 const heartStoryTab = 2;
 
+/// '내 기록' 점검표에서 누른 날과 할 일. 오늘 화면이 열리면서 그 날로 가고 그 할 일에 테를 두른다.
+final todayFocusProvider = StateProvider<({DateTime date, String? taskId})?>((ref) => null);
+
 // 틀 아이콘: Phosphor 패키지(phosphor_flutter 2.1.0)가 Flutter 3.44에서 컴파일되지 않아
 // (IconData가 final로 바뀜) 당분간 Material 선 아이콘을 쓴다. DESIGN-BRIEF 4-0 참고.
 class _Tab {

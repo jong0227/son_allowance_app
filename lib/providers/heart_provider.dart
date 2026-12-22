@@ -7,6 +7,7 @@ import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import 'database_provider.dart';
 import 'settings_provider.dart';
+import 'tier_provider.dart';
 
 final heartServiceProvider = Provider((ref) => HeartService(ref.watch(databaseProvider)));
 
@@ -214,6 +215,41 @@ final stickersLeftTodayProvider = Provider.family<int, String>((ref, childId) {
   final n = ref.watch(storiesProvider(childId)).where((s) => dayOf(s.date) == today).length;
   return n >= stickersPerDay ? 0 : stickersPerDay - n;
 });
+
+/// 저축 등급 스티커: 기준 점수가 낮은 순서의 등급, 연 것의 수, 지금 저축 점수.
+/// 저장하지 않고 용돈 기록에서 센다 → 두 폰에서 늘 같다.
+typedef TierStickers = ({List<Tier> tiers, int have, int score});
+
+final tierStickersProvider = Provider.family<TierStickers?, String>((ref, childId) {
+  final tiers = ref.watch(savingsTiersProvider).valueOrNull;
+  final score = ref.watch(tierBreakdownProvider(childId)).valueOrNull;
+  if (tiers == null || tiers.isEmpty || score == null) return null;
+  final sorted = [...tiers]..sort((a, b) {
+      final c = a.threshold.compareTo(b.threshold);
+      return c != 0 ? c : a.sortOrder.compareTo(b.sortOrder);
+    });
+  return (
+    tiers: sorted,
+    have: sorted.where((t) => t.threshold <= score.peakScore).length,
+    score: score.tierScore,
+  );
+});
+
+/// 이 폰에서 이미 축하한 등급 스티커 수(기기에만 저장)
+class CheeredTiersNotifier extends FamilyNotifier<int, String> {
+  String get _key => 'heartCheeredTiers_$arg';
+
+  @override
+  int build(String arg) => ref.watch(sharedPreferencesProvider).getInt(_key) ?? 0;
+
+  void set(int n) {
+    state = n;
+    ref.read(sharedPreferencesProvider).setInt(_key, n);
+  }
+}
+
+final cheeredTiersProvider =
+    NotifierProvider.family<CheeredTiersNotifier, int, String>(CheeredTiersNotifier.new);
 
 /// 이번 주 그 힘에 남은 이야기·칭찬 개수(마음 셋에 막대 대신 보여 준다)
 final powerStoriesProvider =

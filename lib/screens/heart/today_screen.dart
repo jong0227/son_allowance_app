@@ -27,6 +27,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// 고른 날. null이면 오늘(자정이 지나면 저절로 새 오늘을 따라간다).
   DateTime? _picked;
 
+  /// 점검표에서 누르고 온 할 일(테를 둘러 준다). 체크하거나 날을 바꾸면 사라진다.
+  String? _focusId;
+
+  @override
+  void initState() {
+    super.initState();
+    final focus = ref.read(todayFocusProvider);
+    if (focus == null) return;
+    _picked = focus.date == ref.read(todayProvider) ? null : focus.date;
+    _focusId = focus.taskId;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(todayFocusProvider.notifier).state = null;
+    });
+  }
+
   /// 여섯 가지 힘에서 고른 탭. null이면 전체 통계.
   HeartPower? _power;
 
@@ -143,7 +158,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.md),
-          onTap: () => setState(() => _picked = d == today ? null : d),
+          onTap: () => setState(() {
+            _picked = d == today ? null : d;
+            _focusId = null;
+          }),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -213,6 +231,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   Widget _basics(DayView day, DateTime date, bool isToday, {required bool small}) {
     final list = day.basics;
     final done = day.doneIn(list);
+    // 네 칸만 보인다. 점검표에서 누르고 온 할 일이 뒤에 있으면 마지막 칸에 보여 준다.
+    final shown = list.take(4).toList();
+    final focus = list.indexWhere((t) => t.id == _focusId);
+    if (focus >= 4) shown[3] = list[focus];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -244,15 +266,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         else if (list.isEmpty)
           _note(isToday ? '아직 할 일이 없어요. 엄마 아빠가 넣어 줄 거예요.' : '이날은 할 일이 없어요.')
         else
-          for (var i = 0; i < list.length && i < 4; i += 2) ...[
+          for (var i = 0; i < shown.length; i += 2) ...[
             if (i > 0) const SizedBox(height: AppGap.sm),
             Row(
               children: [
-                Expanded(child: _task(list[i], day, date, small)),
+                Expanded(child: _task(shown[i], day, date, small)),
                 const SizedBox(width: AppGap.sm),
                 Expanded(
-                  child: i + 1 < list.length
-                      ? _task(list[i + 1], day, date, small)
+                  child: i + 1 < shown.length
+                      ? _task(shown[i + 1], day, date, small)
                       : const SizedBox.shrink(),
                 ),
               ],
@@ -276,12 +298,17 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         .where((x) => x.id == t.id)
         .firstOrNull
         ?.timeLabel;
-    return Semantics(
+    final focused = t.id == _focusId;
+    final card = Semantics(
       checked: done,
       child: LifeCard(
+        color: focused ? LifeColors.warm : Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         radius: AppRadius.md,
-        onTap: () => toggleTask(context, ref, _id, date, t, day),
+        onTap: () {
+          if (focused) setState(() => _focusId = null);
+          toggleTask(context, ref, _id, date, t, day);
+        },
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: small ? 40 : 46),
           child: Row(
@@ -310,6 +337,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ),
       ),
+    );
+    if (!focused) return card;
+    return DecoratedBox(
+      key: const Key('focusedTask'),
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border.all(color: LifeColors.fire, width: 2),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: card,
     );
   }
 
