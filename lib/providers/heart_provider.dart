@@ -265,6 +265,12 @@ final newCardsProvider = Provider.family<List<HeartNote>, String>((ref, childId)
 /// [from]부터 [to] 전날까지 하루하루의 모습. 앞으로 올 날은 없다.
 typedef DayRange = ({String childId, DateTime from, DateTime to});
 
+DayRange weekRange(String childId, DateTime monday) => (
+      childId: childId,
+      from: monday,
+      to: DateTime(monday.year, monday.month, monday.day + 7),
+    );
+
 final heartRangeProvider = StreamProvider.autoDispose.family<Map<DateTime, DayView>, DayRange>((ref, k) {
   final db = ref.watch(databaseProvider);
   final today = ref.watch(todayProvider);

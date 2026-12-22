@@ -317,7 +317,7 @@ class _Waiting extends ConsumerWidget {
                     '나중에',
                     small: true,
                     dark: false,
-                    onPressed: () => seen('좋은 생각이야. 가족회의에서 같이 이야기하자.'),
+                    onPressed: () => seen(suggestLaterReply),
                   ),
                 ),
                 const SizedBox(width: AppGap.sm),

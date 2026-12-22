@@ -95,6 +95,9 @@ Future<bool> heartTry(BuildContext context, Future<void> Function() work) async 
   return false;
 }
 
+/// 제안을 미룰 때 보내는 답. 이 답이 붙은 제안은 가족회의에 다시 나온다.
+const suggestLaterReply = '좋은 생각이야. 가족회의에서 같이 이야기하자.';
+
 String editorName(WidgetRef ref) => ref.read(settingsProvider).deviceOwner ?? '';
 
 /// 흰 카드

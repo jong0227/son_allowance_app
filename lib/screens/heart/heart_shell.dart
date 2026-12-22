@@ -6,10 +6,10 @@ import '../../providers/database_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/child_avatar.dart';
-import '../../widgets/life_art.dart';
 import '../life_shell.dart';
 import '../settings_screen.dart';
 import 'heart_widgets.dart';
+import 'meeting_screen.dart';
 import 'praise_screen.dart';
 import 'record_screen.dart';
 import 'shop_screen.dart';
@@ -33,7 +33,6 @@ class _Tab {
 }
 
 /// 하트 모드 껍데기. 아이와 부모의 아래 메뉴가 다르다(PLAN 3장).
-/// 가족회의는 다음 작업에서 채운다.
 class HeartShell extends ConsumerStatefulWidget {
   const HeartShell({super.key, required this.child, this.active = true});
   final Child child;
@@ -134,15 +133,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
                   (true, 3) => ShopScreen(child: child),
                   (false, 0) => PraiseScreen(child: child),
                   (false, 1) => TasksScreen(child: child),
-                  _ => HeartBody(
-                    children: [
-                      FoxNote(
-                        FoxFace.sleepy,
-                        '${tabs[index].label} 화면을 준비하고 있어요',
-                        body: '다음 업데이트에서 만나요.',
-                      ),
-                    ],
-                  ),
+                  _ => MeetingScreen(child: child),
                 },
               ),
             ),

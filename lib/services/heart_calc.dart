@@ -147,3 +147,19 @@ DayMark markDay({required List<DayTask> tasks, required Set<String> doneTaskIds,
 
 /// 원장 합계 = 잔액. 지워진 줄은 빼고 넘겨야 한다.
 int heartBalance(Iterable<int> amounts) => amounts.fold(0, (a, b) => a + b);
+
+/// 가장 많이 빠진 할 일. 하루하루의 (할 일, 해낸 id)를 받아 가장 많이 빠진 횟수와 그 이름들.
+/// 가족회의에서만 쓴다. 아이 화면에는 보여 주지 않는다(PLAN 1-1장).
+({int count, List<String> titles}) mostMissed(Iterable<(List<DayTask>, Set<String>)> days) {
+  final count = <String, int>{};
+  final title = <String, String>{};
+  for (final (tasks, done) in days) {
+    for (final t in tasks) {
+      if (done.contains(t.id)) continue;
+      count[t.id] = (count[t.id] ?? 0) + 1;
+      title[t.id] = t.title;
+    }
+  }
+  final top = count.values.fold(0, (a, b) => a > b ? a : b);
+  return (count: top, titles: [for (final id in count.keys) if (count[id] == top) title[id]!]);
+}

@@ -7,7 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 
-/// 아이 '내 기록': 칭찬 모음 → 이번 달 → 이번 주 점검표.
+/// 아이 '내 기록': 칭찬 모음 → 이번 달 → 이번 주 점검표 → 졸업한 습관.
 /// '가장 많이 빠진 할 일'은 여기 없다. 가족회의에서만 본다(PLAN 1-1장).
 class RecordScreen extends StatelessWidget {
   const RecordScreen({super.key, required this.child});
@@ -20,6 +20,7 @@ class RecordScreen extends StatelessWidget {
       _PraiseBook(childId: child.id),
       _MonthCard(childId: child.id),
       WeekTable(childId: child.id),
+      _Blocks(childId: child.id),
     ],
   );
 }
@@ -105,6 +106,64 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// 졸업한 할 일이 블록 하나로 쌓인다. 하트 수나 순위와는 연결하지 않는다.
+class _Blocks extends ConsumerWidget {
+  const _Blocks({required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final done =
+        (ref.watch(heartTasksProvider(childId)).valueOrNull ?? const <HeartTask>[])
+            .where((t) => t.graduatedAt != null)
+            .toList()
+          ..sort((a, b) => a.graduatedAt!.compareTo(b.graduatedAt!));
+    if (done.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionTitle(
+          '졸업한 습관 블록',
+          trailing: Text(
+            '${done.length}개',
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+          ),
+        ),
+        const SizedBox(height: AppGap.sm),
+        LifeCard(
+          child: Wrap(
+            spacing: AppGap.md,
+            runSpacing: AppGap.md,
+            children: [
+              for (final t in done)
+                SizedBox(
+                  width: 84,
+                  child: Column(
+                    children: [
+                      const PixelIcon('tier_grass', size: 48),
+                      const SizedBox(height: AppGap.xs),
+                      Text(
+                        t.title,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: lifeText(AppText.label, weight: FontWeight.w700),
+                      ),
+                      Text(
+                        '${t.graduatedAt!.month}월 ${t.graduatedAt!.day}일',
+                        style: lifeText(AppText.caption, color: LifeColors.sub),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -265,25 +324,22 @@ class _MonthCardState extends ConsumerState<_MonthCard> {
   }
 }
 
-/// 이번 주 요일별 점검표(기본 할 일). 요일을 누르면 그날의 모든 할 일이 나온다.
+/// 한 주의 요일별 점검표(기본 할 일). 요일을 누르면 그날의 모든 할 일이 나온다.
 class WeekTable extends ConsumerWidget {
-  const WeekTable({super.key, required this.childId});
+  const WeekTable({super.key, required this.childId, this.monday});
   final String childId;
+
+  /// 볼 주의 월요일. 없으면 이번 주.
+  final DateTime? monday;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider);
-    final monday = mondayOf(today);
+    final monday = this.monday ?? mondayOf(today);
     final dates = [for (var i = 0; i < 7; i++) DateTime(monday.year, monday.month, monday.day + i)];
     final days =
         ref
-            .watch(
-              heartRangeProvider((
-                childId: childId,
-                from: monday,
-                to: DateTime(monday.year, monday.month, monday.day + 7),
-              )),
-            )
+            .watch(heartRangeProvider(weekRange(childId, monday)))
             .valueOrNull ??
         const {};
     final titles = {
@@ -295,7 +351,7 @@ class WeekTable extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          '이번 주 점검표',
+          monday == mondayOf(today) ? '이번 주 점검표' : '지난주 점검표',
           trailing: Text(
             '해낸 날 $full일',
             style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
@@ -337,7 +393,7 @@ class WeekTable extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   child: Text(
-                    '이번 주 기본 할 일이 아직 없어요.',
+                    '이 주에는 기본 할 일이 없어요.',
                     style: lifeText(AppText.body, color: LifeColors.sub),
                   ),
                 ),
