@@ -26,7 +26,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   int _payDayOfWeek = DateTime.monday;
   bool _busy = false;
 
-  bool get _isChild => _owner == '아들';
+  bool get _isChild => _owner == AppSettings.childRole;
 
   @override
   void dispose() {
@@ -141,9 +141,15 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       if (_isChild) {
         // 자녀: 가족 코드로 연결해 부모의 데이터를 받아온다.
         final code = _familyCodeController.text.trim().toUpperCase();
-        await ref.read(familySyncServiceProvider).joinFamily(code, '아들');
+        await ref.read(familySyncServiceProvider).joinFamily(code, AppSettings.childRole);
         await ref.read(settingsProvider.notifier).setFamilyCode(code);
-        await ref.read(settingsProvider.notifier).setDeviceOwner('아들');
+        await ref.read(settingsProvider.notifier).setDeviceOwner(AppSettings.childRole);
+        // 아이가 하나면 이 폰을 그 아이 것으로 바로 정한다.
+        // 둘 이상이면 첫 화면(_RootGate)이 "누구 폰인가요?"를 물어본다.
+        final kids = await ref.read(databaseProvider).watchChildren().first;
+        if (kids.length == 1) {
+          await ref.read(settingsProvider.notifier).setDeviceChildId(kids.first.id);
+        }
       } else {
         final db = ref.read(databaseProvider);
         final id = const Uuid().v4();

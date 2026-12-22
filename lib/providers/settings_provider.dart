@@ -11,7 +11,15 @@ final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
 });
 
 class AppSettings {
+  /// 자녀 기기의 역할 값. 기록의 작성자(editedBy/author)에도 이 글자가 남으므로
+  /// 지난 기록과 맞추려고 그대로 둔다. "어느 아이의 폰인지"는 [deviceChildId]가 맡는다.
+  static const childRole = '아들';
+
   final String? deviceOwner; // '아빠' | '엄마' | '아들'
+
+  /// 자녀 기기일 때, 이 폰이 어느 아이 것인지(Children.id). 아이가 둘 이상이어도
+  /// 화면이 그 아이로 고정된다. 기기 로컬 설정이라 동기화하지 않는다.
+  final String? deviceChildId;
   final ThemeMode themeMode;
   final bool lockEnabled;
   final String? pinHash;
@@ -37,7 +45,7 @@ class AppSettings {
   final bool transferBannerDismissed;
 
   /// 이 기기가 자녀(아들) 모드인지. 지급/승인/규칙편집 UI가 숨겨진다.
-  bool get isChild => deviceOwner == '아들';
+  bool get isChild => deviceOwner == childRole;
   bool get hasParentPasscode => parentPasscodeHash != null && parentPasscodeSalt != null;
 
   final List<String> expenseCategories; // 지출 카테고리
@@ -46,6 +54,7 @@ class AppSettings {
 
   const AppSettings({
     this.deviceOwner,
+    this.deviceChildId,
     this.themeMode = ThemeMode.system,
     this.lockEnabled = false,
     this.pinHash,
@@ -71,6 +80,7 @@ class AppSettings {
 
   AppSettings copyWith({
     String? deviceOwner,
+    String? deviceChildId,
     ThemeMode? themeMode,
     bool? lockEnabled,
     String? pinHash,
@@ -91,6 +101,7 @@ class AppSettings {
   }) {
     return AppSettings(
       deviceOwner: deviceOwner ?? this.deviceOwner,
+      deviceChildId: deviceChildId ?? this.deviceChildId,
       themeMode: themeMode ?? this.themeMode,
       lockEnabled: lockEnabled ?? this.lockEnabled,
       pinHash: pinHash ?? this.pinHash,
@@ -115,6 +126,7 @@ class AppSettings {
   /// copyWith는 ??-병합이라 null을 넘겨도 지워지지 않으므로 별도 제공.
   AppSettings withoutFamilyCode() => AppSettings(
         deviceOwner: deviceOwner,
+        deviceChildId: deviceChildId,
         themeMode: themeMode,
         lockEnabled: lockEnabled,
         pinHash: pinHash,
@@ -152,6 +164,7 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
 
     return AppSettings(
       deviceOwner: prefs.getString('deviceOwner'),
+      deviceChildId: prefs.getString('deviceChildId'),
       themeMode: theme,
       lockEnabled: prefs.getBool('lockEnabled') ?? false,
       pinHash: prefs.getString('pinHash'),
@@ -173,9 +186,42 @@ class SettingsNotifier extends StateNotifier<AppSettings> {
     );
   }
 
+  /// 역할 변경. 자녀 역할이 아니게 되면 "어느 아이 폰" 지정도 풀린다
+  /// (나중에 다시 자녀로 바꾸면 아이를 새로 고른다).
   Future<void> setDeviceOwner(String owner) async {
     await prefs.setString('deviceOwner', owner);
+    if (owner != AppSettings.childRole && state.deviceChildId != null) {
+      await prefs.remove('deviceChildId');
+      final s = state;
+      state = AppSettings(
+        deviceOwner: owner,
+        themeMode: s.themeMode,
+        lockEnabled: s.lockEnabled,
+        pinHash: s.pinHash,
+        pinSalt: s.pinSalt,
+        notificationsEnabled: s.notificationsEnabled,
+        weeklyReportEnabled: s.weeklyReportEnabled,
+        lastExportedAt: s.lastExportedAt,
+        lastImportedAt: s.lastImportedAt,
+        familyCode: s.familyCode,
+        parentPasscodeHash: s.parentPasscodeHash,
+        parentPasscodeSalt: s.parentPasscodeSalt,
+        lastCelebratedTierOrder: s.lastCelebratedTierOrder,
+        transferNotified: s.transferNotified,
+        transferBannerDismissed: s.transferBannerDismissed,
+        expenseCategories: s.expenseCategories,
+        incomeCategories: s.incomeCategories,
+        givers: s.givers,
+      );
+      return;
+    }
     state = state.copyWith(deviceOwner: owner);
+  }
+
+  /// 이 자녀 기기가 어느 아이 것인지 정한다.
+  Future<void> setDeviceChildId(String childId) async {
+    await prefs.setString('deviceChildId', childId);
+    state = state.copyWith(deviceChildId: childId);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {

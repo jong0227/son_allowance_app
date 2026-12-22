@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/database_provider.dart';
+import 'data/app_database.dart';
 import 'providers/settings_provider.dart';
 import 'screens/lock_screen.dart';
 import 'screens/main_shell.dart';
@@ -48,6 +49,21 @@ class _RootGate extends ConsumerWidget {
           return LockScreen(onUnlocked: () => ref.read(_unlockedProvider.notifier).state = true);
         }
 
+        // 자녀 기기: 이 폰이 어느 아이 것인지로 화면을 고정한다.
+        if (settings.isChild) {
+          final mine = settings.deviceChildId;
+          final owned = children.where((c) => c.id == mine).toList();
+          if (owned.isNotEmpty) return MainShell(child: owned.first);
+          if (children.length == 1) {
+            // 아이가 하나뿐이면 묻지 않고 정한다(업데이트 전부터 쓰던 아이 폰도 여기서 자동 지정).
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              ref.read(settingsProvider.notifier).setDeviceChildId(children.first.id);
+            });
+            return MainShell(child: children.first);
+          }
+          return _PickDeviceChild(children: children);
+        }
+
         final selectedId = ref.watch(selectedChildIdProvider);
         final child = children.firstWhere(
           (c) => c.id == selectedId,
@@ -61,6 +77,41 @@ class _RootGate extends ConsumerWidget {
 
         return MainShell(child: child);
       },
+    );
+  }
+}
+
+/// 아이가 둘 이상인 가족에서 자녀 기기가 아직 "누구 폰"인지 모를 때 한 번 묻는다.
+class _PickDeviceChild extends ConsumerWidget {
+  const _PickDeviceChild({required this.children});
+  final List<Child> children;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(AppGap.xxl),
+          children: [
+            const SizedBox(height: AppGap.xxl),
+            Text(
+              '누구 폰인가요?',
+              style: TextStyle(fontSize: AppText.heading, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppGap.sm),
+            const Text('한 번 고르면 이 폰은 계속 그 아이 화면으로 열려요.'),
+            const SizedBox(height: AppGap.xl),
+            for (final c in children)
+              Card(
+                child: ListTile(
+                  title: Text(c.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => ref.read(settingsProvider.notifier).setDeviceChildId(c.id),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -755,48 +755,86 @@ class AppDatabase extends _$AppDatabase {
   Future<List<TransactionEntry>> allTransactionsRaw() => select(transactionEntries).get();
   Future<List<StockTransfer>> allStockTransfersRaw() => select(stockTransfers).get();
 
-  /// 서로 다른 기기에서 각각 온보딩하면 아이 프로필이 2개(서로 다른 id) 생긴다.
-  /// Import 후/앱 시작 시 이걸 호출해 "데이터가 가장 많은 프로필 하나"로 정리한다.
-  /// - 데이터가 가장 많은 프로필을 대표(primary)로 선택해서 반환
-  /// - 나머지 중 "완전히 빈(거래·이체 0)" 프로필은 소프트 삭제(온보딩 잔여물 정리)
-  /// - 실제 데이터가 있는 다른 프로필은 지우지 않음(데이터 보존)
+  /// 서로 다른 기기에서 각각 온보딩하면 같은 아이의 프로필이 2개(서로 다른 id) 생긴다.
+  /// Import 후/앱 시작 시 이걸 호출해 그 빈 복제본을 정리한다.
+  /// - 데이터가 가장 많은 프로필을 대표(primary)로 골라 반환
+  /// - **이름이 같은** 프로필끼리만 비교해, 그중 대표가 아니면서 완전히 빈 것만 소프트 삭제
+  /// - 이름이 다르면 다른 아이(둘째)로 보고 절대 지우지 않는다.
+  ///   예전엔 이름을 안 보고 "거래 0건"이면 지워서, 아직 돈 기록이 없는 둘째가 동기화 때마다 사라졌다.
+  /// - "빈" 기준: 거래·이체·목표·약속·퀴즈·모의투자·지급된 용돈이 하나도 없음
   Future<String?> reconcileToSingleChild(String editedBy) async {
     final kids = await (select(children)..where((t) => t.deletedAt.isNull())).get();
     if (kids.isEmpty) return null;
     if (kids.length == 1) return kids.first.id;
 
-    Future<int> txCount(String cid) async => (await (select(transactionEntries)
-              ..where((t) => t.childId.equals(cid) & t.deletedAt.isNull()))
-            .get())
-        .length;
-    Future<int> trCount(String cid) async => (await (select(stockTransfers)
-              ..where((t) => t.childId.equals(cid) & t.deletedAt.isNull()))
-            .get())
-        .length;
-
-    String primary = kids.first.id;
-    int bestScore = -1;
     final scores = <String, int>{};
     for (final k in kids) {
-      final score = await txCount(k.id) + await trCount(k.id);
-      scores[k.id] = score;
-      if (score > bestScore) {
-        bestScore = score;
-        primary = k.id;
-      }
+      scores[k.id] = await childDataCount(k.id);
     }
-    // 대표가 아니면서 완전히 빈 프로필만 정리
-    final now = DateTime.now();
+
+    String primary = kids.first.id;
     for (final k in kids) {
-      if (k.id == primary) continue;
-      if ((scores[k.id] ?? 0) == 0) {
-        await (update(children)..where((t) => t.id.equals(k.id))).write(
-          ChildrenCompanion(deletedAt: Value(now), updatedAt: Value(now)),
-        );
+      if (scores[k.id]! > scores[primary]!) primary = k.id;
+    }
+
+    // 이름별로 묶어서, 묶음마다 데이터가 가장 많은 하나를 남기고 빈 복제본만 정리
+    final groups = <String, List<Child>>{};
+    for (final k in kids) {
+      groups.putIfAbsent(k.name.trim(), () => []).add(k);
+    }
+    final now = DateTime.now();
+    for (final group in groups.values) {
+      if (group.length < 2) continue;
+      var keep = group.first;
+      for (final k in group) {
+        if (scores[k.id]! > scores[keep.id]!) keep = k;
+      }
+      for (final k in group) {
+        if (k.id == keep.id || k.id == primary) continue;
+        if (scores[k.id] == 0) {
+          await (update(children)..where((t) => t.id.equals(k.id))).write(
+            ChildrenCompanion(deletedAt: Value(now), updatedAt: Value(now)),
+          );
+        }
       }
     }
     return primary;
   }
+
+  /// 아이에게 딸린 "진짜 기록" 수. 0이면 온보딩 잔여물(빈 프로필)로 본다.
+  /// 아직 지급 안 된 용돈 일정은 앱이 자동으로 만드는 것이라 세지 않는다.
+  Future<int> childDataCount(String cid) async {
+    Future<int> count<T extends HasResultSet, R>(
+        ResultSetImplementation<T, R> table, Expression<bool> where) async {
+      final c = countAll();
+      final q = selectOnly(table)
+        ..addColumns([c])
+        ..where(where);
+      return (await q.getSingle()).read(c) ?? 0;
+    }
+
+    return await count(transactionEntries,
+            transactionEntries.childId.equals(cid) & transactionEntries.deletedAt.isNull()) +
+        await count(stockTransfers,
+            stockTransfers.childId.equals(cid) & stockTransfers.deletedAt.isNull()) +
+        await count(goals, goals.childId.equals(cid) & goals.deletedAt.isNull()) +
+        await count(promises, promises.childId.equals(cid) & promises.deletedAt.isNull()) +
+        await count(
+            quizAttempts, quizAttempts.childId.equals(cid) & quizAttempts.deletedAt.isNull()) +
+        await count(
+            investTrades, investTrades.childId.equals(cid) & investTrades.deletedAt.isNull()) +
+        await count(
+            allowanceSchedules,
+            allowanceSchedules.childId.equals(cid) &
+                allowanceSchedules.deletedAt.isNull() &
+                allowanceSchedules.isPaid.equals(true));
+  }
+
+  /// 프로필이 지워지지 않고 살아 있는지.
+  Future<bool> isChildAlive(String id) async =>
+      (await (select(children)..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
+              .getSingleOrNull()) !=
+      null;
 
   // ---------------- Allowance schedules ----------------
   /// 정기용돈 일정 id = 자녀 + 지급일. 엄마·아빠·아이 폰이 동기화 전에 각자 같은 날
