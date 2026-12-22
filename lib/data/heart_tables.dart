@@ -148,7 +148,7 @@ class WishOrders extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-/// 칭찬 카드·자랑·고마워 한마디.
+/// 칭찬 카드·자랑·할 일 제안·'봤어요' 도장.
 class HeartNotes extends Table {
   TextColumn get id => text()();
 
@@ -158,7 +158,8 @@ class HeartNotes extends Table {
   /// 쓴 사람(아빠/엄마/아이 역할)
   TextColumn get author => text()();
 
-  /// 'praise'(칭찬 카드) | 'brag'(자랑) | 'thanks'(고마워)
+  /// 'praise'(칭찬 카드) | 'brag'(자랑) | 'suggest'(할 일 제안) | 'thanks'(고마워)
+  /// | 'seen'(부모의 '봤어요'. id = hs_{대상 id}, message = 답장 글, 없으면 빈 글)
   TextColumn get kind => text()();
   IntColumn get power => integer().nullable()();
   TextColumn get message => text()();

@@ -237,6 +237,22 @@ class SettingsScreen extends ConsumerWidget {
           ],
         ],
 
+        if (!settings.isChild) ...[
+          const SectionHeader('하트 모드 (Heartcraft)'),
+          Card(
+            child: SwitchListTile(
+              secondary: const Icon(Icons.favorite_border),
+              title: Text('${child.name}에게 하트 모드 켜기'),
+              subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 아직 만드는 중이에요.'),
+              value: child.heartEnabled,
+              onChanged: (v) => ref.read(databaseProvider).updateChildPartial(
+                    child.id,
+                    ChildrenCompanion(heartEnabled: Value(v), updatedAt: Value(DateTime.now())),
+                  ),
+            ),
+          ),
+        ],
+
         const SectionHeader('실시간 자동 동기화'),
         Card(
           child: Padding(

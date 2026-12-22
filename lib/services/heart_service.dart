@@ -43,12 +43,142 @@ class HeartService {
           ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull())
           ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
         .get();
-    return rows
-        .where((t) =>
-            !dayOf(t.startedAt).isAfter(day) &&
-            (t.graduatedAt == null || dayOf(t.graduatedAt!).isAfter(day)) &&
-            runsOn(t.weekdays, day))
-        .toList();
+    return rows.where((t) => activeOn(t, day)).toList();
+  }
+
+  /// 그 날짜에 하는 할 일인지(시작했고, 졸업 전이고, 요일이 맞는지)
+  static bool activeOn(HeartTask t, DateTime date) {
+    final day = dayOf(date);
+    return !dayOf(t.startedAt).isAfter(day) &&
+        (t.graduatedAt == null || dayOf(t.graduatedAt!).isAfter(day)) &&
+        runsOn(t.weekdays, day);
+  }
+
+  static DayTask toDayTask(HeartTask t) =>
+      DayTask(id: t.id, title: t.title, group: t.taskGroup, power: t.power);
+
+  /// 화면에 보여 줄 그날의 할 일. 지난 날은 남겨 둔 목록 그대로,
+  /// 오늘은 지금 할 일 + 이미 체크했는데 지워진 할 일. ([ensureDay]와 같은 규칙)
+  static List<DayTask> viewTasks({
+    required DateTime date,
+    required DateTime today,
+    required List<HeartTask> tasks,
+    required HeartDay? day,
+    required Set<String> done,
+  }) {
+    final saved = day == null ? null : DayTask.decodeList(day.tasksSnapshot);
+    if (saved != null && dayOf(date) != dayOf(today)) return saved;
+    final live = tasks.where((t) => activeOn(t, date)).map(toDayTask).toList();
+    final ids = {for (final t in live) t.id};
+    return [
+      ...live,
+      ...?saved?.where((t) => !ids.contains(t.id) && done.contains(t.id)),
+    ];
+  }
+
+  /// 처음 쓰는 가족에게 넣어 주는 할 일(PLAN 1장). 부모가 고치고 지울 수 있다.
+  static const starters = <(String, int?, String?)>[
+    ('밥 잘 먹기', null, null),
+    ('가방 정리하기', null, null),
+    ('방 정리하기', null, '20:30'),
+    ('양치하고 샤워하고 자기', null, null),
+    ('밥 스스로 먹기', 1, null),
+    ('양치 스스로 하기', 1, null),
+    ('샤워 스스로 하기', 1, null),
+    ('숙제 먼저 하기', 2, null),
+    ('브릴리언트 1레슨', 2, null),
+    ('골고루 먹기', 5, null),
+  ];
+
+  /// id가 고정이라 두 부모가 각자 눌러도 같은 할 일이 두 벌 생기지 않는다.
+  Future<void> addStarters(String childId, {required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return db.transaction(() async {
+      for (final (i, (title, power, time)) in starters.indexed) {
+        await db.into(db.heartTasks).insertOnConflictUpdate(HeartTasksCompanion.insert(
+              id: 'ht_${childId}_s$i',
+              childId: childId,
+              taskGroup: power == null ? 'basic' : 'power',
+              power: Value(power),
+              title: title,
+              timeLabel: Value(time),
+              weekdays: const Value(127),
+              sortOrder: Value(i),
+              startedAt: Value(dayOf(at)),
+              graduatedAt: const Value(null),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+              deletedAt: const Value(null),
+            ));
+      }
+    });
+  }
+
+  /// 할 일 추가([id] 없음) 또는 수정.
+  Future<String> saveTask(String childId,
+      {String? id,
+      required String title,
+      int? power,
+      String? timeLabel,
+      int weekdays = 127,
+      required String by,
+      DateTime? now}) async {
+    if (title.trim().isEmpty) throw HeartRefused('할 일을 적어 주세요.');
+    if (weekdays & 127 == 0) throw HeartRefused('요일을 하나 이상 골라 주세요.');
+    if (HeartPower.of(power)?.byStory ?? false) {
+      throw HeartRefused('마음은 체크하지 않아요. 이야기와 칭찬으로 남겨요.');
+    }
+    final at = now ?? DateTime.now();
+    final fields = HeartTasksCompanion(
+      taskGroup: Value(power == null ? 'basic' : 'power'),
+      power: Value(power),
+      title: Value(title.trim()),
+      timeLabel: Value(timeLabel),
+      weekdays: Value(weekdays),
+      editedBy: Value(by),
+      updatedAt: Value(at),
+    );
+    if (id != null) {
+      await (db.update(db.heartTasks)..where((t) => t.id.equals(id))).write(fields);
+      return id;
+    }
+    final newId = const Uuid().v4();
+    final last = db.heartTasks.sortOrder.max();
+    final top = await (db.selectOnly(db.heartTasks)
+          ..addColumns([last])
+          ..where(db.heartTasks.childId.equals(childId)))
+        .map((r) => r.read(last))
+        .getSingle();
+    await db.into(db.heartTasks).insert(fields.copyWith(
+          id: Value(newId),
+          childId: Value(childId),
+          sortOrder: Value((top ?? -1) + 1),
+          startedAt: Value(dayOf(at)),
+        ));
+    return newId;
+  }
+
+  Future<void> deleteTask(String id, {required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return (db.update(db.heartTasks)..where((t) => t.id.equals(id))).write(HeartTasksCompanion(
+        deletedAt: Value(at), editedBy: Value(by), updatedAt: Value(at)));
+  }
+
+  /// 졸업. 매일 목록에서 빠지고, 아이에게 축하 카드(하트 없음)가 간다.
+  Future<void> graduateTask(HeartTask task, {required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return db.transaction(() async {
+      final n = await (db.update(db.heartTasks)
+            ..where((t) => t.id.equals(task.id) & t.graduatedAt.isNull() & t.deletedAt.isNull()))
+          .write(HeartTasksCompanion(
+              graduatedAt: Value(at), editedBy: Value(by), updatedAt: Value(at)));
+      if (n == 0) return; // 두 번 눌러도 축하 카드는 한 장
+      await praise(task.childId,
+          message: '‘${task.title}’ 졸업을 축하해! 이제 스스로 하는 습관이 됐어.',
+          power: task.power,
+          by: by,
+          now: at);
+    });
   }
 
   /// 시작한 지 8주가 넘었고 아직 졸업 안 한 할 일 → 부모에게 "졸업할까요?"
@@ -78,8 +208,7 @@ class HeartService {
     if (alive && dayOf(at) != dayOf(date)) return existing;
 
     final tasks = await tasksFor(childId, date);
-    final snapshot =
-        tasks.map((t) => DayTask(id: t.id, title: t.title, group: t.taskGroup)).toList();
+    final snapshot = tasks.map(toDayTask).toList();
     if (alive) {
       final done = await _doneIds(childId, date);
       final ids = {for (final t in snapshot) t.id};
@@ -172,7 +301,7 @@ class HeartService {
       // 아직 아무도 그날을 열지 않았으면 오늘 할 일 목록 기준으로 '안 함'/'없음'
       final tasks = await tasksFor(childId, date);
       return markDay(
-        tasks: tasks.map((t) => DayTask(id: t.id, title: t.title, group: t.taskGroup)).toList(),
+        tasks: tasks.map(toDayTask).toList(),
         doneTaskIds: const {},
       );
     }
@@ -193,15 +322,89 @@ class HeartService {
     return n;
   }
 
+  // ---------------- 이야기와 '봤어요' ----------------
+
+  /// 아이가 직접 쓰는 글([type]: english | reading | mind). [id]가 있으면 고친다.
+  Future<String> saveActivity(String childId,
+      {String? id, required String type, String? title, required String body, DateTime? now}) async {
+    if (body.trim().isEmpty) throw HeartRefused('한 줄이라도 적어 주세요.');
+    final at = now ?? DateTime.now();
+    final t = title?.trim() ?? '';
+    final fields = HeartActivitiesCompanion(
+      title: Value(t.isEmpty ? null : t),
+      body: Value(body.trim()),
+      updatedAt: Value(at),
+    );
+    if (id != null) {
+      await (db.update(db.heartActivities)..where((a) => a.id.equals(id))).write(fields);
+      return id;
+    }
+    final newId = const Uuid().v4();
+    await db.into(db.heartActivities).insert(fields.copyWith(
+        id: Value(newId), childId: Value(childId), type: Value(type), date: Value(at)));
+    return newId;
+  }
+
+  /// 자랑([kind] brag) 또는 할 일 제안(suggest). [id]가 있으면 고친다.
+  Future<String> saveNote(String childId,
+      {String? id,
+      required String kind,
+      required String message,
+      int? power,
+      required String by,
+      DateTime? now}) async {
+    if (message.trim().isEmpty) throw HeartRefused('한 줄이라도 적어 주세요.');
+    final at = now ?? DateTime.now();
+    final fields = HeartNotesCompanion(
+        message: Value(message.trim()), power: Value(power), updatedAt: Value(at));
+    if (id != null) {
+      await (db.update(db.heartNotes)..where((n) => n.id.equals(id))).write(fields);
+      return id;
+    }
+    final newId = const Uuid().v4();
+    await db.into(db.heartNotes).insert(fields.copyWith(
+        id: Value(newId),
+        childId: Value(childId),
+        author: Value(by),
+        kind: Value(kind),
+        date: Value(at)));
+    return newId;
+  }
+
+  static String seenId(String targetId) => 'hs_$targetId';
+
+  /// 부모의 '봤어요'. 하트가 없다. [targetId]는 이야기 id 또는 하루([dayId]).
+  /// [reply]가 있으면 아이에게 답장으로 보인다.
+  Future<void> markSeen(String childId, String targetId,
+      {String reply = '', required String by, DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final id = seenId(targetId);
+    final old =
+        await (db.select(db.heartNotes)..where((n) => n.id.equals(id))).getSingleOrNull();
+    await db.into(db.heartNotes).insertOnConflictUpdate(HeartNotesCompanion.insert(
+          id: id,
+          childId: childId,
+          author: by,
+          kind: 'seen',
+          message: reply.trim(),
+          // 월별 문서가 바뀌지 않게 처음 도장 찍은 날짜를 지킨다.
+          date: old?.date ?? at,
+          updatedAt: Value(at),
+          deletedAt: const Value(null),
+        ));
+  }
+
   // ---------------- 칭찬과 하트 ----------------
 
   /// 칭찬 카드. 하트는 **이 길로만** 생긴다.
   /// [message](무엇을 잘했는지)는 꼭 있어야 한다 — 하트가 대가가 아니라 인정의 표시가 되게.
-  /// [hearts]가 0이면 칭찬 카드만 남긴다. 반환: 칭찬 카드 id
+  /// [hearts]가 0이면 칭찬 카드만 남긴다. [replyTo]는 이 칭찬으로 답하는 이야기 id.
+  /// 반환: 칭찬 카드 id
   Future<String> praise(String childId,
       {required String message,
       int hearts = 0,
       int? power,
+      String? replyTo,
       required String by,
       DateTime? now}) async {
     if (message.trim().isEmpty) throw HeartRefused('무엇을 잘했는지 한 줄 적어 주세요.');
@@ -235,6 +438,7 @@ class HeartService {
             ledgerId: Value(ledgerId),
             updatedAt: Value(at),
           ));
+      if (replyTo != null) await markSeen(childId, replyTo, reply: message, by: by, now: at);
     });
     return noteId;
   }
@@ -268,6 +472,9 @@ class HeartService {
   Future<void> fix(String childId, int amount, {required String reason, required String by}) async {
     if (reason.trim().isEmpty) throw HeartRefused('정정 이유를 적어 주세요.');
     if (amount == 0) return;
+    if (amount < 0 && await balance(childId) + amount < 0) {
+      throw HeartRefused('가진 하트보다 많이 뺄 수 없어요.');
+    }
     final now = DateTime.now();
     await db.into(db.heartLedger).insert(HeartLedgerCompanion.insert(
           id: const Uuid().v4(),
@@ -284,6 +491,68 @@ class HeartService {
 
   // ---------------- 소원 ----------------
 
+  /// 처음 넣어 주는 소원(PLAN 2장 가격표).
+  static const wishStarters = <(String, int, String)>[
+    ('잠들기 전 책 한 권 더', 10, 'act_reading'),
+    ('거실에서 다 같이 자기', 25, 'day_rest'),
+    ('무비데이', 50, 'ticket'),
+    ('외식 메뉴 고르기', 100, 'task_meal'),
+    ('점핑배틀', 200, 'power_5_health'),
+    ('에버랜드', 500, 'wish_gift'),
+  ];
+
+  /// 소원은 가족 공통이다. id가 고정이라 두 부모가 각자 눌러도 한 벌만 생긴다.
+  Future<void> addWishStarters({required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return db.transaction(() async {
+      for (final (i, (title, price, icon)) in wishStarters.indexed) {
+        await db.into(db.wishes).insertOnConflictUpdate(WishesCompanion.insert(
+              id: 'wi_s$i',
+              title: title,
+              price: price,
+              icon: Value(icon),
+              sortOrder: Value(i),
+              enabled: const Value(true),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+              deletedAt: const Value(null),
+            ));
+      }
+    });
+  }
+
+  /// 소원 추가([id] 없음) 또는 수정. 이미 신청한 소원의 이름·가격은 바뀌지 않는다.
+  Future<String> saveWish(
+      {String? id,
+      required String title,
+      required int price,
+      required String icon,
+      required String by,
+      DateTime? now}) async {
+    if (title.trim().isEmpty) throw HeartRefused('소원을 적어 주세요.');
+    if (price <= 0) throw HeartRefused('하트 수를 골라 주세요.');
+    final at = now ?? DateTime.now();
+    final fields = WishesCompanion(
+        title: Value(title.trim()),
+        price: Value(price),
+        icon: Value(icon),
+        editedBy: Value(by),
+        updatedAt: Value(at));
+    if (id != null) {
+      await (db.update(db.wishes)..where((t) => t.id.equals(id))).write(fields);
+      return id;
+    }
+    final newId = const Uuid().v4();
+    await db.into(db.wishes).insert(fields.copyWith(id: Value(newId)));
+    return newId;
+  }
+
+  Future<void> deleteWish(String id, {required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return (db.update(db.wishes)..where((t) => t.id.equals(id))).write(WishesCompanion(
+        deletedAt: Value(at), editedBy: Value(by), updatedAt: Value(at)));
+  }
+
   /// 소원 신청. 신청하는 순간 하트가 빠지고, 취소·거절하면 돌아온다.
   Future<String> requestWish(String childId, String wishId, {required String by}) {
     // 잔액 확인과 차감을 한 트랜잭션에. 버튼을 연달아 눌러도 잔액보다 많이 쓰지 못한다.
@@ -296,6 +565,14 @@ class HeartService {
           (wish.childId != null && wish.childId != childId)) {
         throw HeartRefused('지금은 신청할 수 없는 소원이에요.');
       }
+      final waiting = await (db.select(db.wishOrders)
+            ..where((t) =>
+                t.childId.equals(childId) &
+                t.wishId.equals(wishId) &
+                t.status.equals('requested') &
+                t.deletedAt.isNull()))
+          .get();
+      if (waiting.isNotEmpty) throw HeartRefused('이미 기다리고 있는 소원이에요.');
       final have = await balance(childId);
       if (have < wish.price) {
         throw HeartRefused('하트가 ${wish.price - have}개 더 필요해요.');

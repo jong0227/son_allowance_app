@@ -246,6 +246,44 @@ class AppPalette extends ThemeExtension<AppPalette> {
   );
 }
 
+/// 디자인 토큰 v2 — Lifecraft 시안 3차(docs/heart/design/mockup-v3.html)에서 확정한 색.
+/// 두 모드(하트·용돈)가 글자·선·바탕은 같이 쓰고, 대표색만 다르다(DESIGN-BRIEF 4장).
+class LifeColors {
+  LifeColors._();
+
+  // 공통: 글자·선·바탕
+  static const ink = Color(0xFF20202B); // 본문 글자, 검정 알약 버튼
+  static const sub = Color(0xFF66677B); // 보조 글자
+  static const line = Color(0xFFE9E9F2); // 카드 테두리
+  static const fog = Color(0xFFF3F4F9); // 연회색 칸(알약 버튼 꺼짐, 입력칸)
+
+  // 하트 모드
+  static const heart = Color(0xFFD1215A); // 하트만 쓰는 분홍빨강. 다른 버튼에 쓰지 않는다.
+  static const lav = Color(0xFF7461BD); // 하트 모드 포인트(진행 막대, 선택 표시)
+  static const fire = Color(0xFFFF994A); // 따뜻한 주황(체크, 여우)
+  static const warm = Color(0xFFFFF0DB); // 칭찬 카드 바탕
+  static const heartBgTop = Color(0xFFEDEAFF); // 연보라 바탕(위)
+  static const heartBgBottom = Color(0xFFD9EFFF); // 하늘빛 바탕(아래)
+
+  // 용돈 모드
+  static const money = Color(0xFF4675CC); // 대표 파랑
+
+  /// 하트 모드 화면 바탕(연보라 → 하늘빛).
+  static const heartBackground = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [heartBgTop, heartBgBottom],
+  );
+}
+
+/// 픽셀 아이콘 크기. 시안 3차 지적("아이콘이 너무 크다")으로 이 셋만 쓴다.
+class PixelSize {
+  PixelSize._();
+  static const sm = 24.0;
+  static const md = 28.0;
+  static const lg = 32.0;
+}
+
 class NotionColors {
   NotionColors._();
   static const accent = Color(0xFF6E7BF2);
