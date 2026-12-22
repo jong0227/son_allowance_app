@@ -78,6 +78,8 @@ dependencies:
   url_launcher: ^6.3.2
   # 2.6.0부터는 DB 엔진(sqlite3 3.x·drift)까지 같이 올라간다. 올릴 땐 실기기에서 DB부터 확인.
   flutter_svg: 2.5.0
+  # 구슬 게임 물리(Box2D). 0.15부터는 C 컴파일이 필요해 순수 다트인 0.14로 고정
+  forge2d: ">=0.14.0 <0.15.0"
 
 dev_dependencies:
   flutter_test:
@@ -107,6 +109,7 @@ flutter:
     - assets/tiers/
     - assets/heart/pixel/
     - assets/heart/fox/
+    - assets/heart/friends/
     - assets/heart/stickers/
 
   # To add assets to your application, add an assets section, like this:

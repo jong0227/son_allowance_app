@@ -18,9 +18,21 @@
     순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것.
     맨 아래 '저축 등급' 판은 용돈 모드 등급(Tiers 'savings')이다. 역대 최고 저축 점수(`TierScoreBreakdown.peakScore`)로 열려
     돈을 써도 사라지지 않는다. 주간 저축률 등급은 월요일마다 100%로 시작해 스티커로 쓰지 않는다.
-  - **하트 룰렛**(`roulette_screen.dart`, `HeartService.spin`): 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지 않게 할 것.
+  - **하트 게임 5가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
+    모두 `HeartService.spin` 하나를 쓴다. 결과를 **먼저 저장**하고 화면은 그 결과에서 끝난다. 선물·확률·횟수를 게임마다 다르게 하지 말 것.
+    구슬은 `marble_race.dart`가 Forge2D(순수 다트인 **0.14 고정**, 0.15부터 C 컴파일 필요)로 승자를 정하고, 뽑힌 선물을 이긴 구슬에 넣는다.
+    lazygyu/roulette(MIT)의 카메라·슬로모션 생각을 참고했고 코드·지도는 새로 만들었다. '마블 룰렛'은 상표라 이름으로 쓰지 않는다.
+    하트를 **쓰는** 재미다. 게임으로 하트가 생기지 않게 할 것.
     부모가 켜야 나온다. 꽝 없음·같은 확률·일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
+  - **가족회의 준비**(`week_pitch.dart`): 아이가 한 주 기록에서 자랑 3개와 하고 싶은 말을 골라 발표한다. `HeartNotes` kind `'week'`,
+    id `hw_{아이}_{월요일}`. 빠뜨린 일은 아이에게 보여 주지 않고, 하트나 보상을 약속하지 않는다.
+  - **AI 영어 친구**(`buddy_screen.dart`, `buddy_provider.dart`, `services/english_buddy.dart`): Claude API와 이야기하며 영어 일기를 쓴다.
+    인증키는 **아이 폰의 파일(`ai_key.txt`)에만** 둔다. 코드·동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 말 것.
+    이름은 보내지 않는다. 대화는 `HeartNotes` kind `'chat'`으로 남아 부모가 설정에서 본다. 시험용 앱은 정해진 대답(`SampleBuddy`).
+  - **동물 친구들**(`data/friends.dart`, `assets/heart/friends/*.svg`): 하트 화면의 `Fox` 자리에 40% 확률로 대신 나온다.
+    부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다. enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것.
+    모두 우리가 새로 그린 캐릭터다. 다른 만화·게임 캐릭터를 옮겨 그려 넣지 않는다. 머니크래프트 마스코트(`widgets/money_mascot.dart`)는 공룡 '쿵쿵'.
   - **또 한 일**(`did_sheet.dart`): 정해 둔 할 일 말고 한 일은 `HeartNotes` kind `'did'`로 남긴다(새 표 없음).
     최근 두 달 것이 목록에 나와 한 번 누르면 다시 적힌다. 하트·스티커로 세지 않는다(누르기만 하면 되는 일이라서).
   - **내 기록 그래프**(`growth_card.dart`): 할 일 해낸 비율 + 힘마다 쓴 횟수(`tallyPowers`). 견주는 상대는 지난번의 나뿐이다.

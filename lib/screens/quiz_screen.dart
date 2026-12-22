@@ -10,6 +10,7 @@ import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/money_mascot.dart';
 
 /// 해설을 실제로 읽도록 강제하는 최소 시간(초).
 const int _readSeconds = 5;
@@ -365,7 +366,7 @@ class _CorrectCard extends StatelessWidget {
       decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
       child: Column(
         children: [
-          Text(firstTry ? '🎉' : '👏', style: const TextStyle(fontSize: AppEmoji.md)),
+          MoneyMascot(firstTry ? MascotPose.cheer : MascotPose.normal, height: 76),
           const SizedBox(height: AppGap.snug),
           Text(firstTry ? '정답이에요!' : '다시 풀어서 맞췄어요!',
               style:
@@ -407,7 +408,7 @@ class _AnswerRevealCard extends StatelessWidget {
       decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
       child: Column(
         children: [
-          const Text('📘', style: TextStyle(fontSize: AppEmoji.sm)),
+          const MoneyMascot(MascotPose.study, height: 100),
           const SizedBox(height: AppGap.snug),
           Text('정답은 "$answer" 였어요',
               textAlign: TextAlign.center,
@@ -456,7 +457,7 @@ class _WeekDoneView extends StatelessWidget {
           decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.xl)),
           child: Column(
             children: [
-              const Text('🏆', style: TextStyle(fontSize: AppEmoji.lg)),
+              const MoneyMascot(MascotPose.cheer, height: 140),
               const SizedBox(height: AppGap.sm),
               Text('이번 주 퀴즈 끝!',
                   style: TextStyle(
@@ -500,7 +501,7 @@ class _BankEmptyView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('📚', style: TextStyle(fontSize: AppEmoji.lg)),
+            const MoneyMascot(MascotPose.sleep, height: 120),
             const SizedBox(height: AppGap.md),
             const Text('문제를 모두 풀었어요!',
                 style: TextStyle(fontSize: AppText.heading, fontWeight: FontWeight.w800)),

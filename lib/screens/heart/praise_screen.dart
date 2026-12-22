@@ -179,7 +179,7 @@ class _WishRequest extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    order.wishId == HeartService.spinGift ? '룰렛 선물' : '소원 신청',
+                    order.wishId == HeartService.spinGift ? '게임 선물' : '소원 신청',
                     style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
                   ),
                   OrderText(order),

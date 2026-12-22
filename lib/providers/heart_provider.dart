@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../data/friends.dart';
 import '../data/stickers.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
@@ -141,6 +142,58 @@ final praiseCardsProvider = Provider.family<List<HeartNote>, String>((ref, child
     (ref.watch(heartNotesProvider(childId)).valueOrNull ?? const [])
         .where((n) => n.kind == 'praise')
         .toList());
+
+/// 여우 대신 가끔 나올 동물 친구들. 부모가 아이마다 고른다.
+final friendsOfProvider = Provider.family<List<HeartFriend>, String>((ref, childId) {
+  final id = HeartService.friendsId(childId);
+  return decodeFriends((ref.watch(heartNotesProvider(childId)).valueOrNull ?? const [])
+      .where((n) => n.id == id)
+      .firstOrNull
+      ?.message);
+});
+
+/// 지금 보고 있는 아이의 친구들
+final friendsProvider = Provider<List<HeartFriend>>((ref) {
+  final settings = ref.watch(settingsProvider);
+  final id = (settings.isChild ? settings.deviceChildId : null) ??
+      ref.watch(selectedChildIdProvider) ??
+      ref.watch(childrenListProvider).valueOrNull?.firstOrNull?.id;
+  return id == null ? HeartFriend.values : ref.watch(friendsOfProvider(id));
+});
+
+/// 그 주에 아이가 고른 가족회의 발표
+final pitchProvider =
+    Provider.family<WeekPitch?, ({String childId, DateTime monday})>((ref, k) {
+  final id = HeartService.pitchId(k.childId, k.monday);
+  final row = (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const [])
+      .where((n) => n.id == id)
+      .firstOrNull;
+  return row == null ? null : WeekPitch.decode(row.message);
+});
+
+/// 최근 4주 동안 그 할 일이 있던 날과 해낸 날(습관 졸업을 정할 때 본다). 쉰 날은 뺀다.
+typedef HabitScore = ({int done, int total});
+
+final habitScoresProvider = Provider.autoDispose.family<Map<String, HabitScore>, String>((ref, childId) {
+  final today = ref.watch(todayProvider);
+  final days = ref
+          .watch(heartRangeProvider((
+            childId: childId,
+            from: DateTime(today.year, today.month, today.day - 28),
+            to: today, // 오늘은 아직 안 끝났다
+          )))
+          .valueOrNull ??
+      const {};
+  final out = <String, HabitScore>{};
+  for (final d in days.values) {
+    if (d.rest) continue;
+    for (final t in d.tasks) {
+      final s = out[t.id] ?? (done: 0, total: 0);
+      out[t.id] = (done: s.done + (d.done.contains(t.id) ? 1 : 0), total: s.total + 1);
+    }
+  }
+  return out;
+});
 
 /// 대상 id → '봤어요' 줄
 final seenProvider = Provider.family<Map<String, HeartNote>, String>((ref, childId) => {

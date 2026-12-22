@@ -1,5 +1,9 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../data/friends.dart';
+import '../providers/heart_provider.dart';
 import '../theme/app_theme.dart';
 
 /// 픽셀 아이콘(assets/heart/pixel). '게임 물건' 자리에만 쓴다 — 메뉴·버튼은 Phosphor 선 아이콘.
@@ -14,12 +18,8 @@ class PixelIcon extends StatelessWidget {
   static String path(String name) => 'assets/heart/pixel/$name.svg';
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-        path(name),
-        width: size,
-        height: size,
-        semanticsLabel: semanticLabel,
-      );
+  Widget build(BuildContext context) =>
+      SvgPicture.asset(path(name), width: size, height: size, semanticsLabel: semanticLabel);
 }
 
 /// 도감 스티커(assets/heart/stickers). [locked]면 그림자만 보인다.
@@ -33,32 +33,47 @@ class StickerArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SvgPicture.asset(
-        path(id),
-        width: size,
-        height: size,
-        excludeFromSemantics: true,
-        colorFilter: locked ? const ColorFilter.mode(Color(0xFFCFD1DE), BlendMode.srcIn) : null,
-      );
+    path(id),
+    width: size,
+    height: size,
+    excludeFromSemantics: true,
+    colorFilter: locked ? const ColorFilter.mode(Color(0xFFCFD1DE), BlendMode.srcIn) : null,
+  );
 }
 
 /// 우리 여우 표정(assets/heart/fox). 축하·빈 화면·안내 자리에만, 한 화면에 많아야 한 마리.
 enum FoxFace { normal, cheer, encourage, sleepy, thinking }
 
-class Fox extends StatelessWidget {
-  const Fox(this.face, {super.key, this.size = 96});
+/// 우리 여우. 부모가 켜 둔 동물 친구가 있으면 가끔 그 친구가 대신 나온다([friendsProvider]).
+/// 여우라고 이름을 부르는 자리(AI 영어 친구)는 [always]로 여우만 쓴다.
+class Fox extends ConsumerStatefulWidget {
+  const Fox(this.face, {super.key, this.size = 96, this.always = false});
 
   final FoxFace face;
   final double size;
+  final bool always;
 
-  static String path(FoxFace f) => 'assets/heart/fox/fox_${switch (f) {
-        FoxFace.normal => 'default',
-        FoxFace.cheer => 'cheer',
-        FoxFace.encourage => 'encourage',
-        FoxFace.sleepy => 'sleepy',
-        FoxFace.thinking => 'thinking',
-      }}.svg';
+  static String _name(FoxFace f) => f == FoxFace.normal ? 'default' : f.name;
+  static String path(FoxFace f) => 'assets/heart/fox/fox_${_name(f)}.svg';
+  static String friendPath(HeartFriend friend, FoxFace f) =>
+      'assets/heart/friends/${friend.name}_${_name(f)}.svg';
 
   @override
-  Widget build(BuildContext context) =>
-      SvgPicture.asset(path(face), width: size, height: size, excludeFromSemantics: true);
+  ConsumerState<Fox> createState() => _FoxState();
+}
+
+class _FoxState extends ConsumerState<Fox> {
+  // 화면이 다시 그려져도 도중에 다른 친구로 바뀌지 않게 처음에 한 번만 뽑는다.
+  final _draw = Random().nextDouble();
+
+  @override
+  Widget build(BuildContext context) {
+    final friend = widget.always ? null : drawFriend(ref.watch(friendsProvider), _draw);
+    return SvgPicture.asset(
+      friend == null ? Fox.path(widget.face) : Fox.friendPath(friend, widget.face),
+      width: widget.size,
+      height: widget.size,
+      excludeFromSemantics: true,
+    );
+  }
 }

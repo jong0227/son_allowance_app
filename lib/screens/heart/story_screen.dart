@@ -7,6 +7,7 @@ import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'buddy_screen.dart';
 import 'heart_widgets.dart';
 import 'sticker_screen.dart';
 import 'story_book.dart';
@@ -258,9 +259,13 @@ class StoryPage extends ConsumerStatefulWidget {
     this.question,
     this.challenge,
     this.editing,
+    this.draft,
   });
   final String childId;
   final StoryKind kind;
+
+  /// AI 여우와 이야기해서 만든 일기. 남기기 전에 아이가 고친다.
+  final String? draft;
   final int? power;
 
   /// 마음 일기로 답하는 오늘의 질문
@@ -276,7 +281,7 @@ class StoryPage extends ConsumerStatefulWidget {
 
 class _StoryPageState extends ConsumerState<StoryPage> {
   late final _title = TextEditingController(text: _book.book);
-  late final _body = TextEditingController(text: _old.text);
+  late final _body = TextEditingController(text: widget.draft ?? _old.text);
   late int? _power = widget.editing?.power ?? widget.power;
   bool _busy = false;
 
@@ -398,7 +403,15 @@ class _StoryPageState extends ConsumerState<StoryPage> {
         PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
       ],
       if (widget.kind == StoryKind.mind) _moodPicker(),
-      if (widget.kind == StoryKind.english) _wordCard(),
+      if (widget.kind == StoryKind.english && widget.editing == null && widget.draft == null)
+        BuddyEntry(childId: widget.childId),
+      if (widget.draft != null)
+        Text(
+          '네가 들려준 이야기로 만든 일기야. 소리 내어 읽어 보고, 바꾸고 싶은 곳을 고쳐 봐!',
+          style: lifeText(AppText.bodyLg, weight: FontWeight.w800, height: 1.5),
+        )
+      else if (widget.kind == StoryKind.english)
+        _wordCard(),
       if (widget.kind == StoryKind.reading) ...[
         TextField(
           controller: _title,

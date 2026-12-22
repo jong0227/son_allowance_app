@@ -108,7 +108,7 @@ class ModeSwitch extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             side(AppMode.heart, 'heart_full', 'Heart', LifeColors.heart),
-            side(AppMode.money, 'coin', 'Money', LifeColors.money),
+            side(AppMode.money, 'bill', 'Money', LifeColors.money),
           ],
         ),
       ),

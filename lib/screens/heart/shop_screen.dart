@@ -7,6 +7,7 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'games_screen.dart';
 import 'heart_widgets.dart';
 import 'roulette_screen.dart';
 
@@ -47,7 +48,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         ...switch (_tab) {
-          0 => [RouletteCard(childId: _id), ..._wishes(wishes, balance)],
+          0 => [GamesCard(childId: _id), ..._wishes(wishes, balance)],
           1 => _waiting(waiting),
           _ => [HeartHistory(childId: _id)],
         },
@@ -300,7 +301,7 @@ class OrderText extends StatelessWidget {
       Text(order.titleAtOrder, style: lifeText(AppText.title, weight: FontWeight.w800)),
       Text(
         '${order.requestedAt.month}월 ${order.requestedAt.day}일 '
-        '${order.wishId == HeartService.spinGift ? '룰렛에서 나옴' : '신청 · 하트 ${order.priceAtOrder}개'}',
+        '${order.wishId == HeartService.spinGift ? '게임에서 나옴' : '신청 · 하트 ${order.priceAtOrder}개'}',
         style: lifeText(AppText.label, color: LifeColors.sub),
       ),
     ],
@@ -369,7 +370,7 @@ class HeartHistory extends ConsumerWidget {
           kind: switch (e.source) {
             'praise' => '받은 칭찬 · ${e.editedBy}',
             'wish' => byId[e.refId]?.status == 'done' ? '이루어진 소원' : '기다리는 소원',
-            'spin' => '하트 룰렛',
+            'spin' => '하트 게임',
             _ => '바로잡음 · ${e.editedBy}',
           },
           text: e.source == 'wish' ? byId[e.refId]?.titleAtOrder ?? '소원' : e.reason ?? '',
@@ -503,7 +504,7 @@ class WishManage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: AppGap.md),
-        const RouletteManageCard(),
+        const GameManageCard(),
         const SizedBox(height: AppGap.md),
         if (wishes.isEmpty)
           FoxNote(

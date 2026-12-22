@@ -11,6 +11,7 @@ import 'record_screen.dart';
 import 'shop_screen.dart';
 import 'story_screen.dart';
 import 'tasks_screen.dart';
+import 'week_pitch.dart';
 
 /// 부모 '가족회의'. 주말에 아이와 한 화면을 같이 보며 위에서 아래로 이야기한다.
 /// 순서: 좋았던 것 → 점검표 → 아이의 제안 → 하트 정리(잘한 이야기를 먼저 한다).
@@ -48,6 +49,7 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
     final sunday = DateTime(monday.year, monday.month, monday.day + 6);
     bool inWeek(DateTime d) => !d.isBefore(monday) && d.isBefore(end);
 
+    final pitch = ref.watch(pitchProvider((childId: _id, monday: monday)));
     final cards = ref.watch(praiseCardsProvider(_id)).where((n) => inWeek(n.date)).toList();
     final all = ref.watch(storiesProvider(_id));
     final stories = all.where((s) => s.kind != StoryKind.suggest && inWeek(s.date)).toList();
@@ -97,6 +99,16 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
             ],
           ),
         ),
+        SectionTitle('${widget.child.name}의 발표'),
+        if (pitch == null || pitch.isEmpty)
+          LifeCard(
+            child: Text(
+              '아이가 ‘내 기록 › 가족회의 준비하기’에서 자랑을 고르면 여기에 나와요.',
+              style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+            ),
+          )
+        else
+          PitchPicks(pitch),
         _section(
           '칭찬 카드 ${cards.length}장',
           cards.isEmpty ? '아직 칭찬 카드가 없어요. 이 자리에서 한 장 써 볼까요?' : null,
@@ -323,7 +335,7 @@ class _Hearts extends ConsumerWidget {
           ),
           line('칭찬으로 받은 하트', count(sum('praise'))),
           line('소원에 쓴 하트', count(-sum('wish'))),
-          if (sum('spin') != 0) line('룰렛에 쓴 하트', count(-sum('spin'))),
+          if (sum('spin') != 0) line('게임에 쓴 하트', count(-sum('spin'))),
           if (fixed != 0) line('바로잡은 하트', count(fixed)),
           const Divider(color: LifeColors.line),
           line('지금 가진 하트', HeartCount(balance, size: AppText.titleLg)),

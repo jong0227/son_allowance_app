@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../services/interest_calc.dart';
 import '../theme/app_theme.dart';
+import 'money_mascot.dart';
 import '../utils/formatters.dart';
 import 'ui_kit.dart';
 
@@ -78,7 +79,7 @@ class _InterestCelebrationDialogState extends State<_InterestCelebrationDialog>
                       child: Center(
                         child: Transform.scale(
                           scale: 0.8 + 0.4 * t,
-                          child: const Text('💰', style: TextStyle(fontSize: AppEmoji.lg)),
+                          child: const MoneyMascot(MascotPose.bill, height: 88),
                         ),
                       ),
                     ),

@@ -8,8 +8,9 @@ import '../../widgets/life_art.dart';
 import 'growth_card.dart';
 import 'heart_shell.dart';
 import 'heart_widgets.dart';
+import 'week_pitch.dart';
 
-/// 아이 '내 기록': 그래프 → 칭찬 모음 → 이번 달 → 이번 주 점검표 → 졸업한 습관.
+/// 아이 '내 기록': 가족회의 준비 → 그래프 → 칭찬 모음 → 이번 달 → 이번 주 점검표 → 졸업한 습관.
 /// '가장 많이 빠진 할 일'은 여기 없다. 가족회의에서만 본다(PLAN 1-1장).
 class RecordScreen extends ConsumerWidget {
   const RecordScreen({super.key, required this.child});
@@ -19,6 +20,7 @@ class RecordScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => HeartBody(
     children: [
       Text('내 기록', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
+      PitchEntry(childId: child.id),
       GrowthCard(childId: child.id),
       _PraiseBook(childId: child.id),
       _MonthCard(childId: child.id),
@@ -145,60 +147,125 @@ class _PraiseBookState extends ConsumerState<_PraiseBook> {
   }
 }
 
-/// 졸업한 할 일이 블록 하나로 쌓인다. 하트 수나 순위와는 연결하지 않는다.
+/// 습관 졸업: 어떻게 하는지, 졸업에 가까운 습관, 쌓인 블록. 하트 수나 순위와는 연결하지 않는다.
 class _Blocks extends ConsumerWidget {
   const _Blocks({required this.childId});
   final String childId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final done =
-        (ref.watch(heartTasksProvider(childId)).valueOrNull ?? const <HeartTask>[])
-            .where((t) => t.graduatedAt != null)
-            .toList()
-          ..sort((a, b) => a.graduatedAt!.compareTo(b.graduatedAt!));
-    if (done.isEmpty) return const SizedBox.shrink();
+    final all = ref.watch(heartTasksProvider(childId)).valueOrNull ?? const <HeartTask>[];
+    if (all.isEmpty) return const SizedBox.shrink();
+    final done = all.where((t) => t.graduatedAt != null).toList()
+      ..sort((a, b) => a.graduatedAt!.compareTo(b.graduatedAt!));
+    final scores = ref.watch(habitScoresProvider(childId));
+    double rate(HeartTask t) => switch (scores[t.id]) {
+      final s? when s.total > 0 => s.done / s.total,
+      _ => 0,
+    };
+    final near = all.where((t) => t.graduatedAt == null && rate(t) > 0).toList()
+      ..sort((a, b) => rate(b).compareTo(rate(a)));
+    final today = ref.watch(todayProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SectionTitle(
-          '졸업한 습관 블록',
+          '습관 졸업',
           trailing: Text(
-            '${done.length}개',
+            '블록 ${done.length}개',
             style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
           ),
         ),
         const SizedBox(height: AppGap.sm),
         LifeCard(
-          child: Wrap(
-            spacing: AppGap.md,
-            runSpacing: AppGap.md,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final t in done)
-                SizedBox(
-                  width: 84,
-                  child: Column(
-                    children: [
-                      const PixelIcon('tier_grass', size: 48),
-                      const SizedBox(height: AppGap.xs),
-                      Text(
-                        t.title,
-                        maxLines: 2,
-                        textAlign: TextAlign.center,
-                        overflow: TextOverflow.ellipsis,
-                        style: lifeText(AppText.label, weight: FontWeight.w700),
-                      ),
-                      Text(
-                        '${t.graduatedAt!.month}월 ${t.graduatedAt!.day}일',
-                        style: lifeText(AppText.caption, color: LifeColors.sub),
-                      ),
-                    ],
-                  ),
+              Text(
+                '같은 일을 8주쯤 꾸준히 하면 엄마 아빠가 졸업시켜 줘. 졸업하면 매일 목록에서 빠지고 블록이 하나 쌓여!',
+                style: lifeText(AppText.body, height: 1.5),
+              ),
+              if (near.isNotEmpty) ...[
+                const SizedBox(height: AppGap.md),
+                Text(
+                  '요즘 가장 꾸준한 습관',
+                  style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
                 ),
+              ],
+              for (final t in near.take(3)) _habit(t, scores[t.id]!, today),
             ],
           ),
         ),
+        if (done.isNotEmpty) const SizedBox(height: AppGap.sm),
+        if (done.isNotEmpty)
+          LifeCard(
+            child: Wrap(
+              spacing: AppGap.md,
+              runSpacing: AppGap.md,
+              children: [
+                for (final t in done)
+                  SizedBox(
+                    width: 84,
+                    child: Column(
+                      children: [
+                        const PixelIcon('tier_grass', size: 48),
+                        const SizedBox(height: AppGap.xs),
+                        Text(
+                          t.title,
+                          maxLines: 2,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          style: lifeText(AppText.label, weight: FontWeight.w700),
+                        ),
+                        Text(
+                          '${t.graduatedAt!.month}월 ${t.graduatedAt!.day}일',
+                          style: lifeText(AppText.caption, color: LifeColors.sub),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
       ],
+    );
+  }
+
+  Widget _habit(HeartTask t, HabitScore s, DateTime today) {
+    final weeks = today.difference(dayOf(t.startedAt)).inDays ~/ 7;
+    final goal = HeartRules.graduationAskAfter.inDays ~/ 7;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          PixelIcon(taskIcon(t.title, power: t.power), size: PixelSize.sm),
+          const SizedBox(width: AppGap.cozy),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  t.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: AppGap.xs),
+                LifeBar(weeks / goal, color: LifeColors.lav),
+                const SizedBox(height: AppGap.xxs),
+                Text(
+                  '${weeks >= goal
+                      ? '8주를 채웠어!'
+                      : weeks == 0
+                      ? '첫 주'
+                      : '$weeks주 지남 · 졸업까지 ${goal - weeks}주'} · 최근 ${s.total}일 중 ${s.done}일 했어',
+                  style: lifeText(AppText.label, color: LifeColors.sub),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

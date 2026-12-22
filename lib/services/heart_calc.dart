@@ -78,6 +78,37 @@ HeartPower? guessPower(String text) {
   return null;
 }
 
+/// 가족회의 발표: 고른 자랑(글)과 하고 싶은 말. HeartNotes kind 'week'에 JSON으로 남긴다.
+class WeekPitch {
+  const WeekPitch({this.say = '', this.picks = const []});
+  final String say;
+  final List<String> picks;
+
+  /// 자랑은 세 개까지. 고르는 일이 생각하는 연습이라 전부 늘어놓지 않는다.
+  static const most = 3;
+
+  bool get isEmpty => say.isEmpty && picks.isEmpty;
+
+  String encode() => jsonEncode({'say': say, 'picks': picks});
+
+  static WeekPitch decode(String raw) {
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return WeekPitch(
+        say: j['say'] as String? ?? '',
+        picks: (j['picks'] as List? ?? const []).whereType<String>().take(most).toList(),
+      );
+    } catch (_) {
+      return const WeekPitch();
+    }
+  }
+
+  @override
+  bool operator ==(Object other) => other is WeekPitch && other.encode() == encode();
+  @override
+  int get hashCode => encode().hashCode;
+}
+
 /// 영어 낱말 수
 int englishWords(String text) => RegExp(r"[A-Za-z]+(?:['’][A-Za-z]+)*").allMatches(text).length;
 
@@ -85,7 +116,7 @@ int englishWords(String text) => RegExp(r"[A-Za-z]+(?:['’][A-Za-z]+)*").allMat
 String taskIcon(String title, {int? power}) {
   bool has(List<String> words) => words.any(title.contains);
   if (has(['영어'])) return 'act_english';
-  if (has(['밥', '먹기', '식사', '반찬'])) return 'task_meal';
+  if (has(['밥', '먹기', '식사', '반찬', '그릇', '식기', '설거지'])) return 'task_meal';
   if (has(['가방', '준비물'])) return 'task_bag';
   if (has(['양치', '샤워', '씻'])) return 'task_brush';
   if (has(['책', '독서', '읽'])) return 'act_reading';

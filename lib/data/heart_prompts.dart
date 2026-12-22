@@ -66,6 +66,18 @@ const dailyWords = [
   [('build', '짓다'), ('block', '블록'), ('tall', '높은')],
 ];
 
+/// AI 여우가 먼저 거는 말(영어, 뜻)
+const buddyOpenings = [
+  ('Hi! What did you do today?', '안녕! 오늘 뭐 했어?'),
+  ('Hello! What was fun today?', '안녕! 오늘 뭐가 재미있었어?'),
+  ('Hi! What did you eat today?', '안녕! 오늘 뭐 먹었어?'),
+  ('Hey! Who did you play with today?', '안녕! 오늘 누구랑 놀았어?'),
+  ('Hi! What made you smile today?', '안녕! 오늘 뭐 때문에 웃었어?'),
+  ('Hello! Did you learn something new today?', '안녕! 오늘 새로 배운 게 있어?'),
+  ('Hi! Where did you go today?', '안녕! 오늘 어디에 갔어?'),
+  ('Hey! What was hard today?', '안녕! 오늘 뭐가 어려웠어?'),
+];
+
 /// 오늘의 도전. 체크하지 않는다. 해 봤으면 이야기로 남기고, 안 해도 아무 일 없다
 /// (마음이 숙제가 되지 않게. PLAN 1-1장). 힘이 날마다 바뀌도록 여섯 가지를 돌아가며 둔다.
 const dailyChallenges = [

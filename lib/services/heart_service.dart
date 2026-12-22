@@ -2,6 +2,7 @@ import 'dart:math' show Random, min;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
+import '../data/friends.dart';
 import '../data/wish_ideas.dart';
 import 'heart_calc.dart';
 
@@ -91,6 +92,8 @@ class HeartService {
     ('숙제 먼저 하기', 2, null),
     ('브릴리언트 1레슨', 2, null),
     ('골고루 먹기', 5, null),
+    // 번호가 id라 새 할 일은 뒤에만 붙인다.
+    ('내가 먹은 그릇 정리하기', 1, null),
   ];
 
   /// id가 고정이라 두 부모가 각자 눌러도 같은 할 일이 두 벌 생기지 않는다.
@@ -410,6 +413,41 @@ class HeartService {
         .write(HeartNotesCompanion(deletedAt: Value(at), updatedAt: Value(at)));
   }
 
+  static String pitchId(String childId, DateTime monday) => 'hw_${childId}_${ymd(monday)}';
+
+  /// 가족회의에서 발표할 것. 주마다 한 줄뿐이라 고칠 때마다 덮어쓴다.
+  Future<void> savePitch(String childId, DateTime monday, WeekPitch pitch,
+          {required String by, DateTime? now}) =>
+      _putNote(pitchId(childId, monday), childId, 'week', pitch.encode(), monday, by, now);
+
+  static String friendsId(String childId) => 'hf_$childId';
+
+  /// 여우 대신 나올 동물 친구들(부모 설정). 아이마다 한 줄뿐이라 고칠 때마다 덮어쓴다.
+  /// 월별 동기화 문서가 바뀌지 않게 날짜는 고정한다.
+  Future<void> saveFriends(String childId, Iterable<HeartFriend> on,
+          {required String by, DateTime? now}) =>
+      _putNote(friendsId(childId), childId, 'friends', on.map((f) => f.name).join(','),
+          DateTime(2026), by, now);
+
+  /// AI 여우와 나눈 대화([message]는 ChatLine 목록). 주고받을 때마다 같은 줄을 덮어쓴다.
+  Future<void> saveChat(String childId, DateTime started, String message,
+          {required String by, DateTime? now}) =>
+      _putNote('hb_${childId}_${started.millisecondsSinceEpoch}', childId, 'chat', message,
+          started, by, now);
+
+  Future<void> _putNote(String id, String childId, String kind, String message, DateTime date,
+          String by, DateTime? now) =>
+      db.into(db.heartNotes).insertOnConflictUpdate(HeartNotesCompanion.insert(
+            id: id,
+            childId: childId,
+            author: by,
+            kind: kind,
+            message: message,
+            date: date,
+            updatedAt: Value(now ?? DateTime.now()),
+            deletedAt: const Value(null),
+          ));
+
   static String seenId(String targetId) => 'hs_$targetId';
 
   /// 부모의 '봤어요'. 하트가 없다. [targetId]는 이야기 id 또는 하루([dayId]).
@@ -608,8 +646,9 @@ class HeartService {
         deletedAt: Value(at), editedBy: Value(by), updatedAt: Value(at)));
   }
 
-  // ---------------- 하트 룰렛 ----------------
+  // ---------------- 하트 게임(룰렛·구슬·사다리·낚시·상자) ----------------
   //
+  // 다섯 게임이 모두 [spin] 하나를 쓴다. 선물·확률·횟수가 같고 보여 주는 방법만 다르다.
   // 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지는 않는다(하트는 칭찬 카드로만).
   // 꽝이 없고, 모든 칸의 확률이 같고, 일주일 횟수가 정해져 있다.
   // 새 표를 만들지 않는다:
@@ -678,7 +717,7 @@ class HeartService {
         final at = now ?? DateTime.now();
         final gifts = await _spinGifts();
         if (gifts.length < HeartRules.spinMinGifts) {
-          throw HeartRefused('지금은 룰렛을 돌릴 수 없어요.');
+          throw HeartRefused('지금은 게임을 할 수 없어요.');
         }
         final prefix = spinPrefix(childId, at);
         final used = (await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId)))
@@ -686,7 +725,7 @@ class HeartService {
             .where((o) => o.id.startsWith(prefix))
             .length;
         if (used >= HeartRules.spinsPerWeek) {
-          throw HeartRefused('이번 주에는 다 돌렸어요. 월요일에 다시 열려요.');
+          throw HeartRefused('이번 주에는 다 했어요. 월요일에 다시 열려요.');
         }
         final have = await balance(childId);
         if (have < HeartRules.spinCost) {
@@ -825,7 +864,7 @@ class HeartService {
       if (order.status != 'requested') throw HeartRefused('이미 처리된 신청이에요.');
       // 룰렛 선물을 취소하고 다시 돌리면 마음에 드는 것이 나올 때까지 돌릴 수 있다.
       if (status == 'cancelled' && order.wishId == spinGift) {
-        throw HeartRefused('룰렛에서 나온 선물은 취소할 수 없어요.');
+        throw HeartRefused('게임에서 나온 선물은 취소할 수 없어요.');
       }
       if (refund) {
         final paid = await (db.select(db.heartLedger)..where((t) => t.id.equals('hp_$orderId')))

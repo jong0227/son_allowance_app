@@ -1,0 +1,538 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/app_database.dart';
+import '../../data/heart_prompts.dart';
+import '../../demo.dart';
+import '../../providers/buddy_provider.dart';
+import '../../providers/heart_provider.dart';
+import '../../services/english_buddy.dart';
+import '../../services/heart_calc.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/life_art.dart';
+import 'heart_widgets.dart';
+import 'story_screen.dart';
+
+/// 영어 일기 화면의 입구. 부모가 켜지 않았으면 나오지 않는다.
+class BuddyEntry extends ConsumerWidget {
+  const BuddyEntry({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (!ref.watch(buddyOnProvider)) return const SizedBox.shrink();
+    return LifeCard(
+      color: LifeColors.lav,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      onTap: () => Navigator.of(
+        context,
+      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => BuddyPage(childId: childId))),
+      child: Row(
+        children: [
+          const Fox(FoxFace.encourage, size: 60, always: true),
+          const SizedBox(width: AppGap.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'AI 여우랑 이야기하며 쓰기',
+                  style: lifeText(AppText.titleLg, weight: FontWeight.w900, color: Colors.white),
+                ),
+                Text(
+                  '한국어로 말해도 영어로 바꿔 줘',
+                  style: lifeText(AppText.body, weight: FontWeight.w700, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: Colors.white),
+        ],
+      ),
+    );
+  }
+}
+
+/// AI 여우와 이야기하며 영어 일기 쓰기
+class BuddyPage extends ConsumerStatefulWidget {
+  const BuddyPage({super.key, required this.childId});
+  final String childId;
+
+  @override
+  ConsumerState<BuddyPage> createState() => _BuddyPageState();
+}
+
+class _BuddyPageState extends ConsumerState<BuddyPage> {
+  final _text = TextEditingController();
+  final _scroll = ScrollController();
+  final _started = DateTime.now();
+  late final (String, String) _opening = pickOfDay(buddyOpenings, ref.read(todayProvider));
+  late final _lines = <ChatLine>[ChatLine(_opening.$1, ko: _opening.$2)];
+  late int _level = _guessLevel();
+  Buddy? _buddy;
+  String _diary = '';
+  bool _done = false;
+  bool _waiting = false;
+  String? _error;
+
+  int get _turns => _lines.where((l) => l.mine).length;
+
+  /// 요즘 쓴 영어 일기 길이로 첫 단계를 고른다. 아이가 바꿀 수 있다.
+  int _guessLevel() {
+    final recent = ref
+        .read(storiesProvider(widget.childId))
+        .where((s) => s.kind == StoryKind.english)
+        .take(5)
+        .map((s) => englishWords(s.text))
+        .toList();
+    if (recent.isEmpty) return 0;
+    final mean = recent.fold(0, (a, b) => a + b) / recent.length;
+    return mean < 8
+        ? 0
+        : mean < 20
+        ? 1
+        : 2;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    if (text.isEmpty || _waiting) return;
+    // 전에 배운 문장 세 개를 넘겨 다시 써 보게 한다.
+    _buddy ??= ref.read(buddyMakerProvider)(
+      level: _level,
+      opening: _opening.$1,
+      learned: ref
+          .read(buddyChatsProvider(widget.childId))
+          .expand((n) => ChatLine.decode(n.message).reversed)
+          .map((l) => l.better)
+          .where((b) => b.isNotEmpty)
+          .take(3)
+          .toList(),
+    );
+    setState(() {
+      _lines.add(ChatLine(text, mine: true));
+      _text.clear();
+      _waiting = true;
+      _error = null;
+    });
+    _toEnd();
+    try {
+      final r = await _buddy!.send(text);
+      ref.read(buddyTurnsProvider.notifier).add();
+      _lines
+        ..[_lines.length - 1] = ChatLine(text, mine: true, better: r.better, tip: r.tip)
+        ..add(ChatLine(r.say, ko: r.ko));
+      _diary = r.diary;
+      _done = _done || r.done;
+      // 일기로 끝내지 않아도 부모가 볼 수 있게 주고받을 때마다 남긴다.
+      await ref
+          .read(heartServiceProvider)
+          .saveChat(widget.childId, _started, ChatLine.encode(_lines), by: editorName(ref));
+    } on BuddyError catch (e) {
+      _lines.removeLast();
+      if (mounted) {
+        _error = e.message;
+        _text.text = text; // 다시 쓰지 않게 돌려준다
+      }
+    }
+    if (!mounted) return;
+    setState(() => _waiting = false);
+    _toEnd();
+  }
+
+  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!_scroll.hasClients) return;
+    final end = _scroll.position.maxScrollExtent;
+    MediaQuery.disableAnimationsOf(context)
+        ? _scroll.jumpTo(end)
+        : _scroll.animateTo(
+            end,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOut,
+          );
+  });
+
+  void _finish() => Navigator.of(context).pushReplacement(
+    MaterialPageRoute<void>(
+      builder: (_) => StoryPage(childId: widget.childId, kind: StoryKind.english, draft: _diary),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final left = buddyTurnsPerDay - ref.watch(buddyTurnsProvider);
+    final canFinish = _diary.isNotEmpty && (_done || _turns >= 3 || left <= 0) && !_waiting;
+    return HeartSubPage(
+      title: 'AI 여우와 영어 일기',
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: _scroll,
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+                  children: [
+                    LifeCard(
+                      color: LifeColors.warm,
+                      child: Text(
+                        '나는 사람이 아니라 AI야. 틀려도 괜찮아!\n'
+                        '이름, 학교, 주소, 전화번호는 쓰지 말자. 이 대화는 엄마 아빠도 볼 수 있어.'
+                        '${kDemo ? '\n(시험용 앱이라 정해진 대답만 해.)' : ''}',
+                        style: lifeText(AppText.body, height: 1.5, color: warmInk),
+                      ),
+                    ),
+                    const SizedBox(height: AppGap.md),
+                    if (_turns == 0) ...[
+                      Text('어떻게 말해 볼까?', style: lifeText(AppText.body, weight: FontWeight.w800)),
+                      const SizedBox(height: AppGap.xs),
+                      HeartTabs(
+                        labels: buddyLevels,
+                        value: _level,
+                        onChanged: (i) => setState(() => _level = i),
+                      ),
+                      const SizedBox(height: AppGap.md),
+                    ],
+                    for (final l in _lines) ChatBubble(l),
+                    if (_waiting)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          '여우가 생각하고 있어…',
+                          style: lifeText(AppText.body, color: LifeColors.sub),
+                        ),
+                      ),
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Text(
+                          _error!,
+                          style: lifeText(
+                            AppText.body,
+                            weight: FontWeight.w800,
+                            color: LifeColors.over,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (canFinish)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: PillButton('이야기한 걸로 일기 만들기', onPressed: _finish),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: left <= 0
+                    ? Text(
+                        '오늘은 여기까지! 내일 또 이야기하자.',
+                        textAlign: TextAlign.center,
+                        style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                      )
+                    : Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: _text,
+                              minLines: 1,
+                              maxLines: 4,
+                              maxLength: 300,
+                              textCapitalization: TextCapitalization.sentences,
+                              style: lifeText(AppText.titleLg),
+                              decoration: const InputDecoration(
+                                hintText: '영어나 한국어로 써 봐',
+                                counterText: '',
+                                fillColor: Colors.white,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: AppGap.sm),
+                          IconButton.filled(
+                            tooltip: '보내기',
+                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                            style: IconButton.styleFrom(backgroundColor: LifeColors.ink),
+                            onPressed: _waiting || _text.text.trim().isEmpty ? null : _send,
+                            icon: const Icon(Icons.arrow_upward),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 말풍선. 여우 말은 뜻을 가려 두고 눌러서 본다. 아이 말에는 고친 문장이 따라온다.
+class ChatBubble extends StatefulWidget {
+  const ChatBubble(this.line, {super.key, this.open = false});
+  final ChatLine line;
+
+  /// 뜻을 처음부터 보여 줄지(부모가 볼 때)
+  final bool open;
+
+  @override
+  State<ChatBubble> createState() => _ChatBubbleState();
+}
+
+class _ChatBubbleState extends State<ChatBubble> {
+  late bool _ko = widget.open;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.line;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: l.mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Padding(
+              padding: EdgeInsets.only(left: l.mine ? 48 : 0, right: l.mine ? 0 : 32),
+              child: LifeCard(
+                color: l.mine ? LifeColors.ink : Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                onTap: l.ko.isEmpty ? null : () => setState(() => _ko = !_ko),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l.text,
+                      style: lifeText(
+                        AppText.titleLg,
+                        weight: FontWeight.w700,
+                        height: 1.45,
+                        color: l.mine ? Colors.white : LifeColors.ink,
+                      ),
+                    ),
+                    if (l.ko.isNotEmpty)
+                      Text(
+                        _ko ? l.ko : '뜻 보기',
+                        style: lifeText(
+                          AppText.body,
+                          weight: _ko ? FontWeight.w600 : FontWeight.w800,
+                          height: 1.5,
+                          color: _ko ? LifeColors.sub : LifeColors.lav,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (l.better.isNotEmpty) ...[
+            const SizedBox(height: AppGap.snug),
+            Padding(
+              padding: const EdgeInsets.only(left: 24),
+              child: LifeCard(
+                color: const Color(0xFFDBF3E2),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '이렇게 쓰면 딱이야',
+                      style: lifeText(
+                        AppText.label,
+                        weight: FontWeight.w800,
+                        color: const Color(0xFF1F6B45),
+                      ),
+                    ),
+                    Text(
+                      l.better,
+                      style: lifeText(AppText.titleLg, weight: FontWeight.w800, height: 1.45),
+                    ),
+                    if (l.tip.isNotEmpty) Text(l.tip, style: lifeText(AppText.body, height: 1.5)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------- 부모 ----------------
+
+/// 설정 > AI 영어 친구. 아이가 쓰는 폰에서 부모 모드로 들어와 켠다.
+class BuddySettingsPage extends ConsumerStatefulWidget {
+  const BuddySettingsPage({super.key, required this.child});
+  final Child child;
+
+  @override
+  ConsumerState<BuddySettingsPage> createState() => _BuddySettingsPageState();
+}
+
+class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
+  final _key = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _key.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _key.dispose();
+    super.dispose();
+  }
+
+  Future<void> _turnOn() async {
+    setState(() => _busy = true);
+    try {
+      await ClaudeBuddy.checkKey(_key.text.trim());
+      await ref.read(buddyKeyProvider.notifier).save(_key.text);
+      _key.clear();
+      if (mounted) heartToast(context, '켰어요. 아이의 영어 일기 화면에 나와요.');
+    } on BuddyError catch (e) {
+      if (mounted) heartToast(context, e.message);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final on = ref.watch(buddyKeyProvider).valueOrNull != null;
+    final chats = ref.watch(buddyChatsProvider(widget.child.id));
+    final sub = lifeText(AppText.body, color: LifeColors.sub, height: 1.5);
+    return HeartSubPage(
+      title: 'AI 영어 친구',
+      child: HeartBody(
+        children: [
+          LifeCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionTitle(on ? '이 폰에서 켜져 있어요' : '꺼져 있어요'),
+                const SizedBox(height: AppGap.sm),
+                Text(
+                  '아이가 AI와 짧게 이야기하면서 영어 일기를 만들어요. 한국어로 써도 쉬운 영어로 바꿔 주고, '
+                  '한 번에 한 가지씩 알려 줘요. 하루 $buddyTurnsPerDay번까지 주고받을 수 있어요.',
+                  style: lifeText(AppText.bodyLg, height: 1.5),
+                ),
+              ],
+            ),
+          ),
+          if (on)
+            PillButton(
+              '끄고 인증키 지우기',
+              dark: false,
+              onPressed: () => ref.read(buddyKeyProvider.notifier).clear(),
+            )
+          else ...[
+            TextField(
+              controller: _key,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                labelText: 'Claude API 인증키',
+                hintText: 'sk-ant-…',
+                fillColor: Colors.white,
+              ),
+            ),
+            PillButton(
+              _busy ? '확인하는 중…' : '확인하고 켜기',
+              onPressed: _busy || _key.text.trim().isEmpty ? null : _turnOn,
+            ),
+          ],
+          LifeCard(
+            color: LifeColors.warm,
+            child: Text(
+              '· 인증키는 이 폰에만 저장돼요. 아이가 쓰는 폰에서 넣어 주세요.\n'
+              '· 아이가 쓴 글이 AI 회사(Anthropic)로 보내져요. 이름은 보내지 않아요.\n'
+              '· 쓴 만큼 요금이 나와요. Claude Console에서 한 달 한도를 꼭 정해 두세요.\n'
+              '· AI는 틀릴 수 있어요. 아래에서 대화를 가끔 살펴봐 주세요.',
+              style: lifeText(AppText.body, height: 1.6, color: warmInk),
+            ),
+          ),
+          SectionTitle('나눈 대화 ${chats.length}개'),
+          if (chats.isEmpty) Text('아직 나눈 대화가 없어요.', style: sub),
+          if (chats.isNotEmpty)
+            LifeCard(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+              child: Column(
+                children: [
+                  for (final n in chats.take(60))
+                    InkWell(
+                      onTap: () => showChat(context, n),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                dayLabel(n.date),
+                                style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
+                              ),
+                            ),
+                            Text(
+                              '${ChatLine.decode(n.message).where((l) => l.mine).length}번 말함',
+                              style: sub,
+                            ),
+                            const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> showChat(BuildContext context, HeartNote note) => showHeartSheet(
+  context,
+  ColoredBox(
+    color: Colors.white,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'AI 여우와 나눈 대화 · ${dayLabel(note.date)}',
+          style: lifeText(AppText.titleLg, weight: FontWeight.w800),
+        ),
+        const SizedBox(height: AppGap.md),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          decoration: BoxDecoration(
+            color: LifeColors.heartBgTop,
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [for (final l in ChatLine.decode(note.message)) ChatBubble(l, open: true)],
+          ),
+        ),
+      ],
+    ),
+  ),
+);

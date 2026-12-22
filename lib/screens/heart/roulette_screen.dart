@@ -8,96 +8,19 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'game_stages.dart';
 import 'heart_widgets.dart';
 
-/// 하트 가게 맨 위: 룰렛 입구와 가진 할인권. 부모가 룰렛을 켜지 않았으면 입구가 없다.
-class RouletteCard extends ConsumerWidget {
-  const RouletteCard({super.key, required this.childId});
-  final String childId;
-
+/// 룰렛 원판
+class WheelStage extends GameStage {
+  const WheelStage({super.key, required super.slots, required super.onReady});
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final open =
-        (ref.watch(spinGiftsProvider).valueOrNull ?? const []).length >= HeartRules.spinMinGifts;
-    final left = ref.watch(spinsLeftProvider(childId));
-    final coupons = ref.watch(couponsProvider(childId));
-    if (!open && coupons.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (open)
-          LifeCard(
-            color: LifeColors.lav,
-            onTap: () => openHeartPage(context, RoulettePage(childId: childId)),
-            child: Row(
-              children: [
-                const SizedBox.square(dimension: 56, child: CustomPaint(painter: _WheelPainter(8))),
-                const SizedBox(width: AppGap.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '하트 룰렛',
-                        style: lifeText(
-                          AppText.heading,
-                          weight: FontWeight.w900,
-                          color: Colors.white,
-                        ),
-                      ),
-                      Text(
-                        left == 0 ? '월요일에 다시 열려' : '이번 주 $left번 남았어 · 꽝 없음',
-                        style: lifeText(AppText.body, weight: FontWeight.w700, color: Colors.white),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right, color: Colors.white),
-              ],
-            ),
-          ),
-        if (coupons.isNotEmpty) ...[
-          if (open) const SizedBox(height: AppGap.sm),
-          LifeCard(
-            child: Row(
-              children: [
-                const PixelIcon('ticket', size: PixelSize.md),
-                const SizedBox(width: AppGap.cozy),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        coupons.map((c) => c.titleAtOrder).join(', '),
-                        style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
-                      ),
-                      Text('소원을 누르면 쓸 수 있어', style: lifeText(AppText.label, color: LifeColors.sub)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
+  GameStageState createState() => _WheelState();
 }
 
-/// 룰렛 화면
-class RoulettePage extends ConsumerStatefulWidget {
-  const RoulettePage({super.key, required this.childId});
-  final String childId;
-
-  @override
-  ConsumerState<RoulettePage> createState() => _RoulettePageState();
-}
-
-class _RoulettePageState extends ConsumerState<RoulettePage> with SingleTickerProviderStateMixin {
+class _WheelState extends GameStageState<WheelStage> {
   late final _turn = AnimationController(vsync: this);
-  double _from = 0;
   double _to = 0;
-  bool _busy = false;
 
   @override
   void dispose() {
@@ -105,125 +28,18 @@ class _RoulettePageState extends ConsumerState<RoulettePage> with SingleTickerPr
     super.dispose();
   }
 
-  Future<void> _spin(List<SpinSlot> slots) async {
-    setState(() => _busy = true);
-    int? index;
-    final ok = await heartTry(context, () async {
-      index = await ref.read(heartServiceProvider).spin(widget.childId, by: editorName(ref));
-    });
-    if (!mounted) return;
-    if (!ok || index == null || index! >= slots.length) return setState(() => _busy = false);
+  @override
+  Future<bool> play(int index) {
     // 나온 칸의 가운데가 위쪽 화살표에 오게, 다섯 바퀴쯤 돌고 멈춘다.
-    final calm = MediaQuery.disableAnimationsOf(context);
-    _from = _to % (2 * pi);
-    _to = (calm ? 0 : 5) * 2 * pi + 2 * pi - index! * 2 * pi / slots.length;
-    _turn.duration = Duration(milliseconds: calm ? 300 : 3800);
-    HapticFeedback.mediumImpact();
-    try {
-      await _turn.forward(from: 0).orCancel;
-    } on TickerCanceled {
-      return; // 도는 중에 나갔다. 결과는 이미 저장돼 있다.
-    }
-    if (!mounted) return;
-    HapticFeedback.heavyImpact();
-    final slot = slots[index!];
-    await showCheer(
-      context,
-      small: '룰렛에서 나왔어!',
-      big: slot.title,
-      extra: Text(
-        slot.discount > 0 ? '하트 가게에서 소원을 신청할 때 쓸 수 있어.' : '엄마 아빠에게 전해졌어. ‘기다리는 중’에서 볼 수 있어.',
-        textAlign: TextAlign.center,
-        style: lifeText(AppText.body, color: LifeColors.sub),
-      ),
-    );
-    if (mounted) setState(() => _busy = false);
+    _to = (calm ? 0 : 5) * 2 * pi + 2 * pi - index * 2 * pi / widget.slots.length;
+    return run(_turn, const Duration(milliseconds: 3800));
   }
 
   @override
-  Widget build(BuildContext context) {
-    final gifts = ref.watch(spinGiftsProvider).valueOrNull ?? const <Wish>[];
-    final slots = HeartService.spinSlots(gifts);
-    final balance = ref.watch(heartBalanceProvider(widget.childId)).valueOrNull ?? 0;
-    final left = ref.watch(spinsLeftProvider(widget.childId));
-    final short = HeartRules.spinCost - balance;
-    final can = !_busy && left > 0 && short <= 0 && gifts.length >= HeartRules.spinMinGifts;
-    return Theme(
-      data: heartTheme,
-      child: Container(
-        decoration: const BoxDecoration(gradient: LifeColors.heartBackground),
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          appBar: AppBar(
-            title: const Text('하트 룰렛'),
-            backgroundColor: Colors.transparent,
-            systemOverlayStyle: SystemUiOverlayStyle.dark,
-            actions: [
-              HeartCount(balance, size: AppText.heading),
-              const SizedBox(width: AppGap.lg),
-            ],
-          ),
-          body: SafeArea(
-            child: HeartBody(
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 320),
-                    child: AspectRatio(aspectRatio: 1, child: _wheel(slots)),
-                  ),
-                ),
-                PillButton(
-                  _busy
-                      ? '두근두근…'
-                      : left == 0
-                      ? '월요일에 다시 열려'
-                      : short > 0
-                      ? '하트가 $short개 더 필요해'
-                      : '하트 ${HeartRules.spinCost}개로 돌리기',
-                  onPressed: can ? () => _spin(slots) : null,
-                ),
-                Text(
-                  '이번 주에 $left번 더 돌릴 수 있어',
-                  textAlign: TextAlign.center,
-                  style: lifeText(AppText.body, color: LifeColors.sub),
-                ),
-                LifeCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const SectionTitle('나올 수 있는 것'),
-                      const SizedBox(height: AppGap.xs),
-                      Text(
-                        '${slots.length}칸이 모두 똑같은 확률이고, 꽝은 없어.',
-                        style: lifeText(AppText.body, color: LifeColors.sub),
-                      ),
-                      const SizedBox(height: AppGap.sm),
-                      for (final s in slots)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            children: [
-                              PixelIcon(s.icon, size: PixelSize.sm),
-                              const SizedBox(width: AppGap.cozy),
-                              Expanded(
-                                child: Text(
-                                  s.title,
-                                  style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: AspectRatio(aspectRatio: 1, child: _wheel(widget.slots)),
+  );
 
   Widget _wheel(List<SpinSlot> slots) => LayoutBuilder(
     builder: (context, box) {
@@ -235,12 +51,12 @@ class _RoulettePageState extends ConsumerState<RoulettePage> with SingleTickerPr
           AnimatedBuilder(
             animation: _turn,
             builder: (_, child) => Transform.rotate(
-              angle: _from + (_to - _from) * Curves.easeOutQuart.transform(_turn.value),
+              angle: _to * Curves.easeOutQuart.transform(_turn.value),
               child: child,
             ),
             child: Stack(
               children: [
-                Positioned.fill(child: CustomPaint(painter: _WheelPainter(slots.length))),
+                Positioned.fill(child: CustomPaint(painter: WheelPainter(slots.length))),
                 for (final (i, s) in slots.indexed)
                   Positioned.fill(
                     child: Transform.rotate(
@@ -282,8 +98,8 @@ class _RoulettePageState extends ConsumerState<RoulettePage> with SingleTickerPr
 }
 
 /// 색 조각으로 나눈 원판. 첫 칸의 가운데가 맨 위에 온다.
-class _WheelPainter extends CustomPainter {
-  const _WheelPainter(this.count);
+class WheelPainter extends CustomPainter {
+  const WheelPainter(this.count);
   final int count;
 
   static const _colors = [
@@ -316,14 +132,14 @@ class _WheelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_WheelPainter old) => old.count != count;
+  bool shouldRepaint(WheelPainter old) => old.count != count;
 }
 
 // ---------------- 부모 ----------------
 
-/// '소원' 칸의 룰렛 줄: 켜기, 또는 선물 고치러 가기
-class RouletteManageCard extends ConsumerWidget {
-  const RouletteManageCard({super.key});
+/// '소원' 칸의 하트 게임 줄: 켜기, 또는 선물 고치러 가기
+class GameManageCard extends ConsumerWidget {
+  const GameManageCard({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -331,16 +147,16 @@ class RouletteManageCard extends ConsumerWidget {
     if (gifts == null) return const SizedBox.shrink();
     final on = gifts.length >= HeartRules.spinMinGifts;
     return LifeCard(
-      onTap: () => openHeartPage(context, const RouletteManagePage()),
+      onTap: () => openHeartPage(context, const GameManagePage()),
       child: Row(
         children: [
-          const SizedBox.square(dimension: 32, child: CustomPaint(painter: _WheelPainter(6))),
+          const SizedBox.square(dimension: 32, child: CustomPaint(painter: WheelPainter(6))),
           const SizedBox(width: AppGap.cozy),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('하트 룰렛', style: lifeText(AppText.title, weight: FontWeight.w800)),
+                Text('하트 게임', style: lifeText(AppText.title, weight: FontWeight.w800)),
                 Text(
                   on ? '선물 ${gifts.length}개 · 켜져 있어요' : '꺼져 있어요',
                   style: lifeText(AppText.label, color: LifeColors.sub),
@@ -356,15 +172,15 @@ class RouletteManageCard extends ConsumerWidget {
   }
 }
 
-/// 룰렛 선물 정하기
-class RouletteManagePage extends ConsumerStatefulWidget {
-  const RouletteManagePage({super.key});
+/// 게임 선물 정하기(다섯 게임이 같은 선물을 쓴다)
+class GameManagePage extends ConsumerStatefulWidget {
+  const GameManagePage({super.key});
 
   @override
-  ConsumerState<RouletteManagePage> createState() => _RouletteManagePageState();
+  ConsumerState<GameManagePage> createState() => _GameManagePageState();
 }
 
-class _RouletteManagePageState extends ConsumerState<RouletteManagePage> {
+class _GameManagePageState extends ConsumerState<GameManagePage> {
   final _title = TextEditingController();
 
   @override
@@ -398,7 +214,7 @@ class _RouletteManagePageState extends ConsumerState<RouletteManagePage> {
       child: Scaffold(
         backgroundColor: Colors.white,
         appBar: AppBar(
-          title: const Text('하트 룰렛'),
+          title: const Text('하트 게임'),
           backgroundColor: Colors.white,
           systemOverlayStyle: SystemUiOverlayStyle.dark,
         ),
@@ -408,8 +224,8 @@ class _RouletteManagePageState extends ConsumerState<RouletteManagePage> {
               LifeCard(
                 color: LifeColors.warm,
                 child: Text(
-                  '아이가 하트 ${HeartRules.spinCost}개를 내고 일주일에 ${HeartRules.spinsPerWeek}번까지 돌려요. '
-                  '꽝은 없고 모든 칸의 확률이 같아요. 선물이 나오면 소원처럼 ‘칭찬하기’ 화면에 와요.',
+                  '아이가 하트 ${HeartRules.spinCost}개를 내고 일주일에 ${HeartRules.spinsPerWeek}번까지 해요. '
+                  '구슬·사다리·낚시·상자·룰렛 가운데 골라요. 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 선물이 나오면 소원처럼 ‘칭찬하기’ 화면에 와요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),
               ),
@@ -448,7 +264,7 @@ class _RouletteManagePageState extends ConsumerState<RouletteManagePage> {
                   ),
                 ),
                 if (gifts.length < HeartRules.spinMinGifts)
-                  Text('선물이 ${HeartRules.spinMinGifts}개는 있어야 룰렛이 열려요.', style: sub),
+                  Text('선물이 ${HeartRules.spinMinGifts}개는 있어야 게임이 열려요.', style: sub),
                 if (gifts.length < HeartRules.spinMaxGifts)
                   Row(
                     children: [
@@ -468,11 +284,11 @@ class _RouletteManagePageState extends ConsumerState<RouletteManagePage> {
                     ],
                   ),
                 Text(
-                  '여기에 하트 할인권 ${HeartRules.spinCoupons.join('·')}개짜리가 한 칸씩 함께 들어가요. '
+                  '여기에 하트 할인권 ${HeartRules.spinCoupons.join('·')}개짜리가 하나씩 함께 들어가요. '
                   '돈이 드는 선물보다 같이 하는 일이 좋아요.',
                   style: sub,
                 ),
-                PillButton('룰렛 끄기', small: true, dark: false, onPressed: () => _remove(gifts)),
+                PillButton('게임 끄기', small: true, dark: false, onPressed: () => _remove(gifts)),
               ],
             ],
           ),

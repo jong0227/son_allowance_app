@@ -68,6 +68,23 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                 ref.read(heartServiceProvider).addStarters(child.id, by: editorName(ref)),
           ),
         ),
+      if (live.isNotEmpty)
+        LifeCard(
+          onTap: () => showHeartSheet(context, const _GraduateHelp()),
+          child: Row(
+            children: [
+              const PixelIcon('tier_grass', size: PixelSize.md),
+              const SizedBox(width: AppGap.cozy),
+              Expanded(
+                child: Text(
+                  '습관 졸업은 어떻게 하나요?',
+                  style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
+                ),
+              ),
+              const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
+            ],
+          ),
+        ),
       for (final t in ready) _Graduate(task: t),
       if (live.isNotEmpty) ...[
         _group(context, '기본 할 일', live.where((t) => t.taskGroup != 'power').toList(), edit),
@@ -163,14 +180,51 @@ class _Graduate extends ConsumerWidget {
         const Fox(FoxFace.cheer, size: 48),
         const SizedBox(width: AppGap.cozy),
         Expanded(
-          child: Text(
-            '‘${task.title}’,\n이제 졸업할까요?',
-            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '‘${task.title}’,\n이제 졸업할까요?',
+                style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+              ),
+              if (ref.watch(habitScoresProvider(task.childId))[task.id] case final s?)
+                Text(
+                  '최근 ${s.total}일 중 ${s.done}일 했어요',
+                  style: lifeText(AppText.label, color: warmInk),
+                ),
+            ],
           ),
         ),
         PillButton('졸업', small: true, onPressed: () => graduate(context, ref, task)),
       ],
     ),
+  );
+}
+
+/// 습관 졸업 설명
+class _GraduateHelp extends StatelessWidget {
+  const _GraduateHelp();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('습관 졸업', style: lifeText(AppText.heading, weight: FontWeight.w800)),
+      const SizedBox(height: AppGap.md),
+      for (final (title, body) in const [
+        ('8주가 지나면 앱이 물어봐요', '할 일을 넣은 지 8주가 되면 이 화면에 ‘이제 졸업할까요?’ 카드가 떠요. 최근 4주 동안 며칠 했는지도 보여요.'),
+        (
+          '부모가 정해요',
+          '말하지 않아도 스스로 하면 [졸업]을 누르세요. 아직이면 그대로 두면 돼요. 더 일찍 졸업시키려면 할 일을 눌러 맨 아래 [졸업시키기]를 누르세요.',
+        ),
+        ('졸업하면', '매일 목록에서 빠지고, 아이에게 축하 카드가 가고, 아이의 ‘내 기록’에 블록이 하나 쌓여요. 빈자리에 새 도전을 넣어 주세요.'),
+      ]) ...[
+        Text(title, style: lifeText(AppText.title, weight: FontWeight.w800)),
+        const SizedBox(height: AppGap.xxs),
+        Text(body, style: lifeText(AppText.bodyLg, height: 1.55)),
+        const SizedBox(height: AppGap.lg),
+      ],
+    ],
   );
 }
 

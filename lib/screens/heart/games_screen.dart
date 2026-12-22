@@ -1,0 +1,355 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../data/app_database.dart';
+import '../../providers/heart_provider.dart';
+import '../../services/heart_calc.dart';
+import '../../services/heart_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/life_art.dart';
+import 'game_stages.dart';
+import 'heart_widgets.dart';
+import 'marble_stage.dart';
+import 'roulette_screen.dart';
+
+/// 하트 게임. 보여 주는 방법만 다르고 **선물·확률·횟수는 모두 같다**(HeartService.spin).
+/// 결과를 먼저 저장하고, 화면은 그 결과에서 끝나도록 움직인다. 하트가 생기는 게임은 없다.
+enum HeartGame {
+  marble('구슬 오래 버티기', '마지막까지 남는 구슬의 선물을 받아', 'game_marble', '구슬 떨어뜨리기'),
+  ladder('사다리 타기', '출발할 줄을 골라서 내려가 봐', 'game_ladder', '출발하기'),
+  fishing('선물 낚시', '낚싯바늘을 놓을 곳을 정해 봐', 'game_fish', '낚싯줄 내리기'),
+  boxes('선물 상자', '마음에 드는 상자를 하나 골라', 'wish_gift', '상자 열기'),
+  roulette('하트 룰렛', '빙글빙글, 어디에서 멈출까?', null, '돌리기');
+
+  const HeartGame(this.title, this.hint, this.icon, this.go);
+  final String title;
+  final String hint;
+
+  /// 픽셀 아이콘. 룰렛은 원판 그림을 쓴다.
+  final String? icon;
+  final String go;
+
+  Widget art(double size) => icon == null
+      ? SizedBox.square(
+          dimension: size,
+          child: const CustomPaint(painter: WheelPainter(6)),
+        )
+      : PixelIcon(icon!, size: size);
+
+  GameStage stage(
+    GlobalKey<GameStageState> key,
+    List<SpinSlot> slots,
+    ValueChanged<bool> onReady,
+  ) => switch (this) {
+    HeartGame.marble => MarbleStage(key: key, slots: slots, onReady: onReady),
+    HeartGame.ladder => LadderStage(key: key, slots: slots, onReady: onReady),
+    HeartGame.fishing => FishingStage(key: key, slots: slots, onReady: onReady),
+    HeartGame.boxes => BoxStage(key: key, slots: slots, onReady: onReady),
+    HeartGame.roulette => WheelStage(key: key, slots: slots, onReady: onReady),
+  };
+
+  /// 먼저 하나를 골라야 시작할 수 있는 게임
+  String? get pickFirst => switch (this) {
+    HeartGame.ladder => '위에서 줄을 하나 골라 줘',
+    HeartGame.boxes => '상자를 하나 골라 줘',
+    _ => null,
+  };
+}
+
+/// 하트 가게 맨 위: 게임 입구와 가진 할인권. 부모가 게임을 켜지 않았으면 입구가 없다.
+class GamesCard extends ConsumerWidget {
+  const GamesCard({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final open =
+        (ref.watch(spinGiftsProvider).valueOrNull ?? const []).length >= HeartRules.spinMinGifts;
+    final left = ref.watch(spinsLeftProvider(childId));
+    final coupons = ref.watch(couponsProvider(childId));
+    if (!open && coupons.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (open)
+          LifeCard(
+            color: LifeColors.lav,
+            onTap: () => openHeartPage(context, GamesPage(childId: childId)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '하트 게임',
+                            style: lifeText(
+                              AppText.heading,
+                              weight: FontWeight.w900,
+                              color: Colors.white,
+                            ),
+                          ),
+                          Text(
+                            left == 0 ? '월요일에 다시 열려' : '이번 주 $left번 남았어 · 꽝 없음',
+                            style: lifeText(
+                              AppText.body,
+                              weight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right, color: Colors.white),
+                  ],
+                ),
+                const SizedBox(height: AppGap.cozy),
+                Row(
+                  children: [
+                    for (final (i, g) in HeartGame.values.indexed) ...[
+                      if (i > 0) const SizedBox(width: AppGap.sm),
+                      Expanded(
+                        child: Container(
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(AppRadius.md),
+                          ),
+                          child: g.art(PixelSize.lg),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
+          ),
+        if (coupons.isNotEmpty) ...[
+          if (open) const SizedBox(height: AppGap.sm),
+          LifeCard(
+            child: Row(
+              children: [
+                const PixelIcon('ticket', size: PixelSize.md),
+                const SizedBox(width: AppGap.cozy),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        coupons.map((c) => c.titleAtOrder).join(', '),
+                        style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                      ),
+                      Text('소원을 누르면 쓸 수 있어', style: lifeText(AppText.label, color: LifeColors.sub)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 게임 고르기
+class GamesPage extends ConsumerWidget {
+  const GamesPage({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final slots = HeartService.spinSlots(
+      ref.watch(spinGiftsProvider).valueOrNull ?? const <Wish>[],
+    );
+    final left = ref.watch(spinsLeftProvider(childId));
+    return HeartSubPage(
+      title: '하트 게임',
+      child: HeartBody(
+        gap: AppGap.cozy,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  left == 0 ? '이번 주는 다 했어. 월요일에 다시 열려!' : '이번 주에 $left번 할 수 있어. 어떤 걸로 할까?',
+                  style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                ),
+              ),
+              HeartCount(
+                ref.watch(heartBalanceProvider(childId)).valueOrNull ?? 0,
+                size: AppText.heading,
+              ),
+            ],
+          ),
+          for (final g in HeartGame.values)
+            LifeCard(
+              onTap: () => openHeartPage(context, GamePage(childId: childId, game: g)),
+              child: Row(
+                children: [
+                  g.art(48),
+                  const SizedBox(width: AppGap.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(g.title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+                        Text(g.hint, style: lifeText(AppText.body, color: LifeColors.sub)),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: LifeColors.sub),
+                ],
+              ),
+            ),
+          _Prizes(slots),
+        ],
+      ),
+    );
+  }
+}
+
+class _Prizes extends StatelessWidget {
+  const _Prizes(this.slots);
+  final List<SpinSlot> slots;
+
+  @override
+  Widget build(BuildContext context) => LifeCard(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('나올 수 있는 것'),
+        const SizedBox(height: AppGap.xs),
+        Text(
+          '어떤 게임이든 선물 ${slots.length}가지가 모두 똑같은 확률이고, 꽝은 없어.',
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+        const SizedBox(height: AppGap.sm),
+        for (final s in slots)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(
+              children: [
+                PixelIcon(s.icon, size: PixelSize.sm),
+                const SizedBox(width: AppGap.cozy),
+                Expanded(
+                  child: Text(s.title, style: lifeText(AppText.bodyLg, weight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+/// 게임 하나
+class GamePage extends ConsumerStatefulWidget {
+  const GamePage({super.key, required this.childId, required this.game});
+  final String childId;
+  final HeartGame game;
+
+  @override
+  ConsumerState<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends ConsumerState<GamePage> {
+  var _stage = GlobalKey<GameStageState>();
+  late bool _ready = widget.game.pickFirst == null;
+
+  /// 하는 동안에는 선물이 바뀌어도(다른 폰에서 고침) 처음 본 목록을 그대로 쓴다.
+  List<SpinSlot>? _playing;
+
+  Future<void> _play(List<SpinSlot> slots) async {
+    setState(() => _playing = slots);
+    int? index;
+    final ok = await heartTry(context, () async {
+      index = await ref.read(heartServiceProvider).spin(widget.childId, by: editorName(ref));
+    });
+    if (!mounted) return;
+    if (!ok || index == null || index! >= slots.length) return setState(() => _playing = null);
+    HapticFeedback.mediumImpact();
+    // 작은 화면에서 아래로 내려 누른 때에도 게임판이 다 보이게 올린다.
+    if (_stage.currentContext case final c? when c.mounted) {
+      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 250));
+    }
+    // 도중에 나가면 false. 결과는 이미 저장돼 있다.
+    final shown = await _stage.currentState?.play(index!) ?? false;
+    if (!shown || !mounted) return;
+    HapticFeedback.heavyImpact();
+    final slot = slots[index!];
+    await showCheer(
+      context,
+      small: '${widget.game.title}에서 나왔어!',
+      big: slot.title,
+      extra: Text(
+        slot.discount > 0 ? '하트 가게에서 소원을 신청할 때 쓸 수 있어.' : '엄마 아빠에게 전해졌어. ‘기다리는 중’에서 볼 수 있어.',
+        textAlign: TextAlign.center,
+        style: lifeText(AppText.body, color: LifeColors.sub),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _playing = null;
+      _ready = widget.game.pickFirst == null;
+      _stage = GlobalKey<GameStageState>(); // 새 판
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = widget.game;
+    final gifts = ref.watch(spinGiftsProvider).valueOrNull;
+    if (gifts == null) return HeartSubPage(title: game.title, child: const SizedBox.shrink());
+    final slots = _playing ?? HeartService.spinSlots(gifts);
+    final left = ref.watch(spinsLeftProvider(widget.childId));
+    final short =
+        HeartRules.spinCost - (ref.watch(heartBalanceProvider(widget.childId)).valueOrNull ?? 0);
+    final busy = _playing != null;
+    final can =
+        !busy && _ready && left > 0 && short <= 0 && gifts.length >= HeartRules.spinMinGifts;
+    return HeartSubPage(
+      title: game.title,
+      child: HeartBody(
+        gap: AppGap.md,
+        children: [
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 360),
+              child: IgnorePointer(
+                ignoring: busy,
+                // 선물 수가 바뀌면 판도 새로 만든다.
+                child: KeyedSubtree(
+                  key: ValueKey(slots.length),
+                  child: game.stage(_stage, slots, (v) => setState(() => _ready = v)),
+                ),
+              ),
+            ),
+          ),
+          PillButton(
+            busy
+                ? '두근두근…'
+                : left == 0
+                ? '월요일에 다시 열려'
+                : short > 0
+                ? '하트가 $short개 더 필요해'
+                : !_ready
+                ? game.pickFirst!
+                : '하트 ${HeartRules.spinCost}개로 ${game.go}',
+            onPressed: can ? () => _play(slots) : null,
+          ),
+          Text(
+            left == 0 ? '이번 주 게임을 다 했어' : '이번 주에 $left번 더 할 수 있어',
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
+          _Prizes(slots),
+        ],
+      ),
+    );
+  }
+}

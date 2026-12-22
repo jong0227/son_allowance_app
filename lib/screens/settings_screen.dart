@@ -11,6 +11,7 @@ import '../data/app_database.dart';
 import '../demo.dart';
 import '../providers/cofix_provider.dart';
 import '../providers/database_provider.dart';
+import '../providers/heart_provider.dart' show friendsOfProvider;
 import '../providers/quiz_provider.dart';
 import '../providers/rates_provider.dart';
 import '../providers/settings_provider.dart';
@@ -27,6 +28,9 @@ import '../widgets/release_notes_sheet.dart';
 import '../widgets/ui_kit.dart';
 import 'allowance_history_screen.dart';
 import 'tier_settings_screen.dart';
+import '../providers/buddy_provider.dart';
+import 'heart/buddy_screen.dart';
+import 'heart/friends_page.dart';
 
 const _exportImportService = ExportImportService();
 
@@ -253,6 +257,39 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ],
+
+        if (!settings.isChild && child.heartEnabled)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.auto_awesome_outlined),
+              title: const Text('AI 영어 친구'),
+              subtitle: Text(
+                ref.watch(buddyKeyProvider).valueOrNull != null
+                    ? '이 폰에서 켜져 있어요 · 나눈 대화 보기'
+                    : '아이가 AI와 이야기하며 영어 일기를 써요 (꺼짐)',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => BuddySettingsPage(child: child))),
+            ),
+          ),
+
+        if (!settings.isChild && child.heartEnabled)
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.pets_outlined),
+              title: const Text('여우와 동물 친구들'),
+              subtitle: Text(switch (ref.watch(friendsOfProvider(child.id))) {
+                [] => '여우만 나와요',
+                final on => '여우와 ${on.map((f) => f.title).join(', ')}',
+              }),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => FriendsPage(child: child))),
+            ),
+          ),
 
         const SectionHeader('실시간 자동 동기화'),
         Card(
