@@ -10,23 +10,22 @@
 - 규칙이 `allow read`(또는 `/{document=**}` 전체 허용)라면 **가족 목록을 통째로 훑는 것**도 된다. 코드조차 필요 없다.
 - 아이 폰이 부모 암호 칸을 지우거나 바꿔서 올릴 수 있다(앱에서만 막고 서버는 안 막음).
 
-## 1단계 — 지금 바로(앱 수정 없음, 콘솔에서 규칙만 교체)
-목록 훑기를 막고, 새 하트 칸(heart)을 열어 준다. PR #5의 하트 동기화가 동작하려면 이것이 필요하다.
+## 1단계 — 지금 바로(앱 수정 없음, 콘솔에서 세 줄만 추가)
+⚠️ **규칙 전체를 갈아 끼우지 말 것.** 이 Firebase 프로젝트(kids-allowance-48c8e)는 **가족 시간표 앱**(family_timetable)도 쓴다.
+통째로 바꾸면 `timetable_families` 규칙이 사라져 시간표 앱의 가족 공유가 멈춘다. 규칙 원본은 family_timetable 저장소의 `firestore.rules`다.
+가족 목록 훑기는 2026-10-23에 이미 막았다(그 파일의 기록 기준). 남은 것은 하트 칸(heart)을 여는 것뿐이다.
 
+`match /families/{code} { ... }` **안에** heart 블록 세 줄을 넣는다:
 ```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
     match /families/{code} {
-      allow get, create, update: if request.auth != null;
-      allow list, delete: if false;
+      allow get, write: if request.auth != null;
       match /heart/{doc} {
         allow read, write: if request.auth != null;
       }
     }
-  }
-}
 ```
+- 콘솔에 넣은 뒤 family_timetable의 `firestore.rules`에도 같은 세 줄을 넣는다. 안 넣으면 다음 규칙 배포 때 heart가 다시 막힌다.
+- 2단계 규칙을 배포할 때도 `timetable_families` 블록을 꼭 함께 넣는다.
 - 앱이 쓰는 호출(코드로 문서 읽기, 통째로 쓰기, heart 칸 구독·쓰기)은 전부 그대로 된다. 가족 목록 조회는 앱이 쓰지 않는다.
 - 남는 약점: 6자리 코드를 알거나 맞히면 여전히 들어온다. 코드는 글자·숫자 31종 6자리라 약 8억 9천만 가지로 찍어 맞히기는 어렵지만,
   한 번 새어 나가면 기한 없이 쓸 수 있다. 2단계에서 막는다.
