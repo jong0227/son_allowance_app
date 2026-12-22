@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
+import '../demo.dart';
 import '../providers/cofix_provider.dart';
 import '../providers/database_provider.dart';
 import '../providers/quiz_provider.dart';
@@ -1553,6 +1554,9 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     AppSettings settings,
   ) {
+    if (kDemo) {
+      return const Text('시험용 앱이라 가족과 연결하지 않아요. 여기서 남긴 것은 이 폰에만 있어요.');
+    }
     final code = settings.familyCode;
     final isChild = settings.isChild;
 

@@ -115,6 +115,11 @@ Set-Location "C:\dev\son_allowance_app"
 - 정적 분석: `flutter analyze` / 테스트: `flutter test`
 - 디버그 빌드: `flutter build apk --debug`
 - 릴리스 빌드(서명됨): `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`
+- 시험용 앱 빌드: `flutter build apk --release --dart-define=DEMO=true` (`lib/demo.dart`)
+  - 패키지 `com.moneycraft.app.demo`, 이름 "시험 Lifecraft". 진짜 앱과 나란히 깔리고 Firebase가 빠져 가족 기록과 섞이지 않는다.
+    맨 위 줄에서 아이·부모 화면을 오가고 '처음으로'로 예시 기록을 되돌린다.
+  - ⚠️ 출력 파일 이름이 진짜 앱과 같다(`app-release.apk`). 릴리스 전에는 반드시 DEMO 없이 다시 빌드할 것.
+  - 태그 `test-N`, **시험판(pre-release)**으로 올린다(정식으로 올리면 가족 폰에 업데이트 알림이 간다).
 - 데이터 유지 업데이트 설치: `adb install -r <apk경로>`
   - ⚠️ `flutter install`은 기존 앱 삭제 후 설치(데이터 손실). 업데이트는 반드시 `adb install -r`.
 - 릴리스 게시: APK를 `Lifecraft-v<버전>.apk`로 복사 → `git tag v1.x.x && git push origin v1.x.x`

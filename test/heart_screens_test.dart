@@ -10,10 +10,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/data/heart_prompts.dart';
+import 'package:son_allowance_app/demo.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
 import 'package:son_allowance_app/screens/heart/heart_shell.dart';
 import 'package:son_allowance_app/screens/heart/heart_widgets.dart';
+import 'package:son_allowance_app/screens/heart/story_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 import 'package:son_allowance_app/theme/app_theme.dart';
@@ -127,6 +129,66 @@ void main() {
     await s.saveNote('k', kind: 'brag', message: '동생이 넘어져서 일으켜 줬어', power: 3, by: '아들');
     await s.saveActivity('k', type: 'english', body: 'Today I played soccer with my friends.');
   }
+
+  testWidgets('시험용 앱: 예시 기록이 들어 있고, 맨 위 줄에서 아이·부모 화면을 오간다', (tester) async {
+    tester.view.physicalSize = const Size(393, 850);
+    tester.view.devicePixelRatio = 1;
+    const bars = FakeViewPadding(top: 24, bottom: 24);
+    tester.view.padding = bars;
+    tester.view.viewPadding = bars;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await seedDemo(db, prefs);
+    final child = (await db.allChildrenRaw()).single;
+    expect(await HeartService(db).balance(child.id), 22);
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
+        child: RepaintBoundary(
+          key: const Key('shot'),
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: buildLightTheme(),
+            navigatorKey: nav,
+            builder: (_, c) => DemoFrame(navigator: nav, child: c!),
+            home: HeartShell(child: child),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    expect(find.text('새 칭찬 카드 1장'), findsOneWidget);
+    await shot(tester, 'demo_child');
+
+    // 글을 쓰던 중에 바꿔도 바로 부모 화면으로 간다
+    await tab(tester, '이야기');
+    await tester.tap(find.text('영어 일기').first);
+    await settle(tester);
+    expect(find.byType(StoryPage), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.tap(find.text('부모 화면'));
+    await settle(tester);
+    expect(find.byType(StoryPage), findsNothing);
+    expect(find.text('칭찬 카드 쓰기'), findsOneWidget);
+    await shot(tester, 'demo_parent');
+
+    await tester.tap(find.text('아이 화면'));
+    await settle(tester);
+    expect(find.text('기본 할 일'), findsOneWidget);
+    await tester.tap(find.text('처음으로'));
+    await settle(tester);
+    expect(find.text('처음으로 되돌릴까요?'), findsOneWidget);
+    await tester.tap(find.text('취소'));
+    await settle(tester);
+    await finish(tester);
+  });
 
   testWidgets('오늘: 다 채워져도 스크롤 없이 한 화면에 들어간다', (tester) async {
     await open(tester, AppSettings.childRole, seed: full);
@@ -279,6 +341,20 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Today I learned the word "$word".');
     await settle(tester);
     expect(find.byIcon(Icons.check_circle), findsOneWidget); // 쓴 단어에 체크
+    final typed = 'Today I learned the word "$word".';
+    expect(find.text('${typed.length}/$englishGoal'), findsOneWidget);
+    expect(find.text('한두 문장이면 충분해'), findsOneWidget);
+
+    // 권장보다 길어지면 주황색으로 알려 주고, 그래도 남길 수 있다
+    await tester.enterText(find.byType(TextField), 'I like it. ' * 12);
+    await settle(tester);
+    final over = tester.widget<Text>(find.text('131/$englishGoal'));
+    expect(over.style!.color, LifeColors.over);
+    expect(find.text('권장보다 길어졌어. 그대로 남겨도 돼!'), findsOneWidget);
+    expect(tester.widget<PillButton>(find.byType(PillButton)).onPressed, isNotNull);
+    await shot(tester, '5d_over');
+    await tester.enterText(find.byType(TextField), typed);
+    await settle(tester);
     await shot(tester, '5_write');
     await tester.enterText(find.byType(TextField), 'Today I made a cake.');
     await settle(tester);

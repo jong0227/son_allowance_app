@@ -433,7 +433,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
       ],
       TextField(
         controller: _body,
-        minLines: 5,
+        minLines: widget.kind == StoryKind.english ? 3 : 5,
         maxLines: 12,
         maxLength: 1000,
         textCapitalization: TextCapitalization.sentences,
@@ -447,6 +447,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           counterText: '',
         ),
       ),
+      if (widget.kind == StoryKind.english) _LengthNote(_body.text.trim().characters.length),
       if (switch (widget.kind) {
             StoryKind.english => englishStarters,
             StoryKind.reading => readingStarters,
@@ -578,4 +579,41 @@ class _StoryPageState extends ConsumerState<StoryPage> {
         ),
     ],
   );
+}
+
+/// 영어 일기 권장 글자 수. 한두 문장이면 이 안에 들어온다. 막지는 않고 알려 주기만 한다.
+const englishGoal = 100;
+
+/// 글 상자 밑의 '40/100'. 권장보다 길어지면 주황색으로 바뀐다.
+class _LengthNote extends StatelessWidget {
+  const _LengthNote(this.length);
+  final int length;
+
+  @override
+  Widget build(BuildContext context) {
+    final over = length > englishGoal;
+    final color = over ? LifeColors.over : LifeColors.sub;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: over ? LifeColors.warm : null,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              over ? '권장보다 길어졌어. 그대로 남겨도 돼!' : '한두 문장이면 충분해',
+              style: lifeText(AppText.body, weight: FontWeight.w700, color: color),
+            ),
+          ),
+          const SizedBox(width: AppGap.sm),
+          Text(
+            '$length/$englishGoal',
+            style: lifeText(AppText.bodyLg, weight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
 }
