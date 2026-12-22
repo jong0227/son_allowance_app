@@ -35,33 +35,83 @@ class LifeShell extends ConsumerWidget {
   }
 }
 
-/// [Heart | Money] 알약 스위치. 두 모드의 제목줄에 같은 모양으로 들어간다.
+/// [Heart | Money] 스위치. 아이콘 아래에 작은 이름을 달아 폭을 줄였다.
+/// 두 모드의 제목줄에 같은 모양으로 들어간다.
 class ModeSwitch extends ConsumerWidget {
   const ModeSwitch({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(appModeProvider);
-    return SegmentedButton<AppMode>(
-      showSelectedIcon: false,
-      style: const ButtonStyle(
-        visualDensity: VisualDensity(horizontal: -2, vertical: -2),
-        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    Widget side(AppMode m, String icon, String label, Color color) {
+      final on = m == mode;
+      return Semantics(
+        button: true,
+        selected: on,
+        label: label,
+        excludeSemantics: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          onTap: () => ref.read(appModeProvider.notifier).state = m,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 54,
+            height: 42,
+            decoration: BoxDecoration(
+              color: !on
+                  ? Colors.transparent
+                  : dark
+                  ? Colors.white24
+                  : Colors.white,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              boxShadow: on && !dark
+                  ? const [BoxShadow(color: Color(0x1F20202B), blurRadius: 5, offset: Offset(0, 1))]
+                  : null,
+            ),
+            // 글씨를 크게 키운 폰에서도 칸을 넘지 않게
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Opacity(
+                    opacity: on ? 1 : 0.5,
+                    child: PixelIcon(icon, size: AppText.numMd),
+                  ),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: AppText.micro,
+                      height: 1.3,
+                      fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                      color: dark
+                          ? (on ? Colors.white : Colors.white60)
+                          : (on ? color : LifeColors.sub),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: dark ? Colors.white10 : const Color(0x1420202B),
+      borderRadius: BorderRadius.circular(AppRadius.lg),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            side(AppMode.heart, 'heart_full', 'Heart', LifeColors.heart),
+            side(AppMode.money, 'coin', 'Money', LifeColors.money),
+          ],
+        ),
       ),
-      segments: const [
-        ButtonSegment(
-          value: AppMode.heart,
-          icon: PixelIcon('heart_full', size: AppText.numSm),
-          label: Text('Heart'),
-        ),
-        ButtonSegment(
-          value: AppMode.money,
-          icon: PixelIcon('coin', size: AppText.numSm),
-          label: Text('Money'),
-        ),
-      ],
-      selected: {mode},
-      onSelectionChanged: (s) => ref.read(appModeProvider.notifier).state = s.first,
     );
   }
 }
