@@ -385,7 +385,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      wrote == 0 ? '오늘의 이야기' : '오늘의 이야기 · $wrote개 남겼어',
+                      wrote == 0 ? '오늘의 이야기 · 새 스티커 받기' : '오늘의 이야기 · $wrote개 남겼어',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: lifeText(AppText.label, weight: FontWeight.w800, color: Colors.white),
                     ),
                     Text(

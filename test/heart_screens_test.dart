@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/data/heart_prompts.dart';
+import 'package:son_allowance_app/data/stickers.dart';
 import 'package:son_allowance_app/demo.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/heart_provider.dart';
@@ -136,6 +137,16 @@ void main() {
   Future<void> tab(WidgetTester tester, String label) async {
     await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
     await settle(tester);
+  }
+
+  /// 이야기를 남기고, 새 스티커 창이 뜨면 닫는다.
+  Future<void> leave(WidgetTester tester) async {
+    await tester.tap(find.text('남기기'));
+    await settle(tester);
+    if (find.text('좋아!').evaluate().isNotEmpty) {
+      await tester.tap(find.text('좋아!'));
+      await settle(tester);
+    }
   }
 
   ScrollPosition bodyScroll(WidgetTester tester) => tester
@@ -292,8 +303,7 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField), '같이 풀었어');
     await settle(tester);
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     expect(find.text('들려줬어'), findsOneWidget);
     expect(await s.db.select(s.db.heartChecks).get(), isEmpty);
     await finish(tester);
@@ -305,14 +315,88 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField), '축구할 때 웃었어');
     await settle(tester);
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     expect(find.text('오늘의 이야기 · 1개 남겼어'), findsOneWidget);
     await shot(tester, 'n_answered');
     await tester.tap(find.text('독서 기록'));
     await settle(tester);
     expect(find.byType(StoryPage), findsOneWidget);
     await finish(tester);
+  });
+
+  testWidgets('스티커: 이야기를 남길 때마다 새것이 열리고, 하루 세 개까지, 고치면 안 준다', (tester) async {
+    Future<void> write(String text) async {
+      await tester.tap(find.text('자랑하기'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), text);
+      await settle(tester);
+      await tester.tap(find.text('남기기'));
+      await settle(tester);
+    }
+
+    final s = await open(tester, AppSettings.childRole, size: const Size(411, 960));
+    await tab(tester, '이야기');
+    expect(find.text('0개 모았어'), findsOneWidget);
+    for (final (i, name) in ['도토리', '꿀벌', '아기 곰'].indexed) {
+      await write('이야기 $i');
+      expect(find.text('새 스티커가 왔어!'), findsOneWidget);
+      expect(find.text(keepWords(name)), findsOneWidget);
+      if (i == 2) await shot(tester, 'k_new');
+      await tester.tap(find.text('좋아!'));
+      await settle(tester);
+    }
+    await write('이야기 3');
+    expect(find.text('새 스티커가 왔어!'), findsNothing);
+    expect(find.text('3개 모았어'), findsOneWidget);
+    expect(await s.balance('k'), 0);
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    await shot(tester, 'k_story');
+    await tester.tap(find.text('이야기 0'));
+    await settle(tester);
+    await tester.tap(find.text('고치기'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '고친 이야기');
+    await settle(tester);
+    await tester.tap(find.text('고치기'));
+    await settle(tester);
+    expect(find.text('새 스티커가 왔어!'), findsNothing);
+    await tester.tap(find.text('스티커 도감'));
+    await settle(tester);
+    expect(find.text('오늘 스티커는 다 모았어. 내일 또 만나자!'), findsOneWidget);
+    expect(find.text('3 / 12'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('스티커: 열두 장을 채우면 판을 축하하고, 다 채우면 금빛이 시작된다', (tester) async {
+    for (final before in [11, 40]) {
+      await open(
+        tester,
+        AppSettings.childRole,
+        size: const Size(411, 960),
+        seed: (s) async {
+          for (var i = 0; i < before; i++) {
+            final at = DateTime.now().subtract(Duration(days: i + 1));
+            await s.saveNote('k', kind: 'brag', message: '$i', by: '아들', now: at);
+          }
+        },
+      );
+      await tab(tester, '이야기');
+      await tester.tap(find.text('자랑하기').first);
+      await settle(tester);
+      await tester.enterText(find.byType(TextField), '또 해냈어');
+      await settle(tester);
+      await tester.tap(find.text('남기기'));
+      await settle(tester);
+      expect(find.text(before == 11 ? '숲속 친구들 다 모았어!' : '금빛 스티커가 왔어!'), findsOneWidget);
+      await shot(tester, 'k_cheer$before');
+      await tester.tap(find.text('좋아!'));
+      await settle(tester);
+      await tester.tap(find.text('스티커 도감'));
+      await settle(tester);
+      await shot(tester, 'k_album$before');
+      await finish(tester);
+    }
   });
 
   testWidgets('룰렛: 부모가 켜면 아이가 돌리고, 결과가 가게나 기다리는 중에 남는다', (tester) async {
@@ -490,8 +574,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '생각보다 쉬웠어');
     await settle(tester);
     await shot(tester, '1c_challenge');
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     expect(find.text('들려줬어'), findsOneWidget);
     final note = (await s.db.select(s.db.heartNotes).get()).singleWhere(
       (n) => n.message.startsWith('생각보다'),
@@ -512,8 +595,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '축구할 때 웃었어');
     await settle(tester);
     await shot(tester, '5b_question');
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     expect(find.text('답했어! 내일 새 질문이 와.'), findsOneWidget);
     expect(find.text('축구할 때 웃었어'), findsOneWidget);
     await tester.tap(find.text('축구할 때 웃었어'));
@@ -540,14 +622,12 @@ void main() {
     await tester.enterText(find.byType(TextField).last, '여우가 나오는 장면');
     await settle(tester);
     await shot(tester, '5c_reading');
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     await tester.tap(find.text('마음 일기'));
     await settle(tester);
     await tester.tap(find.text('피곤해'));
     await settle(tester);
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     expect(find.text('어린 왕자 ★★★★☆ · 여우가 나오는 장면'), findsOneWidget);
     expect(find.text('오늘 기분은 피곤해'), findsOneWidget);
     await tester.pump(const Duration(seconds: 2)); // 아래 알림이 사라진 뒤
@@ -594,8 +674,7 @@ void main() {
     expect(find.text('계속 쓰기'), findsOneWidget);
     await tester.tap(find.text('계속 쓰기'));
     await settle(tester);
-    await tester.tap(find.text('남기기'));
-    await settle(tester);
+    await leave(tester);
     expect(find.text('Today I made a cake.'), findsOneWidget);
     expect((await s.db.select(s.db.heartActivities).get()).single.type, 'english');
     expect(await s.balance('k'), 0); // 쓰는 것만으로 하트가 생기지 않는다
@@ -917,6 +996,19 @@ void main() {
       await tab(tester, '가족회의');
       await finish(tester);
     }
+  });
+
+  test('스티커 도감: 판마다 열두 장, 그림이 모두 있고, 하루 세 개까지 센다', () {
+    final all = [for (final p in stickerPages) ...p.stickers];
+    expect(stickerPages.every((p) => p.stickers.length == 12), isTrue);
+    expect({for (final s in all) s.id}, hasLength(stickerCountOnce));
+    for (final s in all) {
+      expect(File('assets/heart/stickers/${s.id}.svg').existsSync(), isTrue, reason: s.id);
+    }
+    DateTime at(int day, int hour) => DateTime(2026, 9, day, hour);
+    expect(stickerCount([]), 0);
+    expect(stickerCount([for (var h = 0; h < 5; h++) at(1, h), at(3, 1)]), 4);
+    expect(stickerCount([for (var d = 0; d < 400; d++) at(1 + d, 9)]), stickerMax);
   });
 
   group('날마다 바뀌는 글', () {

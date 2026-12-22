@@ -594,6 +594,7 @@ Future<void> showCheer(
   required String small,
   required String big,
   Widget? extra,
+  Widget? picture,
   String button = '좋아!',
 }) => showDialog<void>(
   context: context,
@@ -608,7 +609,7 @@ Future<void> showCheer(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Fox(FoxFace.cheer, size: 140),
+              picture ?? const Fox(FoxFace.cheer, size: 140),
               const SizedBox(height: AppGap.md),
               Text(
                 small,

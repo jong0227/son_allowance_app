@@ -134,6 +134,20 @@ Future<void> seedDemo(AppDatabase db, SharedPreferences prefs, {DateTime? now}) 
     }
   }
   await s.addSpinStarters(by: '엄마', now: ago(10));
+  // 스티커 열 장: 두 개만 더 남기면 첫 판이 완성되는 것까지 볼 수 있다.
+  for (final (i, text) in const [
+    '줄넘기 스무 번 했어',
+    '동생이랑 블록 만들었어',
+    '친구한테 먼저 인사했어',
+    '싫어하는 반찬 먹어 봤어',
+    '혼자 책 한 권 다 읽었어',
+    '넘어졌는데 안 울었어',
+    '엄마 짐 들어 줬어',
+  ].indexed) {
+    final at = ago(9 - i);
+    final id = await s.saveNote(demoChildId, kind: 'brag', message: text, by: child, now: at);
+    await s.markSeen(demoChildId, id, by: '엄마', now: at);
+  }
   await s.saveTask(
     demoChildId,
     title: '동생 이야기 끝까지 듣기',

@@ -22,6 +22,25 @@ class PixelIcon extends StatelessWidget {
       );
 }
 
+/// 도감 스티커(assets/heart/stickers). [locked]면 그림자만 보인다.
+class StickerArt extends StatelessWidget {
+  const StickerArt(this.id, {super.key, required this.size, this.locked = false});
+  final String id;
+  final double size;
+  final bool locked;
+
+  static String path(String id) => 'assets/heart/stickers/$id.svg';
+
+  @override
+  Widget build(BuildContext context) => SvgPicture.asset(
+        path(id),
+        width: size,
+        height: size,
+        excludeFromSemantics: true,
+        colorFilter: locked ? const ColorFilter.mode(Color(0xFFCFD1DE), BlendMode.srcIn) : null,
+      );
+}
+
 /// 우리 여우 표정(assets/heart/fox). 축하·빈 화면·안내 자리에만, 한 화면에 많아야 한 마리.
 enum FoxFace { normal, cheer, encourage, sleepy, thinking }
 

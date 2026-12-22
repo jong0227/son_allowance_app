@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/heart_prompts.dart';
+import '../../data/stickers.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
+import 'sticker_screen.dart';
 
 /// 아이 '이야기': 글 활동, 자랑, 할 일 제안. 하트는 붙지 않는다.
 class StoryScreen extends ConsumerWidget {
@@ -121,6 +123,7 @@ class StoryScreen extends ConsumerWidget {
             ],
           ],
         ),
+        StickerCard(childId: child.id),
         SectionTitle(
           '내가 남긴 이야기',
           trailing: month == 0
@@ -361,6 +364,8 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   Future<void> _save() async {
     setState(() => _busy = true);
     final service = ref.read(heartServiceProvider);
+    // 저장하면 목록이 바뀌므로 스티커는 저장 전에 세어 둔다.
+    final dates = [for (final s in ref.read(storiesProvider(widget.childId))) s.date];
     final ok = await heartTry(
       context,
       () => widget.kind.isNote
@@ -382,9 +387,13 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     );
     if (!mounted) return;
     if (!ok) return setState(() => _busy = false);
-    heartToast(context, widget.editing == null ? '이야기를 남겼어!' : '고쳤어!');
+    final count = stickerCount([...dates, DateTime.now()]);
+    final fresh = widget.editing == null && count > stickerCount(dates);
+    if (!fresh) heartToast(context, widget.editing == null ? '이야기를 남겼어!' : '고쳤어!');
+    final nav = Navigator.of(context);
     // pop()은 '나갈까요?'를 묻지 않는다(뒤로 가기에만 묻는다).
-    Navigator.of(context).pop();
+    nav.pop();
+    if (fresh) await showNewSticker(nav.context, count);
   }
 
   @override

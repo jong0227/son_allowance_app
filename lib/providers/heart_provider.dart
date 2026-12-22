@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../data/stickers.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import 'database_provider.dart';
@@ -202,6 +203,16 @@ final storiesProvider = Provider.family<List<Story>, String>((ref, childId) {
   }
   out.sort((a, b) => b.date.compareTo(a.date));
   return out;
+});
+
+/// 도감에 모은 스티커 수(이야기에서 센다)
+final stickerCountProvider = Provider.family<int, String>(
+    (ref, childId) => stickerCount(ref.watch(storiesProvider(childId)).map((s) => s.date)));
+
+final stickersLeftTodayProvider = Provider.family<int, String>((ref, childId) {
+  final today = ref.watch(todayProvider);
+  final n = ref.watch(storiesProvider(childId)).where((s) => dayOf(s.date) == today).length;
+  return n >= stickersPerDay ? 0 : stickersPerDay - n;
 });
 
 /// 이번 주 그 힘에 남은 이야기·칭찬 개수(마음 셋에 막대 대신 보여 준다)
