@@ -71,6 +71,9 @@ class FamilySyncService {
   String? get familyCode => _familyCode;
   bool get isActive => _familyCode != null;
 
+  /// 용돈은 되는데 하트 기록만 막힌 상태(보통 Firestore 규칙)
+  bool get heartFailed => _heartFailed;
+
   Future<void> _ensureSignedIn() async {
     if (_auth.currentUser == null) {
       await _auth.signInAnonymously();

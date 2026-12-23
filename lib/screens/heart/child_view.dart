@@ -45,6 +45,7 @@ class ChildViewScreen extends ConsumerWidget {
                   value: tab,
                   onChanged: (i) => goChildTab(ref, i),
                 ),
+                const SizedBox(height: AppGap.snug),
               ],
             ),
           ),

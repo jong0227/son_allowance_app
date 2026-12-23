@@ -125,24 +125,38 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             ],
           ),
         ),
+        const SizedBox(width: AppGap.sm),
         Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('내 하트', style: caption),
             HeartCount(balance, size: AppText.heading),
           ],
         ),
-        const SizedBox(width: AppGap.md),
+        // 하트와 돈은 다른 것이라 선을 그어 나눈다.
+        Container(
+          width: 1,
+          height: 28,
+          margin: const EdgeInsets.symmetric(horizontal: 14),
+          color: LifeColors.sub.withValues(alpha: 0.35),
+        ),
         InkWell(
           borderRadius: BorderRadius.circular(AppRadius.sm),
           onTap: () => ref.read(appModeProvider.notifier).state = AppMode.money,
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('내 돈 ›', style: caption),
-              Text(
-                money == null ? '…' : formatWon(money),
-                style: lifeText(AppText.heading, weight: FontWeight.w900),
+              // 잔액이 길거나 글씨를 크게 키운 폰에서도 날짜 자리를 밀어내지 않게
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 112),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    money == null ? '…' : formatWon(money),
+                    style: lifeText(AppText.heading, weight: FontWeight.w900),
+                  ),
+                ),
               ),
             ],
           ),
@@ -151,10 +165,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  /// 가장 가까운 기다리는 날. 누르면 모두 보고 새로 넣는다.
+  /// 고른(없으면 가장 가까운) 기다리는 날. 누르면 모두 보고, 보여 줄 날을 고르거나 새로 넣는다.
   Widget _dday() {
     final today = ref.watch(todayProvider);
-    final day = ref.watch(ddaysProvider(_id)).firstOrNull;
+    final day = ref.watch(shownDDayProvider(_id));
     final style = lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav);
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.sm),
@@ -345,7 +359,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         if (day.rest)
           _note('푹 쉬는 날이에요.')
         else if (list.isEmpty)
-          _note(isToday ? '아직 할 일이 없어요. 엄마 아빠가 넣어 줄 거예요.' : '이날은 할 일이 없어요.')
+          switch ((isToday, _isChild)) {
+            (true, true) => _note('아직 할 일이 없어요. 엄마 아빠가 넣어 줄 거예요.'),
+            (true, false) => _note('오늘 할 일이 없어요. 눌러서 넣어 주세요 ›', onTap: _goTasks),
+            _ => _note('이날은 할 일이 없어요.'),
+          }
         else
           for (var i = 0; i < shown.length; i += 2) ...[
             if (i > 0) const SizedBox(height: AppGap.sm),
@@ -385,7 +403,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       if (dayOf(n.date) == date) n,
   ];
 
-  Widget _note(String text) => LifeCard(
+  /// 부모의 '할 일·소원' 탭
+  void _goTasks() => ref.read(heartTabIndexProvider.notifier).state = parentTasksTab;
+
+  Widget _note(String text, {VoidCallback? onTap}) => LifeCard(
+    onTap: onTap,
     child: Text(
       text,
       textAlign: TextAlign.center,
@@ -830,10 +852,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ? recent.where((n) => !did.contains(n.message)).take(2).toList()
         : const <HeartNote>[];
     if (day.rest || (tasks.isEmpty && !canAdd && today.isEmpty)) {
-      return Center(
-        child: Text(
-          day.rest ? '푹 쉬는 날이에요.' : '이 힘에는 아직 할 일이 없어요.',
-          style: lifeText(AppText.body, color: LifeColors.sub),
+      final add = !day.rest && !_isChild;
+      return InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        onTap: add ? _goTasks : null,
+        child: Center(
+          child: Text(
+            day.rest
+                ? '푹 쉬는 날이에요.'
+                : add
+                ? '‘${p.label}’에 정해 둔 할 일이 없어요.\n눌러서 넣어 주세요 ›'
+                : '여기에는 정해 둔 할 일이 없어.',
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.body, color: LifeColors.sub, height: 1.4),
+          ),
         ),
       );
     }
