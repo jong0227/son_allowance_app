@@ -50,10 +50,10 @@ class LedgerScreen extends ConsumerStatefulWidget {
   const LedgerScreen({super.key, required this.child});
 
   @override
-  ConsumerState<LedgerScreen> createState() => _LedgerScreenState();
+  ConsumerState<LedgerScreen> createState() => LedgerScreenState();
 }
 
-class _LedgerScreenState extends ConsumerState<LedgerScreen> {
+class LedgerScreenState extends ConsumerState<LedgerScreen> {
   final _searchController = TextEditingController();
 
   @override
@@ -69,11 +69,11 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   }
 
   @override
-  void didUpdateWidget(covariant LedgerScreen old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(covariant LedgerScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
     // 지급요일/기본금액이 바뀌면 예정 일정을 다시 맞춘다.
-    if (old.child.payDayOfWeek != widget.child.payDayOfWeek ||
-        old.child.weeklyAllowanceDefault !=
+    if (oldWidget.child.payDayOfWeek != widget.child.payDayOfWeek ||
+        oldWidget.child.weeklyAllowanceDefault !=
             widget.child.weeklyAllowanceDefault) {
       _syncSchedule();
     }
@@ -100,6 +100,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
+          const MoneyTitle('내역'),
           // 밀린 용돈(지난 미지급) + 지급할 용돈(예정) — 지급은 부모만 하므로 자녀 모드에선 숨김
           if (isChild)
             const SizedBox.shrink()
@@ -109,16 +110,22 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
               data: (schedules) {
                 final now = DateTime.now();
                 final today = DateTime(now.year, now.month, now.day);
-                DateTime dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
-                bool isOverdue(AllowanceSchedule s) => dateOnly(s.scheduledDate).isBefore(today);
+                DateTime dateOnly(DateTime d) =>
+                    DateTime(d.year, d.month, d.day);
+                bool isOverdue(AllowanceSchedule s) =>
+                    dateOnly(s.scheduledDate).isBefore(today);
                 // 지급일이 아직 안 된 다음 주 예정(지급일 지나면 미리 만들어짐)은
                 // 여기 목록에 안 보이게 한다 — 안 그러면 매주 화~일요일 내내 다음 주
                 // 용돈을 "지금 지급 가능"으로 오해하게 만드는 버튼이 떠 있게 된다.
                 final pending = schedules.where((s) => !s.isPaid).toList()
                   ..sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
                 final overdue = pending.where(isOverdue).toList();
-                final upcoming =
-                    pending.where((s) => !isOverdue(s) && dateOnly(s.scheduledDate) == today).toList();
+                final upcoming = pending
+                    .where(
+                      (s) =>
+                          !isOverdue(s) && dateOnly(s.scheduledDate) == today,
+                    )
+                    .toList();
                 if (pending.isEmpty) return const SizedBox.shrink();
                 final overdueSum = overdue.fold<int>(0, (a, b) => a + b.amount);
                 return Column(
@@ -412,6 +419,14 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
   }
 
   // ---------- 추가/수정 시트 ----------
+  void openEntry() {
+    if (ref.read(settingsProvider).isChild) {
+      _showExpenseSheet();
+    } else {
+      _showAddSheet();
+    }
+  }
+
   void _showAddSheet() {
     final palette = appPalette(context);
     showModalBottomSheet(
@@ -588,12 +603,15 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
     // 자녀 모드: 지출도 1주일이 지나면 더 이상 수정할 수 없다(부모는 계속 가능).
     if (settings.isChild && !isIncome) {
       final now = DateTime.now();
-      final aWeekAgo = DateTime(now.year, now.month, now.day)
-          .subtract(const Duration(days: 7));
+      final aWeekAgo = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(const Duration(days: 7));
       if (t.date.isBefore(aWeekAgo)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('1주일이 지난 내역은 수정할 수 없어요.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('1주일이 지난 내역은 수정할 수 없어요.')));
         return;
       }
     }
@@ -1055,15 +1073,14 @@ class _LedgerTxRow extends StatelessWidget {
             color: pair.fg,
           ),
         ),
-        title: Row(
+        title: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: AppGap.xs,
           children: [
-            Flexible(
-              child: TagChip(
-                label: t.category,
-                pair: tagMap[t.category] ?? palette.tagFor(t.category),
-              ),
+            TagChip(
+              label: t.category,
+              pair: tagMap[t.category] ?? palette.tagFor(t.category),
             ),
-            const Spacer(),
             Text(
               '${isIncome ? '+' : '-'}${formatWon(t.amount)}',
               style: TextStyle(
@@ -1105,13 +1122,18 @@ class _FilterSummary extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        spacing: AppGap.xs,
         children: [
           Text(
             '$count건',
-            style: TextStyle(fontSize: AppText.label, color: scheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: AppText.label,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
-          const Spacer(),
+
           if (income > 0) ...[
             Text(
               '수입 +${formatWon(income)}',
@@ -1190,7 +1212,7 @@ class _SelectChip extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: AppText.bodyLg,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
             letterSpacing: -0.2,
             color: selected
                 ? pair.fg

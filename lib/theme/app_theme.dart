@@ -173,8 +173,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
       map[sorted[i]] = tags[idx];
     }
     assert(
-        n > total || map.values.toSet().length == n,
-        'tagsFor: 색이 겹쳤어요 (n=$n, total=$total) — 원 등분 계산을 다시 확인하세요');
+      n > total || map.values.toSet().length == n,
+      'tagsFor: 색이 겹쳤어요 (n=$n, total=$total) — 원 등분 계산을 다시 확인하세요',
+    );
     return map;
   }
 
@@ -464,7 +465,9 @@ ThemeData _buildTheme({required Brightness brightness}) {
         backgroundColor: accent,
         foregroundColor: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 15),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
         textStyle: const TextStyle(
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
@@ -479,7 +482,9 @@ ThemeData _buildTheme({required Brightness brightness}) {
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.md)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
@@ -490,7 +495,9 @@ ThemeData _buildTheme({required Brightness brightness}) {
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.lg)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: surface,
@@ -539,7 +546,9 @@ ThemeData _buildTheme({required Brightness brightness}) {
           ),
         ),
         shape: WidgetStatePropertyAll(
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+          ),
         ),
         side: WidgetStatePropertyAll(BorderSide(color: border)),
         backgroundColor: WidgetStateProperty.resolveWith((states) {
@@ -563,12 +572,16 @@ ThemeData _buildTheme({required Brightness brightness}) {
         letterSpacing: -0.2,
         color: textPrimary,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.sm)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xl)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
       titleTextStyle: GoogleFonts.notoSansKr(
         color: textPrimary,
         fontSize: AppText.heading,
@@ -577,7 +590,9 @@ ThemeData _buildTheme({required Brightness brightness}) {
       ),
     ),
     checkboxTheme: CheckboxThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppRadius.xs)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.xs),
+      ),
       fillColor: WidgetStateProperty.resolveWith((states) {
         if (states.contains(WidgetState.selected)) return accent;
         return Colors.transparent;
@@ -597,4 +612,170 @@ ThemeData _buildTheme({required Brightness brightness}) {
     ),
     dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
   );
+}
+
+/// 용돈 화면과 별도 경로로 열리는 상세 화면에만 적용한다.
+class MoneySurface extends StatelessWidget {
+  const MoneySurface({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final dark = base.brightness == Brightness.dark;
+    final ink = dark ? const Color(0xfff4f6ff) : LifeColors.ink;
+    final sub = dark ? const Color(0xffbdc8df) : LifeColors.sub;
+    final fog = dark ? const Color(0xff303c52) : LifeColors.fog;
+    final paper = dark ? const Color(0xff202c40) : Colors.white;
+    final line = dark ? const Color(0xff35445e) : LifeColors.line;
+    final link = dark ? const Color(0xffabcaff) : const Color(0xff2959ac);
+    final track = dark ? fog : const Color(0xffeaf0fc);
+    final scheme = base.colorScheme.copyWith(
+      primary: link,
+      secondary: link,
+      onPrimary: dark ? LifeColors.ink : Colors.white,
+      surface: paper,
+      onSurface: ink,
+      onSurfaceVariant: sub,
+      surfaceContainerHighest: fog,
+      outlineVariant: line,
+      onPrimaryContainer: link,
+      onSecondaryContainer: link,
+    );
+    final pill = FilledButton.styleFrom(
+      backgroundColor: ink,
+      foregroundColor: paper,
+      shape: const StadiumBorder(),
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppGap.lg,
+        vertical: AppGap.sm,
+      ),
+      textStyle: base.textTheme.labelLarge?.copyWith(
+        fontWeight: FontWeight.w800,
+      ),
+    );
+    final secondary = pill.copyWith(
+      backgroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled) ? null : fog,
+      ),
+      foregroundColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled) ? null : ink,
+      ),
+      side: const WidgetStatePropertyAll(BorderSide.none),
+    );
+    final theme = base.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: Colors.transparent,
+      canvasColor: paper,
+      dividerColor: line,
+      textTheme: base.textTheme
+          .apply(bodyColor: ink, displayColor: ink)
+          .copyWith(
+            bodySmall: base.textTheme.bodySmall?.copyWith(
+              color: sub,
+              fontWeight: FontWeight.w600,
+            ),
+            bodyMedium: base.textTheme.bodyMedium?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w600,
+            ),
+            titleMedium: base.textTheme.titleMedium?.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: Colors.transparent,
+        foregroundColor: ink,
+        titleTextStyle: base.appBarTheme.titleTextStyle?.copyWith(
+          color: ink,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+      cardTheme: base.cardTheme.copyWith(
+        color: paper,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: line),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
+      ),
+      listTileTheme: base.listTileTheme.copyWith(
+        iconColor: sub,
+        titleTextStyle: base.listTileTheme.titleTextStyle?.copyWith(
+          color: ink,
+          fontWeight: FontWeight.w700,
+        ),
+        subtitleTextStyle: base.listTileTheme.subtitleTextStyle?.copyWith(
+          color: sub,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        fillColor: fog,
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderSide: BorderSide(color: link),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(style: pill),
+      elevatedButtonTheme: ElevatedButtonThemeData(style: pill),
+      outlinedButtonTheme: OutlinedButtonThemeData(style: secondary),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: link,
+          textStyle: base.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: base.floatingActionButtonTheme.copyWith(
+        backgroundColor: ink,
+        foregroundColor: paper,
+        shape: const StadiumBorder(),
+      ),
+      navigationBarTheme: base.navigationBarTheme.copyWith(
+        height: 64,
+        backgroundColor: paper,
+        indicatorColor: track,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            size: AppText.numMd,
+            color: s.contains(WidgetState.selected) ? link : sub,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => TextStyle(
+            fontSize: AppText.label,
+            fontWeight: FontWeight.w800,
+            color: s.contains(WidgetState.selected) ? ink : sub,
+          ),
+        ),
+      ),
+      navigationRailTheme: base.navigationRailTheme.copyWith(
+        backgroundColor: paper,
+        indicatorColor: track,
+        selectedIconTheme: IconThemeData(color: link),
+        selectedLabelTextStyle: TextStyle(
+          color: ink,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+    return Theme(
+      data: theme,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? const [Color(0xff141b32), Color(0xff102938)]
+                : const [Color(0xffe8eeff), Color(0xffddf5ff)],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
 }

@@ -101,145 +101,154 @@ class _ExchangeCalculatorScreenState
     final scheme = Theme.of(context).colorScheme;
     final cur = _currency;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('환율 계산기'),
-        actions: [
-          IconButton(
-            tooltip: '환율 새로고침',
-            onPressed: () => ref.invalidate(fxRatesProvider),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-      body: ratesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => _ErrorBody(onRetry: () => ref.invalidate(fxRatesProvider)),
-        data: (rates) {
-          if (rates.isEmpty) {
-            return _ErrorBody(onRetry: () => ref.invalidate(fxRatesProvider));
-          }
-          // 고른 통화만 못 받아온 경우(예: 달러만 실패), 칩은 사라지는데 _code는
-          // 그대로라 아무것도 선택되지 않은 채 입력해도 반응이 없는 화면이 된다.
-          // 받아온 통화 중 첫 번째로 옮겨 항상 쓸 수 있게 한다.
-          if (!rates.containsKey(_code)) {
-            final fallback = kFxCurrencies
-                .firstWhere((c) => rates.containsKey(c.code))
-                .code;
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _selectCurrency(fallback);
-            });
-          }
-          final rate = rates[_code];
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(
-              AppGap.lg,
-              AppGap.md,
-              AppGap.lg,
-              AppGap.xxl,
+    return MoneySurface(
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('환율 계산기'),
+          actions: [
+            IconButton(
+              tooltip: '환율 새로고침',
+              onPressed: () => ref.invalidate(fxRatesProvider),
+              icon: const Icon(Icons.refresh),
             ),
-            children: [
-              // 통화 고르기
-              Wrap(
-                spacing: AppGap.sm,
-                runSpacing: AppGap.sm,
-                children: [
-                  for (final c in kFxCurrencies)
-                    if (rates.containsKey(c.code))
-                      _CurrencyChip(
-                        label: '${c.flag} ${c.name}',
-                        selected: c.code == _code,
-                        onTap: () => _selectCurrency(c.code),
-                      ),
-                ],
+          ],
+        ),
+        body: ratesAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) =>
+              _ErrorBody(onRetry: () => ref.invalidate(fxRatesProvider)),
+          data: (rates) {
+            if (rates.isEmpty) {
+              return _ErrorBody(onRetry: () => ref.invalidate(fxRatesProvider));
+            }
+            // 고른 통화만 못 받아온 경우(예: 달러만 실패), 칩은 사라지는데 _code는
+            // 그대로라 아무것도 선택되지 않은 채 입력해도 반응이 없는 화면이 된다.
+            // 받아온 통화 중 첫 번째로 옮겨 항상 쓸 수 있게 한다.
+            if (!rates.containsKey(_code)) {
+              final fallback = kFxCurrencies
+                  .firstWhere((c) => rates.containsKey(c.code))
+                  .code;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _selectCurrency(fallback);
+              });
+            }
+            final rate = rates[_code];
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppGap.lg,
+                AppGap.md,
+                AppGap.lg,
+                AppGap.xxl,
               ),
-              const SizedBox(height: AppGap.lg),
-
-              // 지금 환율
-              if (rate != null)
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(AppGap.lg),
-                  decoration: BoxDecoration(
-                    color: palette.savings.bg,
-                    borderRadius: BorderRadius.circular(AppRadius.lg),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        '지금 환율',
-                        style: TextStyle(
-                          fontSize: AppText.label,
-                          color: palette.savings.fg,
+              children: [
+                // 통화 고르기
+                Wrap(
+                  spacing: AppGap.sm,
+                  runSpacing: AppGap.sm,
+                  children: [
+                    for (final c in kFxCurrencies)
+                      if (rates.containsKey(c.code))
+                        _CurrencyChip(
+                          label: '${c.flag} ${c.name}',
+                          selected: c.code == _code,
+                          onTap: () => _selectCurrency(c.code),
                         ),
-                      ),
-                      const SizedBox(height: AppGap.xs),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '${cur.per}${_unit(cur.code)} = ${_krwText(rate * cur.per)}원',
+                  ],
+                ),
+                const SizedBox(height: AppGap.lg),
+
+                // 지금 환율
+                if (rate != null)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppGap.lg),
+                    decoration: BoxDecoration(
+                      color: palette.savings.bg,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                    ),
+                    child: Column(
+                      children: [
+                        Text(
+                          '지금 환율',
                           style: TextStyle(
-                            fontSize: AppText.numMd,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
+                            fontSize: AppText.label,
                             color: palette.savings.fg,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: AppGap.xs),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '${cur.per}${_unit(cur.code)} = ${_krwText(rate * cur.per)}원',
+                            style: TextStyle(
+                              fontSize: AppText.numMd,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.5,
+                              color: palette.savings.fg,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: AppGap.lg),
+
+                // 원 → 외화 / 외화 → 원 (양방향)
+                _MoneyField(
+                  label: '우리 돈',
+                  suffix: '원',
+                  controller: _krwController,
+                  emoji: '🇰🇷',
+                ),
+                const SizedBox(height: AppGap.sm),
+                Center(
+                  child: Icon(Icons.swap_vert, color: scheme.onSurfaceVariant),
+                ),
+                const SizedBox(height: AppGap.sm),
+                _MoneyField(
+                  label: cur.name,
+                  suffix: _unit(cur.code),
+                  controller: _foreignController,
+                  emoji: cur.flag,
+                ),
+
+                const SizedBox(height: AppGap.lg),
+                // 빠르게 눌러보는 금액들 — 아이가 감을 잡는 데 이게 제일 빠르다.
+                Text(
+                  '눌러서 바로 계산해보기',
+                  style: TextStyle(
+                    fontSize: AppText.label,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ),
-              const SizedBox(height: AppGap.lg),
-
-              // 원 → 외화 / 외화 → 원 (양방향)
-              _MoneyField(
-                label: '우리 돈',
-                suffix: '원',
-                controller: _krwController,
-                emoji: '🇰🇷',
-              ),
-              const SizedBox(height: AppGap.sm),
-              Center(
-                child: Icon(Icons.swap_vert, color: scheme.onSurfaceVariant),
-              ),
-              const SizedBox(height: AppGap.sm),
-              _MoneyField(
-                label: cur.name,
-                suffix: _unit(cur.code),
-                controller: _foreignController,
-                emoji: cur.flag,
-              ),
-
-              const SizedBox(height: AppGap.lg),
-              // 빠르게 눌러보는 금액들 — 아이가 감을 잡는 데 이게 제일 빠르다.
-              Text(
-                '눌러서 바로 계산해보기',
-                style: TextStyle(
-                  fontSize: AppText.label,
-                  color: scheme.onSurfaceVariant,
+                const SizedBox(height: AppGap.sm),
+                Wrap(
+                  spacing: AppGap.sm,
+                  runSpacing: AppGap.sm,
+                  children: [
+                    for (final amount in const [
+                      1000,
+                      5000,
+                      10000,
+                      50000,
+                      100000,
+                    ])
+                      ActionChip(
+                        label: Text(formatWon(amount)),
+                        onPressed: () {
+                          _setText(_krwController, '$amount');
+                          _onKrwChanged();
+                        },
+                      ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: AppGap.sm),
-              Wrap(
-                spacing: AppGap.sm,
-                runSpacing: AppGap.sm,
-                children: [
-                  for (final amount in const [1000, 5000, 10000, 50000, 100000])
-                    ActionChip(
-                      label: Text(formatWon(amount)),
-                      onPressed: () {
-                        _setText(_krwController, '$amount');
-                        _onKrwChanged();
-                      },
-                    ),
-                ],
-              ),
 
-              const SizedBox(height: AppGap.xl),
-              _KidNote(pair: palette.allowance, currency: cur, rate: rate),
-            ],
-          );
-        },
+                const SizedBox(height: AppGap.xl),
+                _KidNote(pair: palette.allowance, currency: cur, rate: rate),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -299,8 +308,9 @@ class _MoneyField extends StatelessWidget {
         // 숫자와 소수점만, 소수점은 딱 한 번만. (그냥 [\d.]로 두면 "1.2.3"이
         // 그대로 통과하는데 파싱이 실패해 반대쪽 칸이 소리 없이 비워진다)
         FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
-        TextInputFormatter.withFunction((old, now) =>
-            '.'.allMatches(now.text).length > 1 ? old : now),
+        TextInputFormatter.withFunction(
+          (old, now) => '.'.allMatches(now.text).length > 1 ? old : now,
+        ),
       ],
       style: const TextStyle(
         fontSize: AppText.numMd,

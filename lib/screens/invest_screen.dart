@@ -36,7 +36,8 @@ class InvestSection extends ConsumerWidget {
     final summary = ref.watch(summaryProvider(child.id)).valueOrNull;
     final indicesAsync = ref.watch(investIndicesProvider);
     final holdings = ref.watch(holdingsProvider(child.id));
-    final trades = ref.watch(investTradesProvider(child.id)).valueOrNull ?? const [];
+    final trades =
+        ref.watch(investTradesProvider(child.id)).valueOrNull ?? const [];
 
     final balance = summary?['balance'] ?? 0;
     final invested = summary?['invested'] ?? 0;
@@ -49,8 +50,10 @@ class InvestSection extends ConsumerWidget {
 
     // 주수가 남아 있는 것만 "보유". 다 판 지수는 목록에서 빠진다.
     final open = holdings.where((h) => !h.isEmpty).toList();
-    final openValue =
-        open.fold<int>(0, (s, h) => s + holdingValue(h, bySymbol[h.symbol]?.value));
+    final openValue = open.fold<int>(
+      0,
+      (s, h) => s + holdingValue(h, bySymbol[h.symbol]?.value),
+    );
     final openGain = openValue - invested;
     final sellTrades = trades.where((t) => t.kind == kTradeSell).toList();
 
@@ -81,13 +84,18 @@ class InvestSection extends ConsumerWidget {
         ),
         _Notice(
           pair: palette.allowance,
-          text: '진짜 돈이 아니라 저축 포인트로 연습하는 투자예요. '
+          text:
+              '진짜 돈이 아니라 저축 포인트로 연습하는 투자예요. '
               '지수가 오르면 포인트가 늘고, 내리면 줄어요.',
         ),
         const SizedBox(height: AppGap.md),
-        Text('지수를 눌러 차트를 보고 투자할 수 있어요',
-            style: TextStyle(
-                fontSize: AppText.label, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          '지수를 눌러 차트를 보고 투자할 수 있어요',
+          style: TextStyle(
+            fontSize: AppText.label,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: AppGap.snug),
         if (indicesAsync.isLoading && indices.isEmpty)
           const Padding(
@@ -108,15 +116,17 @@ class InvestSection extends ConsumerWidget {
                 holdingCount: open
                     .where((h) => h.indexKey == target.$1)
                     .fold<int>(0, (s, h) => s + h.shares),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => InvestDetailScreen(
-                    child: child,
-                    indexKey: target.$1,
-                    label: target.$2,
-                    symbol: target.$3,
-                    note: target.$4,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => InvestDetailScreen(
+                      child: child,
+                      indexKey: target.$1,
+                      label: target.$2,
+                      symbol: target.$3,
+                      note: target.$4,
+                    ),
                   ),
-                )),
+                ),
               ),
         if (open.isNotEmpty) ...[
           const SectionHeader('내가 가진 것'),
@@ -129,15 +139,17 @@ class InvestSection extends ConsumerWidget {
                 final t = StockSearchService.investTargets
                     .where((e) => e.$1 == h.indexKey)
                     .firstOrNull;
-                Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => InvestDetailScreen(
-                    child: child,
-                    indexKey: h.indexKey,
-                    label: h.label,
-                    symbol: h.symbol,
-                    note: t?.$4 ?? '',
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => InvestDetailScreen(
+                      child: child,
+                      indexKey: h.indexKey,
+                      label: h.label,
+                      symbol: h.symbol,
+                      note: t?.$4 ?? '',
+                    ),
                   ),
-                ));
+                );
               },
             ),
         ],
@@ -171,18 +183,28 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pair = palette.savings;
+    final pair = PastelPair(
+      Theme.of(context).colorScheme.surface,
+      Theme.of(context).colorScheme.primary,
+    );
     final gainColor = gain > 0 ? investUp : (gain < 0 ? investDown : pair.fg);
     final rate = invested == 0 ? 0.0 : gain / invested * 100;
     return Container(
       padding: const EdgeInsets.all(AppGap.lg),
-      decoration:
-          BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('지금 투자한 돈 (평가액)',
-              style: TextStyle(fontSize: AppText.body, color: pair.fg.withValues(alpha: 0.85))),
+          Text(
+            '지금 투자한 돈 (평가액)',
+            style: TextStyle(
+              fontSize: AppText.body,
+              color: pair.fg.withValues(alpha: 0.85),
+            ),
+          ),
           const SizedBox(height: AppGap.xs),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -191,19 +213,26 @@ class _SummaryCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.baseline,
               textBaseline: TextBaseline.alphabetic,
               children: [
-                Text(formatWon(openValue),
-                    style: TextStyle(
-                        fontSize: AppText.numLg,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        color: pair.fg)),
+                Text(
+                  formatWon(openValue),
+                  style: TextStyle(
+                    fontSize: AppText.numLg,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                    color: pair.fg,
+                  ),
+                ),
                 if (invested > 0) ...[
                   const SizedBox(width: AppGap.sm),
                   Text(
-                      '${gain >= 0 ? '+' : ''}${formatWon(gain)} '
-                      '(${gain >= 0 ? '+' : ''}${rate.toStringAsFixed(1)}%)',
-                      style: TextStyle(
-                          fontSize: AppText.bodyLg, fontWeight: FontWeight.w800, color: gainColor)),
+                    '${gain >= 0 ? '+' : ''}${formatWon(gain)} '
+                    '(${gain >= 0 ? '+' : ''}${rate.toStringAsFixed(1)}%)',
+                    style: TextStyle(
+                      fontSize: AppText.bodyLg,
+                      fontWeight: FontWeight.w800,
+                      color: gainColor,
+                    ),
+                  ),
                 ],
               ],
             ),
@@ -237,10 +266,13 @@ class _SummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                    '더 넣을 수 있는 돈 ${formatWon(canInvest)} · '
-                    '한도 총 저축의 ${formatPercent(limitPercent)}%(${formatWon(cap)})',
-                    style:
-                        TextStyle(fontSize: AppText.caption, color: pair.fg.withValues(alpha: 0.8))),
+                  '더 넣을 수 있는 돈 ${formatWon(canInvest)} · '
+                  '한도 총 저축의 ${formatPercent(limitPercent)}%(${formatWon(cap)})',
+                  style: TextStyle(
+                    fontSize: AppText.caption,
+                    color: pair.fg.withValues(alpha: 0.8),
+                  ),
+                ),
               ),
             ],
           ),
@@ -255,11 +287,12 @@ class _Cell extends StatelessWidget {
   final String value;
   final PastelPair pair;
   final Color? valueColor; // 손익처럼 색으로 뜻을 주는 값에만 지정
-  const _Cell(
-      {required this.label,
-      required this.value,
-      required this.pair,
-      this.valueColor});
+  const _Cell({
+    required this.label,
+    required this.value,
+    required this.pair,
+    this.valueColor,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -267,22 +300,29 @@ class _Cell extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
-            color: pair.fg.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(AppRadius.md)),
+          color: pair.fg.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(label, style: TextStyle(fontSize: AppText.caption, color: pair.fg)),
+            Text(
+              label,
+              style: TextStyle(fontSize: AppText.caption, color: pair.fg),
+            ),
             const SizedBox(height: AppGap.xxs),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(value,
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: AppText.bodyLg,
-                      fontWeight: FontWeight.w900,
-                      color: valueColor ?? pair.fg)),
+              child: Text(
+                value,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: AppText.bodyLg,
+                  fontWeight: FontWeight.w900,
+                  color: valueColor ?? pair.fg,
+                ),
+              ),
             ),
           ],
         ),
@@ -316,38 +356,63 @@ class _IndexTile extends StatelessWidget {
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
         title: Row(
           children: [
-            Text(index.label,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: AppText.title)),
+            Text(
+              index.label,
+              style: const TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: AppText.title,
+              ),
+            ),
             if (holdingCount > 0) ...[
               const SizedBox(width: AppGap.snug),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(AppRadius.xl)),
-                child: Text('보유 $holdingCount',
-                    style: TextStyle(
-                        fontSize: AppText.micro,
-                        fontWeight: FontWeight.w800,
-                        color: theme.colorScheme.primary)),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                ),
+                child: Text(
+                  '보유 $holdingCount',
+                  style: TextStyle(
+                    fontSize: AppText.micro,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
               ),
             ],
           ],
         ),
-        subtitle: Text(note,
-            style: TextStyle(fontSize: AppText.label, color: theme.colorScheme.onSurfaceVariant)),
+        subtitle: Text(
+          note,
+          style: TextStyle(
+            fontSize: AppText.label,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(indexFormat.format(index.value),
-                style: const TextStyle(
-                    fontSize: AppText.title, height: 1.1, fontWeight: FontWeight.w800)),
+            Text(
+              indexFormat.format(index.value),
+              style: const TextStyle(
+                fontSize: AppText.title,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: AppGap.xxs),
             // "어제" 를 붙여 하루 등락률임을 분명히 한다.
-            Text('어제 $arrow $sign${index.changePercent.toStringAsFixed(2)}%',
-                style: TextStyle(
-                    fontSize: AppText.caption, height: 1.1, color: color, fontWeight: FontWeight.w600)),
+            Text(
+              '어제 $arrow $sign${index.changePercent.toStringAsFixed(2)}%',
+              style: TextStyle(
+                fontSize: AppText.caption,
+                height: 1.1,
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ],
         ),
         onTap: onTap,
@@ -385,18 +450,24 @@ class _HoldingTile extends StatelessWidget {
     final muted = theme.colorScheme.onSurfaceVariant;
 
     Widget row(String label, String value) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 1),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(label,
-                  style: TextStyle(fontSize: AppText.label, color: muted)),
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: AppText.label, fontWeight: FontWeight.w600)),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 1),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            label,
+            style: TextStyle(fontSize: AppText.label, color: muted),
           ),
-        );
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: AppText.label,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
 
     return Card(
       child: InkWell(
@@ -410,30 +481,40 @@ class _HoldingTile extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: Text(etfName(holding.label),
-                        style: const TextStyle(
-                            fontSize: AppText.titleLg,
-                            fontWeight: FontWeight.w800)),
+                    child: Text(
+                      etfName(holding.label),
+                      style: const TextStyle(
+                        fontSize: AppText.titleLg,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
-                  Text('${diff >= 0 ? '+' : ''}${formatWon(diff)}',
-                      style: TextStyle(
-                          fontSize: AppText.titleLg,
-                          fontWeight: FontWeight.w800,
-                          color: color)),
+                  Text(
+                    '${diff >= 0 ? '+' : ''}${formatWon(diff)}',
+                    style: TextStyle(
+                      fontSize: AppText.titleLg,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
                 ],
               ),
               const SizedBox(height: AppGap.xs),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${holding.shares}주 보유',
-                      style: TextStyle(fontSize: AppText.label, color: muted)),
                   Text(
-                      '${diff >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}%',
-                      style: TextStyle(
-                          fontSize: AppText.label,
-                          fontWeight: FontWeight.w700,
-                          color: color)),
+                    '${holding.shares}주 보유',
+                    style: TextStyle(fontSize: AppText.label, color: muted),
+                  ),
+                  Text(
+                    '${diff >= 0 ? '+' : ''}${pct.toStringAsFixed(1)}%',
+                    style: TextStyle(
+                      fontSize: AppText.label,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
                 ],
               ),
               const Divider(height: AppGap.xl),
@@ -445,8 +526,10 @@ class _HoldingTile extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Text('눌러서 사고팔기',
-                      style: TextStyle(fontSize: AppText.caption, color: muted)),
+                  Text(
+                    '눌러서 사고팔기',
+                    style: TextStyle(fontSize: AppText.caption, color: muted),
+                  ),
                   Icon(Icons.chevron_right, size: 16, color: muted),
                 ],
               ),
@@ -473,18 +556,28 @@ class _SellTradeTile extends StatelessWidget {
         dense: true,
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         leading: Icon(Icons.sell_outlined, color: palette.savings.fg),
-        title: Text('${etfName(trade.label)} ${trade.shares}주 팔았어요',
-            style: const TextStyle(
-                fontWeight: FontWeight.w600, fontSize: AppText.body)),
+        title: Text(
+          '${etfName(trade.label)} ${trade.shares}주 팔았어요',
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: AppText.body,
+          ),
+        ),
         subtitle: Text(
-            '${formatDateShort(trade.tradedAt)} · '
-            '1주 ${formatWon(trade.pricePerShare)} · 수수료 ${formatWon(trade.fee)}',
-            style: TextStyle(
-                fontSize: AppText.caption,
-                color: theme.colorScheme.onSurfaceVariant)),
-        trailing: Text(formatWon(gross - trade.fee),
-            style: const TextStyle(
-                fontSize: AppText.label, fontWeight: FontWeight.w800)),
+          '${formatDateShort(trade.tradedAt)} · '
+          '1주 ${formatWon(trade.pricePerShare)} · 수수료 ${formatWon(trade.fee)}',
+          style: TextStyle(
+            fontSize: AppText.caption,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        trailing: Text(
+          formatWon(gross - trade.fee),
+          style: const TextStyle(
+            fontSize: AppText.label,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ),
     );
   }
@@ -500,8 +593,14 @@ class _Notice extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(AppGap.md),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
-      child: Text(text, style: TextStyle(color: pair.fg, fontSize: AppText.label, height: 1.45)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: pair.fg, fontSize: AppText.label, height: 1.45),
+      ),
     );
   }
 }

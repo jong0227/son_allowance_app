@@ -1,3 +1,4 @@
+import '../widgets/life_art.dart';
 import 'dart:io';
 import 'package:drift/drift.dart' show Value;
 import 'package:file_picker/file_picker.dart';
@@ -49,6 +50,7 @@ class SettingsScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
+        const MoneyTitle('설정'),
         // 프로필 헤더
         Card(
           child: Padding(
@@ -254,9 +256,14 @@ class SettingsScreen extends ConsumerWidget {
               title: Text('${child.name}에게 하트 모드 켜기'),
               subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 꺼도 기록은 남아요.'),
               value: child.heartEnabled,
-              onChanged: (v) => ref.read(databaseProvider).updateChildPartial(
+              onChanged: (v) => ref
+                  .read(databaseProvider)
+                  .updateChildPartial(
                     child.id,
-                    ChildrenCompanion(heartEnabled: Value(v), updatedAt: Value(DateTime.now())),
+                    ChildrenCompanion(
+                      heartEnabled: Value(v),
+                      updatedAt: Value(DateTime.now()),
+                    ),
                   ),
             ),
           ),
@@ -273,9 +280,11 @@ class SettingsScreen extends ConsumerWidget {
                     : '아이가 AI와 이야기하며 영어 일기를 써요 (꺼짐)',
               ),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => BuddySettingsPage(child: child))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => BuddySettingsPage(child: child),
+                ),
+              ),
             ),
           ),
 
@@ -289,9 +298,9 @@ class SettingsScreen extends ConsumerWidget {
                 final on => '여우와 ${on.map((f) => f.title).join(', ')}',
               }),
               trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(
-                context,
-              ).push(MaterialPageRoute(builder: (_) => FriendsPage(child: child))),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => FriendsPage(child: child)),
+              ),
             ),
           ),
 
@@ -556,7 +565,7 @@ class SettingsScreen extends ConsumerWidget {
         const SectionHeader('앱 정보'),
         Card(
           child: ListTile(
-            leading: const Text('🎉', style: TextStyle(fontSize: 22)),
+            leading: const PixelIcon('wish_gift', size: PixelSize.sm),
             title: const Text('새로운 소식'),
             subtitle: const Text('업데이트되면서 뭐가 바뀌었는지 볼 수 있어요'),
             trailing: const Icon(Icons.chevron_right),
@@ -1068,7 +1077,10 @@ class SettingsScreen extends ConsumerWidget {
                       children: [
                         Text(
                           '미리보기 (잔액 ${formatWon(balance)})',
-                          style: TextStyle(fontSize: AppText.label, color: muted),
+                          style: TextStyle(
+                            fontSize: AppText.label,
+                            color: muted,
+                          ),
                         ),
                         const SizedBox(height: AppGap.xs),
                         Text(
@@ -1082,12 +1094,18 @@ class SettingsScreen extends ConsumerWidget {
                         if (preview.hasBankRate)
                           Text(
                             '은행 정기예금은 연 ${formatPercent(preview.bankAnnualPercent)}%',
-                            style: TextStyle(fontSize: AppText.label, color: muted),
+                            style: TextStyle(
+                              fontSize: AppText.label,
+                              color: muted,
+                            ),
                           ),
                         const SizedBox(height: AppGap.xs),
                         Text(
                           '약속을 지키면 약속 1개당 연 +0.3%p가 더해져요',
-                          style: TextStyle(fontSize: AppText.caption, color: muted),
+                          style: TextStyle(
+                            fontSize: AppText.caption,
+                            color: muted,
+                          ),
                         ),
                       ],
                     ),
@@ -2020,7 +2038,10 @@ class _PastAllowanceDialogState extends ConsumerState<_PastAllowanceDialog> {
             const SizedBox(height: AppGap.sm),
             Text(
               '적용하면 기존 시작 잔액은 대체돼요.',
-              style: TextStyle(fontSize: AppText.caption, color: scheme.onSurfaceVariant),
+              style: TextStyle(
+                fontSize: AppText.caption,
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),
