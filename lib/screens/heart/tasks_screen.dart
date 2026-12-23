@@ -103,7 +103,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             edit,
           ),
         Text(
-          '마음 헤아리기 · 도전하기 · 사이좋게는 체크 대신 아이가 ‘해 봤어’를 눌러 이야기를 남겨요.',
+          '마음 헤아리기 · 도전하기 · 사이좋게는 아이가 체크하면 어땠는지 한 줄 물어봐요. 안 써도 괜찮아요.',
           style: lifeText(AppText.body, color: LifeColors.sub),
         ),
       ],
@@ -388,7 +388,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
         PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
         if (HeartPower.of(_power)?.byStory ?? false)
           Text(
-            '마음에 관한 일이라 체크 칸이 없어요. 아이가 ‘해 봤어’를 누르고 어땠는지 이야기로 남겨요.',
+            '마음에 관한 일이에요. 아이가 체크하면 어땠는지 한 줄 물어봐요. 안 해도 해낸 비율은 내려가지 않아요.',
             style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
           ),
         Text('요일', style: head),

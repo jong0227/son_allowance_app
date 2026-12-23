@@ -5,6 +5,7 @@ import '../data/app_database.dart';
 import '../data/dday.dart';
 import '../data/friends.dart';
 import '../data/stickers.dart';
+import '../data/heart_prompts.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import 'database_provider.dart';
@@ -290,9 +291,10 @@ final didsProvider = Provider.family<List<HeartNote>, String>((ref, childId) =>
         .toList());
 
 /// 최근 두 달에 한 일을 같은 글끼리 한 번씩만. 새것부터(한 번 눌러 다시 적는 목록).
+/// '오늘의 도전'에 체크한 것은 그날 카드에만 보이고 여기에는 나오지 않는다.
 final recentDidsProvider = Provider.family<List<HeartNote>, String>((ref, childId) {
   final from = ref.watch(todayProvider).subtract(const Duration(days: 60));
-  final names = <String>{};
+  final names = {for (final (_, text) in dailyChallenges) text};
   return ref
       .watch(didsProvider(childId))
       .where((n) => !n.date.isBefore(from) && names.add(n.message))

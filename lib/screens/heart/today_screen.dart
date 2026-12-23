@@ -5,11 +5,13 @@ import '../../data/dday.dart';
 import '../../data/heart_prompts.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
 import '../life_shell.dart';
+import 'child_view.dart';
 import 'dday_screen.dart';
 import 'did_sheet.dart';
 import 'heart_shell.dart';
@@ -56,7 +58,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   String get _id => widget.child.id;
 
-  void _goStory() => ref.read(heartTabIndexProvider.notifier).state = heartStoryTab;
+  /// 부모가 '아이 기록'으로 볼 때는 보기만 한다.
+  bool get _isChild => ref.watch(settingsProvider.select((s) => s.isChild));
+
+  void _goStory() => goChildTab(ref, heartStoryTab);
 
   @override
   Widget build(BuildContext context) {
@@ -227,9 +232,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   /// 이루어진 소원이 있으면 그것부터(자리는 하나라 화면이 길어지지 않는다).
   Widget _praise({required bool small}) {
-    final granted = ref.watch(grantedWishesProvider(_id)).firstOrNull;
+    // 새 카드인지는 아이 폰에만 남아 있어서, 부모에게는 가장 최근 카드를 보여 준다.
+    final granted = _isChild ? ref.watch(grantedWishesProvider(_id)).firstOrNull : null;
     if (granted != null) return GrantedWishCard(granted);
-    final fresh = ref.watch(newCardsProvider(_id));
+    final fresh = _isChild ? ref.watch(newCardsProvider(_id)) : const <HeartNote>[];
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
     // 기다리던 날이 오면 읽은 카드 대신 축하한다. 새 칭찬 카드가 있으면 그것이 먼저다.
     final today = ref.watch(todayProvider);
@@ -359,7 +365,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  bool _canAdd(DateTime date) => childCanEdit(date, DateTime.now());
+  bool _canAdd(DateTime date) => _isChild && childCanEdit(date, DateTime.now());
 
   /// 정해 둔 할 일에 없는 일을 했을 때
   Widget _didButton(DateTime date) => LifeCard(
@@ -402,7 +408,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         radius: AppRadius.md,
         onTap: () {
           if (focused) setState(() => _focusId = null);
-          toggleTask(context, ref, _id, date, t, day);
+          asChild(context, ref, () => toggleTask(context, ref, _id, date, t, day))();
         },
         child: ConstrainedBox(
           constraints: BoxConstraints(minHeight: small ? 40 : 46),
@@ -445,22 +451,23 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  /// 오늘의 도전 하나. 체크가 아니라 초대다: 해 봤으면 이야기로, 안 해도 표시가 없다.
+  /// 오늘의 도전 하나. 해 봤으면 체크하고, 어땠는지는 쓰고 싶을 때만 쓴다.
   Widget _challenge(DateTime today) {
     final (power, text) = pickOfDay(dailyChallenges, today);
     final (tint, ink) = powerColors(power);
     final told = ref
         .watch(storiesProvider(_id))
         .any((s) => dayOf(s.date) == today && splitChallenge(s.text).challenge == text);
+    final done = told || _dids(today).any((n) => n.message == text);
+    Future<void> tick() async {
+      final added = await toggleDidText(context, ref, _id, today, text, power.no);
+      if (added && mounted) await askStory(context, _id, power: power.no, what: text);
+    }
+
     return LifeCard(
       color: tint,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      onTap: told
-          ? _goStory
-          : () => openHeartPage(
-              context,
-              StoryPage(childId: _id, kind: StoryKind.brag, power: power.no, challenge: text),
-            ),
+      onTap: told ? _goStory : asChild(context, ref, tick),
       child: Row(
         children: [
           PixelIcon(power.icon, size: PixelSize.lg),
@@ -470,7 +477,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '오늘의 도전',
+                  done ? '오늘의 도전 · 해냈어!' : '오늘의 도전 · 해 봤으면 체크',
                   style: lifeText(AppText.label, weight: FontWeight.w800, color: ink),
                 ),
                 Text(
@@ -484,10 +491,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             ),
           ),
           const SizedBox(width: AppGap.sm),
-          Text(
-            told ? '들려줬어' : '해 봤어 ›',
-            style: lifeText(AppText.body, weight: FontWeight.w800, color: ink),
-          ),
+          TickMark(done),
         ],
       ),
     );
@@ -500,8 +504,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final question = pickOfDay(dailyQuestions, today);
     final answered = answeredQuestion(stories, today, question);
     final text = answered ? '오늘의 질문에 답했어!' : question;
-    void write(StoryKind k, {String? question}) =>
-        openHeartPage(context, StoryPage(childId: _id, kind: k, question: question));
+    void write(StoryKind k, {String? question}) => asChild(
+      context,
+      ref,
+      () => openHeartPage(context, StoryPage(childId: _id, kind: k, question: question)),
+    )();
     return LifeCard(
       color: LifeColors.lav,
       onTap: answered ? _goStory : () => write(StoryKind.mind, question: question),
@@ -647,9 +654,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  /// 힘 하나의 요약: 할 일은 '1/2'와 그 비율, 마음 셋은 이번 주 이야기 수(비율 없음)
+  /// 힘 하나의 요약: 할 일은 '1/2'와 그 비율, 할 일이 없는 마음 셋은 이번 주 이야기 수(비율 없음)
   ({String text, bool some, double ratio}) _stat(HeartPower p, DayView day, DateTime date) {
-    if (p.byStory) {
+    // 마음 셋에 부모가 넣은 할 일이 없으면 이야기 수를 보여 준다.
+    if (p.byStory && day.ofPower(p).isEmpty) {
       final n = ref.watch(powerStoriesProvider((childId: _id, power: p.no))).length;
       return (text: n > 0 ? '$n개' : '들려줘', some: n > 0, ratio: 0);
     }
@@ -681,12 +689,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// 짧은 화면의 전체 통계: 탭 바로 아래에 힘마다 아이콘과 숫자 한 줄
   Widget _overviewLine(DayView day, DateTime date) {
     final all = _ratio(
-      [
-        for (final p in HeartPower.values)
-          if (!p.byStory) ...day.ofPower(p),
-      ],
+      [for (final p in HeartPower.values) ...day.ofPower(p)],
       day,
-      _dids(date).where((n) => !(HeartPower.of(n.power)?.byStory ?? false)).length,
+      _dids(date).length,
     );
     Widget cell(String icon, ({String text, bool some, double ratio}) s, [HeartPower? p]) =>
         Expanded(
@@ -732,6 +737,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   Widget _overviewCell(HeartPower p, DayView day, DateTime date) {
     final s = _stat(p, day, date);
+    final stories = p.byStory && day.ofPower(p).isEmpty;
     return InkWell(
       borderRadius: BorderRadius.circular(AppRadius.sm),
       onTap: () => setState(() => _power = p),
@@ -756,10 +762,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                           style: lifeText(AppText.body, weight: FontWeight.w800),
                         ),
                       ),
-                      if (!p.byStory) Text(s.text, style: _statStyle(s.some)),
+                      if (!stories) Text(s.text, style: _statStyle(s.some)),
                     ],
                   ),
-                  if (p.byStory)
+                  if (stories)
                     Text(s.some ? '이번 주 ${s.text}' : s.text, maxLines: 1, style: _statStyle(s.some))
                   else ...[
                     const SizedBox(height: AppGap.xs),
@@ -841,7 +847,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
               child: _powerTile(
                 t.title,
                 TickMark(day.done.contains(t.id)),
-                () => toggleTask(context, ref, _id, date, t, day),
+                asChild(context, ref, () => toggleTask(context, ref, _id, date, t, day)),
               ),
             ),
           if (canAdd)
@@ -868,20 +874,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  /// 마음 힘(마음 헤아리기·도전하기·사이좋게): 체크 대신 이번 주 이야기와 칭찬.
-  /// 부모가 넣은 일은 '해 봤어'로 이야기를 남긴다.
+  /// 마음 힘(마음 헤아리기·도전하기·사이좋게): 부모가 넣은 일은 체크하고, 어땠는지 이야기로 남긴다.
+  /// 넣은 일이 없으면 이번 주 이야기를 보여 준다.
   Widget _powerStories(HeartPower p, DayView day, DateTime date) {
     final notes = ref.watch(powerStoriesProvider((childId: _id, power: p.no)));
-    final told = {
-      for (final s in ref.watch(storiesProvider(_id)))
-        if (dayOf(s.date) == date) splitChallenge(s.text).challenge,
-    };
-    final tries = date == ref.watch(todayProvider) && !day.rest
-        ? day.ofPower(p)
-        : const <DayTask>[];
-    void write([String? challenge]) => openHeartPage(
+    final tries = day.rest ? const <DayTask>[] : day.ofPower(p);
+    final write = asChild(
       context,
-      StoryPage(childId: _id, kind: StoryKind.brag, power: p.no, challenge: challenge),
+      ref,
+      () => openHeartPage(context, StoryPage(childId: _id, kind: StoryKind.brag, power: p.no)),
     );
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,
@@ -890,13 +891,13 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         if (tries.isNotEmpty)
           _pairs([
             for (final t in tries)
-              _powerTile(
-                t.title,
-                Text(
-                  told.contains(t.title) ? '들려줬어' : '해 봤어 ›',
-                  style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
+              Semantics(
+                checked: day.done.contains(t.id),
+                child: _powerTile(
+                  t.title,
+                  TickMark(day.done.contains(t.id)),
+                  asChild(context, ref, () => toggleTask(context, ref, _id, date, t, day)),
                 ),
-                told.contains(t.title) ? _goStory : () => write(t.title),
               ),
           ])
         else
@@ -984,18 +985,20 @@ class _PowerStories extends ConsumerWidget {
               ),
             ),
         const SizedBox(height: AppGap.lg),
-        PillButton(
-          '이야기 남기기',
-          onPressed: () {
-            final nav = Navigator.of(context);
-            nav.pop();
-            nav.push(
-              MaterialPageRoute<void>(
-                builder: (_) => StoryPage(childId: childId, kind: StoryKind.brag, power: power.no),
-              ),
-            );
-          },
-        ),
+        if (ref.watch(settingsProvider.select((s) => s.isChild)))
+          PillButton(
+            '이야기 남기기',
+            onPressed: () {
+              final nav = Navigator.of(context);
+              nav.pop();
+              nav.push(
+                MaterialPageRoute<void>(
+                  builder: (_) =>
+                      StoryPage(childId: childId, kind: StoryKind.brag, power: power.no),
+                ),
+              );
+            },
+          ),
       ],
     );
   }

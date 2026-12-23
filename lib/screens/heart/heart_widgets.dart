@@ -10,6 +10,7 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'story_screen.dart';
 
 // 하트 모드 화면들이 같이 쓰는 부품.
 
@@ -153,6 +154,12 @@ Future<bool> heartTry(BuildContext context, Future<void> Function() work) async 
 
 /// 제안을 미룰 때 보내는 답. 이 답이 붙은 제안은 가족회의에 다시 나온다.
 const suggestLaterReply = '좋은 생각이야. 가족회의에서 같이 이야기하자.';
+
+/// 아이만 하는 일. 부모가 '아이 기록'에서 누르면 하지 않고 알려만 준다.
+VoidCallback asChild(BuildContext context, WidgetRef ref, VoidCallback work) => () {
+  if (ref.read(settingsProvider).isChild) return work();
+  heartToast(context, '보기만 할 수 있어요. 아이 폰에서 해요.');
+};
 
 String editorName(WidgetRef ref) => ref.read(settingsProvider).deviceOwner ?? '';
 
@@ -1042,8 +1049,9 @@ class FoxNote extends StatelessWidget {
   );
 }
 
-/// 하루의 할 일 전체. 아이는 고칠 수 있는 날만, 부모는 언제든 고친다.
-class DaySheet extends ConsumerWidget {
+/// 하루의 할 일 전체. 아이는 고칠 수 있는 날만 고친다.
+/// 부모는 보기만 하다가, 잘못된 기록이 있을 때만 '기록 고치기'를 눌러 바로잡는다.
+class DaySheet extends ConsumerStatefulWidget {
   const DaySheet({super.key, required this.childId, required this.date, this.only});
   final String childId;
   final DateTime date;
@@ -1052,20 +1060,28 @@ class DaySheet extends ConsumerWidget {
   final HeartPower? only;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DaySheet> createState() => _DaySheetState();
+}
+
+class _DaySheetState extends ConsumerState<DaySheet> {
+  bool _fixing = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final DaySheet(:childId, :date, :only) = widget;
     final day = ref.watch(heartDayViewProvider((childId: childId, date: date)));
     final isParent = !ref.watch(settingsProvider.select((s) => s.isChild));
     if (day == null) return const SizedBox(height: 120);
-    final editable = !day.rest && (isParent || childCanEdit(date, DateTime.now()));
+    final editable = !day.rest && (isParent ? _fixing : childCanEdit(date, DateTime.now()));
     final seen = ref.watch(seenProvider(childId))[HeartService.dayId(childId, date)];
     final dids = [
       for (final n in ref.watch(didsProvider(childId)))
-        if (dayOf(n.date) == dayOf(date) && (only == null || only!.no == n.power)) n,
+        if (dayOf(n.date) == dayOf(date) && (only == null || only.no == n.power)) n,
     ];
     final groups = [
       if (only == null) ('기본 할 일', day.basics),
       for (final p in HeartPower.values)
-        if (!p.byStory && (only == null || only == p)) (p.title, day.ofPower(p)),
+        if (only == null || only == p) (p.title, day.ofPower(p)),
     ].where((g) => g.$2.isNotEmpty).toList();
     final sub = lifeText(AppText.body, color: LifeColors.sub);
     return Column(
@@ -1089,7 +1105,7 @@ class DaySheet extends ConsumerWidget {
           ),
         if (day.rest)
           Text('쉬는 날이에요.', style: sub)
-        else if (!editable)
+        else if (!isParent && !editable)
           Text('지난 기록은 엄마 아빠가 고칠 수 있어요.', style: sub),
         if (seen != null && only == null)
           Text('${seen.author}가 봤어요', style: lifeText(AppText.body, color: LifeColors.lav)),
@@ -1136,6 +1152,18 @@ class DaySheet extends ConsumerWidget {
               ),
             ),
         ],
+        if (isParent && !day.rest && groups.isNotEmpty) ...[
+          const SizedBox(height: AppGap.md),
+          if (_fixing)
+            Text('잘못된 체크를 눌러 바로잡아 주세요.', textAlign: TextAlign.center, style: sub)
+          else
+            PillButton(
+              '기록 고치기',
+              small: true,
+              dark: false,
+              onPressed: () => setState(() => _fixing = true),
+            ),
+        ],
       ],
     );
   }
@@ -1162,7 +1190,14 @@ Future<void> toggleTask(
   );
   if (!ok || !on || !isChild) return;
   HapticFeedback.lightImpact();
-  if (task.group == 'power') return;
+  if (task.group == 'power') {
+    if ((HeartPower.of(task.power)?.byStory ?? false) &&
+        date == ref.read(todayProvider) &&
+        context.mounted) {
+      await askStory(context, childId, power: task.power!, what: task.title);
+    }
+    return;
+  }
   if (await service.mark(childId, date) != DayMark.full) return;
   final week = await service.fullDaysInWeek(childId, date);
   if (!context.mounted) return;

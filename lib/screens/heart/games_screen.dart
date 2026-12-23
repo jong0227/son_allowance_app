@@ -188,7 +188,11 @@ class GamesPage extends ConsumerWidget {
           ),
           for (final g in HeartGame.values)
             LifeCard(
-              onTap: () => openHeartPage(context, GamePage(childId: childId, game: g)),
+              onTap: asChild(
+                context,
+                ref,
+                () => openHeartPage(context, GamePage(childId: childId, game: g)),
+              ),
               child: Row(
                 children: [
                   g.art(48),

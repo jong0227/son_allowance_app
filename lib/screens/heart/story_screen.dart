@@ -12,6 +12,60 @@ import 'heart_widgets.dart';
 import 'sticker_screen.dart';
 import 'story_book.dart';
 
+/// 마음에 관한 일을 체크한 바로 뒤에 어땠는지 묻는다. 쓰지 않아도 체크는 그대로다.
+Future<void> askStory(
+  BuildContext context,
+  String childId, {
+  required int power,
+  required String what,
+}) => showHeartSheet(
+  context,
+  Builder(
+    builder: (context) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Center(child: Fox(FoxFace.cheer, size: 84)),
+        const SizedBox(height: AppGap.sm),
+        Text(
+          '해냈구나! 체크해 뒀어',
+          textAlign: TextAlign.center,
+          style: lifeText(AppText.numSm, weight: FontWeight.w900),
+        ),
+        const SizedBox(height: AppGap.xs),
+        Text(
+          '해 보니까 어땠어? 한 줄만 들려줘.\n안 써도 괜찮아.',
+          textAlign: TextAlign.center,
+          style: lifeText(AppText.bodyLg, color: LifeColors.sub, height: 1.5),
+        ),
+        const SizedBox(height: AppGap.lg),
+        Row(
+          children: [
+            Expanded(
+              child: PillButton('괜찮아', dark: false, onPressed: () => Navigator.of(context).pop()),
+            ),
+            const SizedBox(width: AppGap.sm),
+            Expanded(
+              child: PillButton(
+                '이야기 쓰기',
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => StoryPage(
+                      childId: childId,
+                      kind: StoryKind.brag,
+                      power: power,
+                      challenge: what,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  ),
+);
+
 /// 아이 '이야기': 글 활동, 자랑, 할 일 제안. 하트는 붙지 않는다.
 class StoryScreen extends ConsumerWidget {
   const StoryScreen({super.key, required this.child});

@@ -132,8 +132,10 @@ class _GrowthCardState extends ConsumerState<GrowthCard> {
 
   static (int, int) _score(DayView? d) {
     if (d == null || d.rest) return (0, 0);
-    // 마음 셋에 넣은 할 일은 체크가 없으니 세지 않는다.
-    final list = d.tasks.where((t) => !(HeartPower.of(t.power)?.byStory ?? false)).toList();
+    // 마음 셋에 넣은 할 일은 한 것만 센다. 안 했다고 비율이 내려가지 않는다.
+    final list = d.tasks
+        .where((t) => d.done.contains(t.id) || !(HeartPower.of(t.power)?.byStory ?? false))
+        .toList();
     return (d.doneIn(list), list.length);
   }
 

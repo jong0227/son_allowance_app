@@ -20,19 +20,32 @@ Future<void> toggleDid(
   DateTime date,
   HeartNote past, {
   bool undo = true,
+}) => toggleDidText(context, ref, childId, date, past.message, past.power, undo: undo);
+
+/// 새로 적었으면 true
+Future<bool> toggleDidText(
+  BuildContext context,
+  WidgetRef ref,
+  String childId,
+  DateTime date,
+  String message,
+  int? power, {
+  bool undo = true,
 }) async {
   final today = ref
       .read(didsProvider(childId))
-      .where((n) => dayOf(n.date) == dayOf(date) && n.message == past.message)
+      .where((n) => dayOf(n.date) == dayOf(date) && n.message == message)
       .firstOrNull;
   final service = ref.read(heartServiceProvider);
   final by = editorName(ref);
-  Future<void> add() =>
-      service.addDid(childId, date, message: past.message, power: past.power, by: by);
+  Future<void> add() => service.addDid(childId, date, message: message, power: power, by: by);
   final ok = await heartTry(context, () => today != null ? service.removeDid(today.id) : add());
-  if (!ok) return;
+  if (!ok) return false;
   if (today == null) {
     HapticFeedback.lightImpact();
+    // 방금 지웠다는 안내가 남아 있으면 이야기 쓰기의 단추를 가린다.
+    if (context.mounted) ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    return true;
   } else if (undo && context.mounted) {
     // 잘못 눌러 지운 글을 다시 쓰지 않아도 되게
     ScaffoldMessenger.of(context)
@@ -45,6 +58,7 @@ Future<void> toggleDid(
         ),
       );
   }
+  return false;
 }
 
 class _DidSheet extends ConsumerStatefulWidget {

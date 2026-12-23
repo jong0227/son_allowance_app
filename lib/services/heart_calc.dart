@@ -34,7 +34,8 @@ class HeartRules {
   static const graduationAskAfter = Duration(days: 56);
 }
 
-/// 여섯 가지 힘. 마음 셋([byStory])은 체크하지 않고 이야기·칭찬 개수만 보여 준다
+/// 여섯 가지 힘. 마음 셋([byStory])은 할 일이 없으면 이야기·칭찬 개수를 보여 주고,
+/// 부모가 넣은 할 일은 체크한 뒤 어땠는지 묻는다. 안 했다고 비율을 깎지 않는다
 /// (마음이 숙제가 되지 않게. PLAN 1-1장).
 enum HeartPower {
   self(1, '스스로', '스스로', '스스로 하기', 'power_1_self'),

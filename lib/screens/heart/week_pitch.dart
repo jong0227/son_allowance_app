@@ -112,7 +112,7 @@ class PitchEntry extends ConsumerWidget {
     return LifeCard(
       color: LifeColors.warm,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      onTap: () => openHeartPage(context, PitchPage(childId: childId)),
+      onTap: asChild(context, ref, () => openHeartPage(context, PitchPage(childId: childId))),
       child: Row(
         children: [
           const Fox(FoxFace.encourage, size: 64),
