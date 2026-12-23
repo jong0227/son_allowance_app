@@ -28,6 +28,7 @@ import '../widgets/child_avatar.dart';
 import '../widgets/parent_passcode_dialog.dart';
 import '../widgets/release_notes_sheet.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/update_dialog.dart';
 import 'allowance_history_screen.dart';
 import 'skin_screen.dart';
 import 'tier_settings_screen.dart';
@@ -2052,13 +2053,13 @@ class _PastAllowanceDialogState extends ConsumerState<_PastAllowanceDialog> {
 }
 
 /// 앱 버전 + 업데이트 확인. GitHub 최신 릴리즈와 비교해 새 버전이 있으면 안내.
-class _AppVersionTile extends StatefulWidget {
+class _AppVersionTile extends ConsumerStatefulWidget {
   const _AppVersionTile();
   @override
-  State<_AppVersionTile> createState() => _AppVersionTileState();
+  ConsumerState<_AppVersionTile> createState() => _AppVersionTileState();
 }
 
-class _AppVersionTileState extends State<_AppVersionTile> {
+class _AppVersionTileState extends ConsumerState<_AppVersionTile> {
   String _version = '확인 중...';
   bool _checking = false;
 
@@ -2093,7 +2094,7 @@ class _AppVersionTileState extends State<_AppVersionTile> {
     setState(() => _checking = true);
     UpdateInfo? info;
     try {
-      info = await const UpdateService().check();
+      info = await ref.read(updateServiceProvider).check();
     } catch (_) {}
     if (!mounted) return;
     setState(() => _checking = false);
@@ -2109,35 +2110,8 @@ class _AppVersionTileState extends State<_AppVersionTile> {
       );
       return;
     }
-    final u = info;
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('새 버전 v${u.latestVersion} 있어요!'),
-        content: Text(
-          '현재 v${u.currentVersion} → 최신 v${u.latestVersion}\n\n'
-          '아래 "지금 받기"를 누르면 새 버전 파일을 내려받아요. 다운로드한 파일을 열면 설치됩니다.\n'
-          '(플레이스토어 앱이 아니라서 "출처를 알 수 없는 앱 허용"이 필요할 수 있어요)',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => _open(u.releaseUrl),
-            child: const Text('릴리즈 페이지'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('나중에'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _open(u.apkUrl ?? u.releaseUrl);
-            },
-            child: const Text('지금 받기'),
-          ),
-        ],
-      ),
-    );
+    if (info.apkUrl == null) return _open(info.releaseUrl);
+    await showUpdateDialog(context, info);
   }
 
   @override
