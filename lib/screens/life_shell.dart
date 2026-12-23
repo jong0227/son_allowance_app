@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../providers/heart_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/child_avatar.dart';
 import '../widgets/life_art.dart';
@@ -18,12 +19,37 @@ final appModeProvider = StateProvider<AppMode>((ref) => AppMode.heart);
 /// 하트가 꺼진 아이(기본값)는 지금 앱과 똑같이 용돈 화면만 나온다.
 /// 용돈 화면(MainShell)은 하트 모드에서도 뒤에 살려 둔다 — 앱 시작 때 동기화 재연결·
 /// 용돈 일정 확보 같은 일을 MainShell이 하기 때문이다.
-class LifeShell extends ConsumerWidget {
+class LifeShell extends ConsumerStatefulWidget {
   const LifeShell({super.key, required this.child});
   final Child child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LifeShell> createState() => _LifeShellState();
+}
+
+class _LifeShellState extends ConsumerState<LifeShell> {
+  @override
+  void initState() {
+    super.initState();
+    _seed();
+  }
+
+  @override
+  void didUpdateWidget(LifeShell old) {
+    super.didUpdateWidget(old);
+    if (old.child.id != widget.child.id || old.child.heartEnabled != widget.child.heartEnabled) {
+      _seed();
+    }
+  }
+
+  /// 하트를 처음 켠 아이에게 기본 할 일을 넣어 둔다.
+  void _seed() {
+    if (widget.child.heartEnabled) ref.read(heartServiceProvider).seedStarters(widget.child.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = widget.child;
     if (!child.heartEnabled) return MainShell(child: child);
     final mode = ref.watch(appModeProvider);
     return IndexedStack(
@@ -36,7 +62,7 @@ class LifeShell extends ConsumerWidget {
   }
 }
 
-/// 두 모드의 제목줄 오른쪽 끝에 똑같이 놓는 얼굴. 누르면 설정이 열린다.
+/// 두 모드의 제목줄 왼쪽 끝에 똑같이 놓는 얼굴. 누르면 설정이 열린다.
 /// (사진은 설정 화면에서 바꾼다)
 class ProfileButton extends StatelessWidget {
   const ProfileButton({super.key, required this.child, required this.onPressed});
@@ -44,11 +70,24 @@ class ProfileButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: '프로필',
+    icon: ChildAvatar(child: child, size: 32, editable: false),
+    onPressed: onPressed,
+  );
+}
+
+/// 두 모드의 제목줄 오른쪽 끝에 똑같이 놓는 톱니바퀴
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key, required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(right: 4),
     child: IconButton(
-      tooltip: '설정',
-      icon: ChildAvatar(child: child, size: 32, editable: false),
+      tooltip: '설정 열기',
+      icon: const Icon(Icons.settings_outlined),
       onPressed: onPressed,
     ),
   );

@@ -117,13 +117,8 @@ class _HeartShellState extends ConsumerState<HeartShell> {
               systemOverlayStyle: SystemUiOverlayStyle.dark,
               centerTitle: true,
               title: const ModeSwitch(),
-              // 얼굴만으로는 설정인지 알기 어려워 톱니바퀴도 둔다. 왼쪽이라 가운데 단추가 밀리지 않는다.
-              leading: IconButton(
-                tooltip: '설정 열기',
-                icon: const Icon(Icons.settings_outlined, color: LifeColors.sub),
-                onPressed: settings,
-              ),
-              actions: [ProfileButton(child: child, onPressed: settings)],
+              leading: ProfileButton(child: child, onPressed: settings),
+              actions: [SettingsButton(onPressed: settings)],
             ),
             body: SafeArea(
               top: false,

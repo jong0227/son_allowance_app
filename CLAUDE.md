@@ -5,10 +5,10 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.37.0+61** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.37.1+62** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
-  Heart에서는 왼쪽 위 톱니바퀴와 얼굴이 `SettingsPage`를 연다.
+  두 모드 모두 제목줄 왼쪽은 얼굴, 오른쪽은 톱니바퀴다. Heart에서는 `SettingsPage`가 열린다.
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
   APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
   릴리스에는 진짜 앱 APK를 **하나만** 올릴 것(첫 번째 .apk를 받는다). 시험용 앱과 디버그 빌드에서는 저절로 확인하지 않는다.
@@ -50,6 +50,7 @@
     ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).
   - **기다리는 날**(`data/dday.dart`, `dday_screen.dart`): 디데이. `HeartNotes` kind `'dday'`, id `hy_{아이}_{key}`. 크리스마스·어린이날·새해·어버이날·핼러윈은 코드에 있고
     나머지는 아이와 부모가 넣는다. 태어난 해는 받지 않는다. '오늘'에 보여 줄 날은 `ddayPinProvider`가 이 폰에만 기억한다(동기화 안 함). 음력은 지원하지 않는다. 지우면 줄을 지우지 않고 숨김으로 덮어쓴다.
+  - **기본 할 일**: 할 일이 한 번도 없던 아이에게 저절로 들어간다(`seedStarters`, `LifeShell`). `updatedAt`이 2020년이라 다른 폰에서 고치거나 지운 것이 늘 이긴다.
   - **새 기본 할 일**: `HeartService.starters` 뒤에만 붙인다. 이미 쓰던 가족에게는 부모의 할 일 화면에서 넣을지 한 번 묻는다(`newStartersProvider`).
   - **또 한 일**(`did_sheet.dart`): 정해 둔 할 일 말고 한 일은 `HeartNotes` kind `'did'`로 남긴다(새 표 없음).
     최근 두 달 것이 목록에 나와 한 번 누르면 다시 적힌다. 하트·스티커로 세지 않는다(누르기만 하면 되는 일이라서).

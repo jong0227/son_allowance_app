@@ -113,7 +113,7 @@ class HeartService {
   }
 
   static HeartTasksCompanion _starter(String childId, int i, String by, DateTime at,
-      {DateTime? deletedAt}) {
+      {DateTime? deletedAt, DateTime? updatedAt}) {
     final (title, power, time) = starters[i];
     return HeartTasksCompanion.insert(
       id: starterId(childId, i),
@@ -127,10 +127,24 @@ class HeartService {
       startedAt: Value(dayOf(at)),
       graduatedAt: const Value(null),
       editedBy: Value(by),
-      updatedAt: Value(at),
+      updatedAt: Value(updatedAt ?? at),
       deletedAt: Value(deletedAt),
     );
   }
+
+  /// 할 일이 한 번도 없던 아이에게 기본 할 일을 저절로 넣는다. 지운 줄이라도 있으면 넣지 않는다.
+  /// 고친 시각을 옛날로 적어, 다른 폰에서 고치거나 지운 것이 동기화되면 언제나 그쪽이 이긴다.
+  Future<void> seedStarters(String childId, {DateTime? now}) => db.transaction(() async {
+        final any = await (db.select(db.heartTasks)
+              ..where((t) => t.childId.equals(childId))
+              ..limit(1))
+            .get();
+        if (any.isNotEmpty) return;
+        for (var i = 0; i < starters.length; i++) {
+          await db.into(db.heartTasks).insert(
+              _starter(childId, i, '', now ?? DateTime.now(), updatedAt: DateTime(2020)));
+        }
+      });
 
   /// id가 고정이라 두 부모가 각자 눌러도 같은 할 일이 두 벌 생기지 않는다.
   Future<void> addStarters(String childId, {required String by, DateTime? now}) {
