@@ -5,7 +5,6 @@ import '../../data/app_database.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/child_avatar.dart';
 import '../life_shell.dart';
 import '../settings_screen.dart';
 import 'heart_widgets.dart';
@@ -114,14 +113,12 @@ class _HeartShellState extends ConsumerState<HeartShell> {
               title: const ModeSwitch(),
               actions: [
                 // 설정은 오른쪽 위 얼굴 아이콘으로(DESIGN-BRIEF 2장).
-                IconButton(
-                  tooltip: '설정',
-                  icon: ChildAvatar(child: child, size: 32),
+                ProfileButton(
+                  child: child,
                   onPressed: () => Navigator.of(
                     context,
                   ).push(MaterialPageRoute(builder: (_) => _SettingsPage(child: child))),
                 ),
-                const SizedBox(width: AppGap.xs),
               ],
             ),
             body: SafeArea(

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
 import '../theme/app_theme.dart';
+import '../widgets/child_avatar.dart';
 import '../widgets/life_art.dart';
 import 'heart/heart_shell.dart';
 import 'main_shell.dart';
@@ -35,8 +36,26 @@ class LifeShell extends ConsumerWidget {
   }
 }
 
-/// [Heart | Money] 스위치. 아이콘 아래에 작은 이름을 달아 폭을 줄였다.
-/// 두 모드의 제목줄에 같은 모양으로 들어간다.
+/// 두 모드의 제목줄 오른쪽 끝에 똑같이 놓는 얼굴. 누르면 설정이 열린다.
+/// (사진은 설정 화면에서 바꾼다)
+class ProfileButton extends StatelessWidget {
+  const ProfileButton({super.key, required this.child, required this.onPressed});
+  final Child child;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: IconButton(
+      tooltip: '설정',
+      icon: ChildAvatar(child: child, size: 32, editable: false),
+      onPressed: onPressed,
+    ),
+  );
+}
+
+/// [Heart | Money] 스위치. 두 모드의 제목줄 한가운데에 같은 모양으로 들어가서,
+/// 모드를 바꿔도 자리가 움직이지 않는다.
 class ModeSwitch extends ConsumerWidget {
   const ModeSwitch({super.key});
 
@@ -57,8 +76,8 @@ class ModeSwitch extends ConsumerWidget {
           onTap: () => ref.read(appModeProvider.notifier).state = m,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
-            width: 54,
-            height: 42,
+            width: 50,
+            height: 32,
             decoration: BoxDecoration(
               color: !on
                   ? Colors.transparent
@@ -78,13 +97,13 @@ class ModeSwitch extends ConsumerWidget {
                 children: [
                   Opacity(
                     opacity: on ? 1 : 0.5,
-                    child: PixelIcon(icon, size: AppText.numMd),
+                    child: PixelIcon(icon, size: AppText.heading),
                   ),
                   Text(
                     label,
                     style: TextStyle(
                       fontSize: AppText.micro,
-                      height: 1.3,
+                      height: 1.1,
                       fontWeight: on ? FontWeight.w800 : FontWeight.w600,
                       color: dark
                           ? (on ? Colors.white : Colors.white60)
@@ -101,9 +120,9 @@ class ModeSwitch extends ConsumerWidget {
 
     return Material(
       color: dark ? Colors.white10 : const Color(0x1420202B),
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       child: Padding(
-        padding: const EdgeInsets.all(3),
+        padding: const EdgeInsets.all(AppGap.xxs),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

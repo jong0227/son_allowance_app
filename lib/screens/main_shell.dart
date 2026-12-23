@@ -8,13 +8,9 @@ import '../data/changelog.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sync_provider.dart';
-import '../providers/tier_provider.dart';
 import '../services/backup_service.dart';
-import '../theme/app_theme.dart';
-import '../widgets/child_avatar.dart';
 import '../widgets/release_notes_sheet.dart';
 import '../widgets/responsive_scaffold.dart';
-import '../widgets/tier_widgets.dart';
 import 'economy_screen.dart';
 import 'life_shell.dart';
 import 'ledger_screen.dart';
@@ -157,16 +153,6 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final index = ref.watch(mainTabIndexProvider);
     final child = widget.child;
-    // 상단 티어 배지: 누적 저축 티어(저축 점수 기준) + 이번 주 저축률 티어
-    final tierScore = ref.watch(summaryProvider(child.id)).valueOrNull?['tierScore'] ?? 0;
-    final savingsTiers = ref.watch(savingsTiersProvider).valueOrNull ?? const [];
-    final savingsTier = tierFor(savingsTiers, tierScore).current;
-
-    final weeklyTiers = ref.watch(weeklyTiersProvider).valueOrNull ?? const [];
-    final txs = ref.watch(transactionsProvider(child.id)).valueOrNull ?? const [];
-    final savePct = weeklySavePercent(txs, child.weeklyAllowanceDefault);
-    final weeklyTier = tierFor(weeklyTiers, savePct).current;
-
     return PopScope(
       // 시스템 뒤로가기를 우리가 직접 처리한다(바로 종료 방지).
       canPop: false,
@@ -174,30 +160,19 @@ class _MainShellState extends ConsumerState<MainShell> {
         if (!didPop) _handleBack();
       },
       child: ResponsiveScaffold(
-      titleWidget: Row(
-        children: [
-          ChildAvatar(child: child, size: 36),
-          const SizedBox(width: AppGap.sm),
-          // 하트가 켜진 아이는 이름 자리에 [하트 | 용돈] 스위치가 온다.
-          if (child.heartEnabled)
-            // 배지 두 개와 나란히 서면 좁은 폰에서 넘치므로 줄어들 수 있게 둔다.
-            const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: ModeSwitch()))
-          else
-            Flexible(
-              child: Text('${child.name}의 용돈',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4)),
-            ),
-          if (savingsTier != null) ...[
-            const SizedBox(width: AppGap.snug),
-            TierEasterEggTap(tier: savingsTier, child: TierBadge(tier: savingsTier)),
-          ],
-          if (weeklyTier != null) ...[
-            const SizedBox(width: AppGap.xs),
-            TierEasterEggTap(tier: weeklyTier, child: TierBadge(tier: weeklyTier)),
-          ],
-        ],
-      ),
+      // 하트가 켜진 아이는 이름 자리에 [Heart | Money] 스위치가 온다. 하트 모드와 같은 자리다.
+      // 등급은 홈의 '나의 저축'에서 본다.
+      titleWidget: child.heartEnabled
+          ? const ModeSwitch()
+          : Text('${child.name}의 용돈',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4)),
+      actions: [
+        ProfileButton(
+          child: child,
+          onPressed: () => ref.read(mainTabIndexProvider.notifier).state = 4,
+        ),
+      ],
       selectedIndex: index,
       onSelect: (i) => ref.read(mainTabIndexProvider.notifier).state = i,
       pages: [
