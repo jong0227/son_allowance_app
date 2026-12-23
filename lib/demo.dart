@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app.dart';
 import 'data/app_database.dart';
+import 'data/dday.dart';
 import 'data/heart_prompts.dart';
 import 'data/wish_ideas.dart';
 import 'providers/database_provider.dart';
@@ -139,6 +140,13 @@ Future<void> seedDemo(AppDatabase db, SharedPreferences prefs, {DateTime? now}) 
   const child = AppSettings.childRole;
   await s.addStarters(demoChildId, by: '엄마', now: ago(10));
   await s.addWishStarters(by: '엄마', now: ago(10));
+  final birthday = at.add(const Duration(days: 12));
+  await s.saveDDay(
+    demoChildId,
+    DDay(key: 'demo', title: '내 생일', month: birthday.month, day: birthday.day),
+    by: child,
+    now: ago(3),
+  );
   for (var d = 9; d > 0; d--) {
     final tasks = await s.tasksFor(demoChildId, ago(d));
     for (final (i, t) in tasks.indexed) {

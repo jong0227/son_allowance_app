@@ -119,6 +119,7 @@ String taskIcon(String title, {int? power}) {
   if (has(['밥', '먹기', '식사', '반찬', '그릇', '식기', '설거지'])) return 'task_meal';
   if (has(['가방', '준비물'])) return 'task_bag';
   if (has(['양치', '샤워', '씻'])) return 'task_brush';
+  if (has(['옷', '갈아입'])) return 'task_clothes';
   if (has(['책', '독서', '읽'])) return 'act_reading';
   if (has(['방 ', '정리', '청소'])) return 'task_room';
   return HeartPower.of(power)?.icon ?? 'day_record';

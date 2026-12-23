@@ -2,6 +2,7 @@ import 'dart:math' show Random, min;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
+import '../data/dday.dart';
 import '../data/friends.dart';
 import '../data/wish_ideas.dart';
 import 'heart_calc.dart';
@@ -94,28 +95,49 @@ class HeartService {
     ('골고루 먹기', 5, null),
     // 번호가 id라 새 할 일은 뒤에만 붙인다.
     ('내가 먹은 그릇 정리하기', 1, null),
+    ('집에 오면 편한 옷 갈아입기', null, null),
   ];
+
+  /// 이 번호부터는 앱을 쓰던 중에 더해졌다. 이미 쓰던 가족에게는 부모 화면에서 넣을지 묻는다.
+  static const laterStarters = 10;
+
+  static String starterId(String childId, int i) => 'ht_${childId}_s$i';
+
+  /// 나중에 생긴 기본 할 일 하나를 넣는다. [add]가 false면 다시 묻지 않게 지운 줄만 남긴다.
+  Future<void> answerStarter(String childId, int i,
+      {required bool add, required String by, DateTime? now}) {
+    final at = now ?? DateTime.now();
+    return db
+        .into(db.heartTasks)
+        .insertOnConflictUpdate(_starter(childId, i, by, at, deletedAt: add ? null : at));
+  }
+
+  static HeartTasksCompanion _starter(String childId, int i, String by, DateTime at,
+      {DateTime? deletedAt}) {
+    final (title, power, time) = starters[i];
+    return HeartTasksCompanion.insert(
+      id: starterId(childId, i),
+      childId: childId,
+      taskGroup: power == null ? 'basic' : 'power',
+      power: Value(power),
+      title: title,
+      timeLabel: Value(time),
+      weekdays: const Value(127),
+      sortOrder: Value(i),
+      startedAt: Value(dayOf(at)),
+      graduatedAt: const Value(null),
+      editedBy: Value(by),
+      updatedAt: Value(at),
+      deletedAt: Value(deletedAt),
+    );
+  }
 
   /// id가 고정이라 두 부모가 각자 눌러도 같은 할 일이 두 벌 생기지 않는다.
   Future<void> addStarters(String childId, {required String by, DateTime? now}) {
     final at = now ?? DateTime.now();
     return db.transaction(() async {
-      for (final (i, (title, power, time)) in starters.indexed) {
-        await db.into(db.heartTasks).insertOnConflictUpdate(HeartTasksCompanion.insert(
-              id: 'ht_${childId}_s$i',
-              childId: childId,
-              taskGroup: power == null ? 'basic' : 'power',
-              power: Value(power),
-              title: title,
-              timeLabel: Value(time),
-              weekdays: const Value(127),
-              sortOrder: Value(i),
-              startedAt: Value(dayOf(at)),
-              graduatedAt: const Value(null),
-              editedBy: Value(by),
-              updatedAt: Value(at),
-              deletedAt: const Value(null),
-            ));
+      for (var i = 0; i < starters.length; i++) {
+        await db.into(db.heartTasks).insertOnConflictUpdate(_starter(childId, i, by, at));
       }
     });
   }
@@ -428,6 +450,12 @@ class HeartService {
           {required String by, DateTime? now}) =>
       _putNote(friendsId(childId), childId, 'friends', on.map((f) => f.name).join(','),
           DateTime(2026), by, now);
+
+  static String ddayPrefix(String childId) => 'hy_${childId}_';
+
+  /// 기다리는 날. 지울 때도 '숨김'으로 덮어쓴다(처음부터 있는 날도 지울 수 있게).
+  Future<void> saveDDay(String childId, DDay day, {required String by, DateTime? now}) => _putNote(
+      '${ddayPrefix(childId)}${day.key}', childId, 'dday', day.encode(), DateTime(2026), by, now);
 
   /// AI 친구와 나눈 대화([message]는 ChatLine 목록). 주고받을 때마다 같은 줄을 덮어쓴다.
   Future<void> saveChat(String childId, DateTime started, String message,

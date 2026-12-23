@@ -41,6 +41,9 @@
     이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰은 부모 암호가 있어야 바꾸거나 보낼 수 있다.
     카톡 등에서 zip을 열면 `SkinOpenActivity.kt`가 캐시에 복사하고 앱을 부르며, `SkinInbox`가 미리보기를 연다.
     ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).
+  - **기다리는 날**(`data/dday.dart`, `dday_screen.dart`): 디데이. `HeartNotes` kind `'dday'`, id `hy_{아이}_{key}`. 크리스마스·어린이날은 코드에 있고
+    나머지는 아이와 부모가 넣는다. 태어난 해는 받지 않는다. 음력은 지원하지 않는다. 지우면 줄을 지우지 않고 숨김으로 덮어쓴다.
+  - **새 기본 할 일**: `HeartService.starters` 뒤에만 붙인다. 이미 쓰던 가족에게는 부모의 할 일 화면에서 넣을지 한 번 묻는다(`newStartersProvider`).
   - **또 한 일**(`did_sheet.dart`): 정해 둔 할 일 말고 한 일은 `HeartNotes` kind `'did'`로 남긴다(새 표 없음).
     최근 두 달 것이 목록에 나와 한 번 누르면 다시 적힌다. 하트·스티커로 세지 않는다(누르기만 하면 되는 일이라서).
   - **내 기록 그래프**(`growth_card.dart`): 할 일 해낸 비율 + 힘마다 쓴 횟수(`tallyPowers`). 견주는 상대는 지난번의 나뿐이다.

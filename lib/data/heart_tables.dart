@@ -162,6 +162,7 @@ class HeartNotes extends Table {
   /// | 'did'(정해 둔 할 일 말고 그날 특별히 한 일. 이야기·스티커로 세지 않는다)
   /// | 'week'(가족회의 발표. id = hw_{아이}_{월요일}) | 'chat'(AI와 나눈 영어 대화. id = hb_{아이}_{시각})
   /// | 'friends'(추가로 나올 동물 친구. 부모 설정. id = hf_{아이})
+  /// | 'dday'(기다리는 날. DDay 한 개. id = hy_{아이}_{key})
   /// | 'seen'(부모의 '봤어요'. id = hs_{대상 id}, message = 답장 글, 없으면 빈 글)
   TextColumn get kind => text()();
   IntColumn get power => integer().nullable()();
