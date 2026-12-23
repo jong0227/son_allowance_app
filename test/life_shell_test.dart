@@ -102,7 +102,8 @@ void main() {
                     selectedIndex: 0,
                     onSelect: (_) {},
                     titleWidget: const ModeSwitch(),
-                    actions: [ProfileButton(child: child, onPressed: () {})],
+                    leading: ProfileButton(child: child, onPressed: () {}),
+                    actions: [SettingsButton(onPressed: () {})],
                     pages: [title],
                     destinations: const [
                       NavigationDestination(icon: Icon(Icons.home), label: '홈'),
@@ -114,11 +115,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         spots
           ..add(tester.getRect(find.byType(ModeSwitch)))
-          ..add(tester.getRect(find.byType(ChildAvatar)));
+          ..add(tester.getRect(find.byType(ChildAvatar)))
+          ..add(tester.getRect(find.byTooltip('설정 열기')));
         await finish(tester);
       }
-      expect(spots[0], spots[2]);
-      expect(spots[1], spots[3]);
+      expect(spots.sublist(0, 3), spots.sublist(3));
+      // 프로필은 왼쪽, 설정은 오른쪽
+      expect(spots[1].right, lessThan(spots[0].left));
+      expect(spots[2].left, greaterThan(spots[0].right));
       expect(spots[0].height, lessThan(40));
       spots.clear();
     }

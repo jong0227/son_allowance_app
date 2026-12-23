@@ -10,6 +10,9 @@ class ResponsiveScaffold extends StatelessWidget {
   final List<NavigationDestination> destinations;
   final Widget titleWidget;
 
+  /// 제목줄 왼쪽 끝
+  final Widget? leading;
+
   /// 제목줄 오른쪽 끝
   final List<Widget> actions;
 
@@ -20,6 +23,7 @@ class ResponsiveScaffold extends StatelessWidget {
     required this.pages,
     required this.destinations,
     required this.titleWidget,
+    this.leading,
     this.actions = const [],
   });
 
@@ -33,6 +37,7 @@ class ResponsiveScaffold extends StatelessWidget {
     final isWide = width >= 600;
     final appBar = AppBar(
       centerTitle: true,
+      leading: leading,
       title: titleWidget,
       actions: actions,
     );

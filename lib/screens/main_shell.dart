@@ -158,6 +158,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final index = ref.watch(mainTabIndexProvider);
     final child = widget.child;
+    void settings() => ref.read(mainTabIndexProvider.notifier).state = 4;
     return PopScope(
       // 시스템 뒤로가기를 우리가 직접 처리한다(바로 종료 방지).
       canPop: false,
@@ -177,12 +178,8 @@ class _MainShellState extends ConsumerState<MainShell> {
                   letterSpacing: -0.4,
                 ),
               ),
-        actions: [
-          ProfileButton(
-            child: child,
-            onPressed: () => ref.read(mainTabIndexProvider.notifier).state = 4,
-          ),
-        ],
+        leading: ProfileButton(child: child, onPressed: settings),
+        actions: [SettingsButton(onPressed: settings)],
         selectedIndex: index,
         onSelect: (i) => ref.read(mainTabIndexProvider.notifier).state = i,
         pages: [
