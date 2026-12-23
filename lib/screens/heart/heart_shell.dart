@@ -5,9 +5,9 @@ import '../../data/app_database.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/child_avatar.dart';
 import '../life_shell.dart';
 import '../settings_screen.dart';
+import 'child_view.dart';
 import 'heart_widgets.dart';
 import 'meeting_screen.dart';
 import 'praise_screen.dart';
@@ -58,6 +58,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
   ];
   static const _parentTabs = [
     _Tab('칭찬하기', Icons.chat_bubble_outline, Icons.chat_bubble),
+    _Tab('아이 기록', Icons.face_outlined, Icons.face),
     _Tab('할 일·소원', Icons.checklist_outlined, Icons.checklist),
     _Tab('가족회의', Icons.groups_outlined, Icons.groups),
   ];
@@ -114,14 +115,12 @@ class _HeartShellState extends ConsumerState<HeartShell> {
               title: const ModeSwitch(),
               actions: [
                 // 설정은 오른쪽 위 얼굴 아이콘으로(DESIGN-BRIEF 2장).
-                IconButton(
-                  tooltip: '설정',
-                  icon: ChildAvatar(child: child, size: 32),
+                ProfileButton(
+                  child: child,
                   onPressed: () => Navigator.of(
                     context,
                   ).push(MaterialPageRoute(builder: (_) => _SettingsPage(child: child))),
                 ),
-                const SizedBox(width: AppGap.xs),
               ],
             ),
             body: SafeArea(
@@ -135,7 +134,8 @@ class _HeartShellState extends ConsumerState<HeartShell> {
                   (true, heartStoryTab) => StoryScreen(child: child),
                   (true, 3) => ShopScreen(child: child),
                   (false, 0) => PraiseScreen(child: child),
-                  (false, 1) => TasksScreen(child: child),
+                  (false, 1) => ChildViewScreen(child: child),
+                  (false, 2) => TasksScreen(child: child),
                   _ => MeetingScreen(child: child),
                 },
               ),

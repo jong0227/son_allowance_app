@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/wish_ideas.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
@@ -23,11 +24,15 @@ class ShopScreen extends ConsumerStatefulWidget {
 class _ShopScreenState extends ConsumerState<ShopScreen> {
   int _tab = 0;
 
+  /// 부모가 '아이 기록'으로 볼 때는 신청·취소 단추가 없다.
+  bool _isChild = true;
+
   String get _id => widget.child.id;
 
   @override
   Widget build(BuildContext context) {
     final balance = ref.watch(heartBalanceProvider(_id)).valueOrNull ?? 0;
+    _isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     final wishes = ref.watch(wishesProvider(_id)).valueOrNull ?? const <Wish>[];
     final waiting = ref.watch(waitingWishesProvider(_id));
     return HeartBody(
@@ -41,7 +46,8 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             HeartCount(balance, size: AppText.numLg, icon: PixelSize.sm),
           ],
         ),
-        for (final o in ref.watch(grantedWishesProvider(_id))) GrantedWishCard(o),
+        if (_isChild)
+          for (final o in ref.watch(grantedWishesProvider(_id))) GrantedWishCard(o),
         HeartTabs(
           labels: ['소원', '기다리는 중 ${waiting.length}', '하트 내역'],
           value: _tab,
@@ -100,7 +106,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             ],
           ),
         )
-      else
+      else if (_isChild)
         Text('모으고 싶은 소원을 눌러 골라 봐!', style: lifeText(AppText.body, color: LifeColors.sub)),
       for (var i = 0; i < wishes.length; i += 2)
         IntrinsicHeight(
@@ -153,7 +159,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             const PixelIcon('wish_gift', size: PixelSize.md),
             const SizedBox(width: AppGap.cozy),
             Expanded(child: OrderText(o)),
-            if (o.wishId != HeartService.spinGift)
+            if (_isChild && o.wishId != HeartService.spinGift)
               PillButton('취소', small: true, dark: false, onPressed: () => _cancel(o)),
           ],
         ),
@@ -209,6 +215,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
     final coupon = coupons.where((c) => c.id == _couponId).firstOrNull;
     final price = wish.price - (coupon?.priceAtOrder ?? 0);
     final enough = balance >= price;
+    final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -223,7 +230,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
         Center(
           child: HeartCount(wish.price, size: AppText.numSm, icon: PixelSize.sm),
         ),
-        if (coupons.isNotEmpty && !waiting) ...[
+        if (isChild && coupons.isNotEmpty && !waiting) ...[
           const SizedBox(height: AppGap.md),
           Wrap(
             alignment: WrapAlignment.center,
@@ -249,25 +256,26 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
           textAlign: TextAlign.center,
           style: lifeText(AppText.bodyLg, height: 1.5),
         ),
-        const SizedBox(height: AppGap.lg),
-        Row(
-          children: [
-            Expanded(
-              child: PillButton(
-                isGoal ? '그만 모으기' : '이 소원 모으기',
-                dark: !enough && !isGoal && !waiting,
-                onPressed: () {
-                  ref.read(wishGoalProvider(id).notifier).pick(isGoal ? null : wish.id);
-                  Navigator.of(context).pop();
-                },
+        if (isChild) const SizedBox(height: AppGap.lg),
+        if (isChild)
+          Row(
+            children: [
+              Expanded(
+                child: PillButton(
+                  isGoal ? '그만 모으기' : '이 소원 모으기',
+                  dark: !enough && !isGoal && !waiting,
+                  onPressed: () {
+                    ref.read(wishGoalProvider(id).notifier).pick(isGoal ? null : wish.id);
+                    Navigator.of(context).pop();
+                  },
+                ),
               ),
-            ),
-            if (enough && !waiting) ...[
-              const SizedBox(width: AppGap.sm),
-              Expanded(child: PillButton('신청하기', onPressed: _busy ? null : () => _request(wish))),
+              if (enough && !waiting) ...[
+                const SizedBox(width: AppGap.sm),
+                Expanded(child: PillButton('신청하기', onPressed: _busy ? null : () => _request(wish))),
+              ],
             ],
-          ],
-        ),
+          ),
       ],
     );
   }

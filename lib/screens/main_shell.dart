@@ -8,13 +8,9 @@ import '../data/changelog.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sync_provider.dart';
-import '../providers/tier_provider.dart';
 import '../services/backup_service.dart';
-import '../theme/app_theme.dart';
-import '../widgets/child_avatar.dart';
 import '../widgets/release_notes_sheet.dart';
 import '../widgets/responsive_scaffold.dart';
-import '../widgets/tier_widgets.dart';
 import 'economy_screen.dart';
 import 'life_shell.dart';
 import 'ledger_screen.dart';
@@ -37,6 +33,8 @@ class MainShell extends ConsumerStatefulWidget {
 }
 
 class _MainShellState extends ConsumerState<MainShell> {
+  final _ledger = GlobalKey<LedgerScreenState>();
+
   /// 뒤로가기를 마지막으로 누른 시각. 2초 안에 한 번 더 눌러야 앱이 꺼진다.
   /// (주머니 속에서 실수로 눌러 앱이 바로 꺼지던 문제)
   DateTime? _lastBackAt;
@@ -60,11 +58,13 @@ class _MainShellState extends ConsumerState<MainShell> {
     _lastBackAt = now;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(const SnackBar(
-        content: Text('한 번 더 누르면 앱이 꺼져요'),
-        duration: Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ));
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('한 번 더 누르면 앱이 꺼져요'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
   }
 
   @override
@@ -77,7 +77,8 @@ class _MainShellState extends ConsumerState<MainShell> {
       await db.seedTiersIfEmpty();
       // 티어 기본값 버전이 올라갔으면 기존 티어를 새 기본값으로 재구성
       final prefs = ref.read(sharedPreferencesProvider);
-      if ((prefs.getInt('tierSeedVersion') ?? 1) < AppDatabase.tierSeedVersion) {
+      if ((prefs.getInt('tierSeedVersion') ?? 1) <
+          AppDatabase.tierSeedVersion) {
         await db.reseedTiers();
         await prefs.setInt('tierSeedVersion', AppDatabase.tierSeedVersion);
       }
@@ -157,16 +158,6 @@ class _MainShellState extends ConsumerState<MainShell> {
   Widget build(BuildContext context) {
     final index = ref.watch(mainTabIndexProvider);
     final child = widget.child;
-    // 상단 티어 배지: 누적 저축 티어(저축 점수 기준) + 이번 주 저축률 티어
-    final tierScore = ref.watch(summaryProvider(child.id)).valueOrNull?['tierScore'] ?? 0;
-    final savingsTiers = ref.watch(savingsTiersProvider).valueOrNull ?? const [];
-    final savingsTier = tierFor(savingsTiers, tierScore).current;
-
-    final weeklyTiers = ref.watch(weeklyTiersProvider).valueOrNull ?? const [];
-    final txs = ref.watch(transactionsProvider(child.id)).valueOrNull ?? const [];
-    final savePct = weeklySavePercent(txs, child.weeklyAllowanceDefault);
-    final weeklyTier = tierFor(weeklyTiers, savePct).current;
-
     return PopScope(
       // 시스템 뒤로가기를 우리가 직접 처리한다(바로 종료 방지).
       canPop: false,
@@ -174,52 +165,64 @@ class _MainShellState extends ConsumerState<MainShell> {
         if (!didPop) _handleBack();
       },
       child: ResponsiveScaffold(
-      titleWidget: Row(
-        children: [
-          ChildAvatar(child: child, size: 36),
-          const SizedBox(width: AppGap.sm),
-          // 하트가 켜진 아이는 이름 자리에 [하트 | 용돈] 스위치가 온다.
-          if (child.heartEnabled)
-            // 배지 두 개와 나란히 서면 좁은 폰에서 넘치므로 줄어들 수 있게 둔다.
-            const Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: ModeSwitch()))
-          else
-            Flexible(
-              child: Text('${child.name}의 용돈',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4)),
-            ),
-          if (savingsTier != null) ...[
-            const SizedBox(width: AppGap.snug),
-            TierEasterEggTap(tier: savingsTier, child: TierBadge(tier: savingsTier)),
-          ],
-          if (weeklyTier != null) ...[
-            const SizedBox(width: AppGap.xs),
-            TierEasterEggTap(tier: weeklyTier, child: TierBadge(tier: weeklyTier)),
-          ],
+        // 하트가 켜진 아이는 이름 자리에 [Heart | Money] 스위치가 온다. 하트 모드와 같은 자리다.
+        // 등급은 홈의 '나의 저축'에서 본다.
+        titleWidget: child.heartEnabled
+            ? const ModeSwitch()
+            : Text(
+                '${child.name}의 용돈',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                ),
+              ),
+        actions: [
+          ProfileButton(
+            child: child,
+            onPressed: () => ref.read(mainTabIndexProvider.notifier).state = 4,
+          ),
         ],
-      ),
-      selectedIndex: index,
-      onSelect: (i) => ref.read(mainTabIndexProvider.notifier).state = i,
-      pages: [
-        OverviewScreen(child: child),
-        LedgerScreen(child: child),
-        StockTransferScreen(child: child),
-        EconomyScreen(child: child),
-        SettingsScreen(child: child),
-      ],
-      // 탭이 5개라 라벨을 짧게 유지한다(폴드/플립에서 잘리지 않도록).
-      destinations: const [
-        NavigationDestination(
-            icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: '홈'),
-        NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long), label: '내역'),
-        NavigationDestination(
-            icon: Icon(Icons.savings_outlined), selectedIcon: Icon(Icons.savings), label: '주식'),
-        NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined), selectedIcon: Icon(Icons.emoji_events), label: '경제왕'),
-        NavigationDestination(
-            icon: Icon(Icons.settings_outlined), selectedIcon: Icon(Icons.settings), label: '설정'),
-      ],
+        selectedIndex: index,
+        onSelect: (i) => ref.read(mainTabIndexProvider.notifier).state = i,
+        pages: [
+          OverviewScreen(
+            child: child,
+            onEntry: () => _ledger.currentState?.openEntry(),
+          ),
+          LedgerScreen(key: _ledger, child: child),
+          StockTransferScreen(child: child),
+          EconomyScreen(child: child),
+          SettingsScreen(child: child),
+        ],
+        // 탭이 5개라 라벨을 짧게 유지한다(폴드/플립에서 잘리지 않도록).
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.grid_view_outlined),
+            selectedIcon: Icon(Icons.grid_view_rounded),
+            label: '홈',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.receipt_long_outlined),
+            selectedIcon: Icon(Icons.receipt_long),
+            label: '내역',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.bar_chart_outlined),
+            selectedIcon: Icon(Icons.bar_chart_rounded),
+            label: '주식',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.emoji_events_outlined),
+            selectedIcon: Icon(Icons.emoji_events),
+            label: '경제왕',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: '설정',
+          ),
+        ],
       ),
     );
   }

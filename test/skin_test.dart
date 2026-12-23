@@ -175,23 +175,53 @@ void main() {
     bad(Uint8List(SkinPackage.maxBytes + 1), '너무 커요');
   });
 
-  test('적용하면 앱을 다시 켜도 남고, 새 스킨으로 바꾸면 전 스킨은 지워진다', () async {
+  test('적용했던 스킨은 남아서 다시 고를 수 있고, 지우거나 이름이 같을 때만 없어진다', () async {
     final zip = _zip();
     var c = open();
+    Future<List<String>> saved() async => [
+      for (final s in await c.read(savedSkinsProvider.future)) s.info.name,
+    ];
     expect(await c.read(skinProvider.future), null);
+    expect(await saved(), isEmpty);
     await c.read(skinProvider.notifier).apply(SkinPackage.read(zip));
     expect(await c.read(activeSkinProvider)!.zip.readAsBytes(), zip); // 받은 그대로 다시 보낸다
 
     c = open();
-    final again = (await c.read(skinProvider.future))!;
-    expect(again.info.name, '우리집');
-    expect(await again.file('heart/bear/cheer.png').exists(), isTrue);
+    final first = (await c.read(skinProvider.future))!;
+    expect(first.info.name, '우리집');
+    expect(await first.file('heart/bear/cheer.png').exists(), isTrue);
 
-    await c.read(skinProvider.notifier).apply(SkinPackage.read(_zip(name: '둘째 스킨')));
+    // 쓰다 만 폴더는 다음에 적용할 때 치운다.
+    await Directory('${tmp.path}/skins/broken').create();
+    final skins = c.read(skinProvider.notifier);
+    await skins.apply(SkinPackage.read(_zip(name: '둘째 스킨')));
     expect(c.read(activeSkinProvider)!.info.name, '둘째 스킨');
-    expect(Directory('${tmp.path}/skins').listSync(), hasLength(1));
+    expect(await saved(), ['둘째 스킨', '우리집']);
+    expect(Directory('${tmp.path}/skins').listSync(), hasLength(2));
 
+    // 파일 없이 다시 고르고, 앱을 다시 켜도 그대로다.
+    await skins.use((await c.read(savedSkinsProvider.future)).last);
+    c = open();
+    expect((await c.read(skinProvider.future))!.info.name, '우리집');
     await c.read(skinProvider.notifier).clear();
+    expect(c.read(activeSkinProvider), null);
+    expect(await saved(), hasLength(2));
+
+    // 이름이 같으면 새 것으로 바뀐다.
+    await c
+        .read(skinProvider.notifier)
+        .apply(
+          SkinPackage.read(_zip(paths: ['money/normal.png'], edit: (j, _) => j['version'] = 2)),
+        );
+    expect(await saved(), ['둘째 스킨', '우리집']);
+    expect((await c.read(savedSkinsProvider.future)).last.info.version, 2);
+
+    // 안 쓰는 것을 지우면 쓰던 것은 그대로, 쓰던 것을 지우면 기본 그림
+    await c.read(skinProvider.notifier).remove((await c.read(savedSkinsProvider.future)).first);
+    expect(await saved(), ['우리집']);
+    expect(c.read(activeSkinProvider)!.info.name, '우리집');
+    await c.read(skinProvider.notifier).remove(c.read(activeSkinProvider)!);
+    expect(await saved(), isEmpty);
     expect(c.read(activeSkinProvider), null);
     expect(Directory('${tmp.path}/skins').listSync(), isEmpty);
     expect(await open().read(skinProvider.future), null);
@@ -199,7 +229,16 @@ void main() {
 
   test('스킨 폴더가 없어졌으면 기본 그림으로 돌아간다', () async {
     await open().read(skinProvider.notifier).apply(SkinPackage.read(_zip()));
-    await Directory('${tmp.path}/skins').delete(recursive: true);
+    // 윈도우 백신 등이 방금 쓴 파일을 잠깐 쥐고 있을 수 있다.
+    final skins = Directory('${tmp.path}/skins');
+    for (var i = 0; skins.existsSync(); i++) {
+      try {
+        await skins.delete(recursive: true);
+      } on FileSystemException {
+        if (i == 20) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
     expect(await open().read(skinProvider.future), null);
   });
 
@@ -249,6 +288,39 @@ void main() {
     await t.runAsync(() => c.read(skinProvider.notifier).clear());
     await settle(t);
     expect(find.byType(SkinImage), findsNothing);
+  });
+
+  testWidgets('스킨 화면에서 남겨 둔 스킨을 눌러 바꾸고, 점 세 개로 지운다', (t) async {
+    final c = open();
+    await t.runAsync(() async {
+      await c.read(skinProvider.notifier).apply(SkinPackage.read(_zip(name: '가을')));
+      await c.read(skinProvider.notifier).apply(SkinPackage.read(_zip(name: '겨울')));
+    });
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: const MaterialApp(home: SkinPage()),
+      ),
+    );
+    await settle(t);
+    expect(c.read(activeSkinProvider)?.info.name, '겨울');
+    await t.tap(find.text('가을'));
+    await settle(t);
+    expect(c.read(activeSkinProvider)?.info.name, '가을');
+    await t.tap(find.text('기본 그림'));
+    await settle(t);
+    expect(c.read(activeSkinProvider), null);
+    expect(find.text('겨울'), findsOneWidget);
+
+    await t.tap(find.byTooltip('겨울 더 보기'));
+    await settle(t);
+    await t.tap(find.text('이 폰에서 지우기'));
+    await settle(t);
+    await t.tap(find.text('지우기'));
+    await settle(t);
+    expect(find.text('겨울'), findsNothing);
+    expect(find.text('가을'), findsOneWidget);
+    await t.pump(const Duration(seconds: 5));
   });
 
   testWidgets('다른 앱에서 연 파일: 아이 폰은 부모 암호가 맞아야 적용된다', (t) async {

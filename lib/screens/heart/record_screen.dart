@@ -5,6 +5,7 @@ import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'child_view.dart';
 import 'growth_card.dart';
 import 'heart_shell.dart';
 import 'heart_widgets.dart';
@@ -28,7 +29,7 @@ class RecordScreen extends ConsumerWidget {
         childId: child.id,
         onOpen: (date, taskId) {
           ref.read(todayFocusProvider.notifier).state = (date: date, taskId: taskId);
-          ref.read(heartTabIndexProvider.notifier).state = 0;
+          goChildTab(ref, 0);
         },
       ),
       _Blocks(childId: child.id),

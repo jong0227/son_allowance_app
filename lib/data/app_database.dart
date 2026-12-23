@@ -1737,6 +1737,7 @@ class AppDatabase extends _$AppDatabase {
             shares: t.shares,
             pricePerShare: t.pricePerShare,
             fee: t.fee,
+            indexValue: t.indexValue,
             at: t.tradedAt,
           ),
       ];
@@ -1754,14 +1755,20 @@ class AppDatabase extends _$AppDatabase {
     required String symbol,
     required int shares,
     required double indexValue,
+    String? reason,
+    String by = '',
   }) async {
-    if (shares <= 0) return '몇 주 살지 입력해주세요.';
-    if (indexValue <= 0) return '지수를 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
-    final price = sharePriceOf(indexKey, indexValue);
+    if (shares <= 0) return '얼마나 살지 입력해주세요.';
+    if (indexValue <= 0) return '가격을 불러오지 못했어요. 잠시 후 다시 시도해주세요.';
+    final etf = isEtfKey(indexKey);
+    final price = etf
+        ? (indexValue / kPieces).round().clamp(1, 1 << 31)
+        : sharePriceOf(indexKey, indexValue);
     if (price <= 0) return '지금은 가격을 계산할 수 없어요. 잠시 후 다시 시도해주세요.';
 
-    final amount = shares * price;
-    final fee = buyFeeOf(amount);
+    final amount = tradeAmount(indexKey, shares, price, indexValue);
+    if (amount <= 0) return '너무 조금이에요. 조금 더 사 볼까요?';
+    final fee = etf ? etfFeeOf(amount) : buyFeeOf(amount);
     final cost = amount + fee; // 실제로 빠지는 돈
 
     // 잔액·한도 검사와 기록을 한 트랜잭션으로 묶는다. 버튼을 연타해도
@@ -1775,7 +1782,7 @@ class AppDatabase extends _$AppDatabase {
 
       if (cost > balance) {
         return '저축 포인트가 모자라요. '
-            '($shares주 $amount원 + 수수료 $fee원 = ${formatWonPlain(cost)}, '
+            '(${etf ? piecesLabel(shares) : '$shares주'} $amount원 + 수수료 $fee원 = ${formatWonPlain(cost)}, '
             '쓸 수 있는 돈 ${formatWonPlain(balance)})';
       }
       if (invested + cost > cap) {
@@ -1785,8 +1792,20 @@ class AppDatabase extends _$AppDatabase {
       }
 
       final now = DateTime.now();
+      final id = const Uuid().v4();
+      if (reason != null) {
+        await into(heartNotes).insert(HeartNotesCompanion.insert(
+          id: 'iv_$id',
+          childId: child.id,
+          author: by,
+          kind: 'invest',
+          message: reason,
+          date: now,
+          updatedAt: Value(now),
+        ));
+      }
       await upsertInvestTrade(InvestTradesCompanion.insert(
-        id: const Uuid().v4(),
+        id: id,
         childId: child.id,
         indexKey: indexKey,
         label: label,
@@ -1815,7 +1834,10 @@ class AppDatabase extends _$AppDatabase {
   }) async {
     if (shares <= 0) return null;
     if (indexValue <= 0) return null;
-    final price = sharePriceOf(holding.indexKey, indexValue);
+    final etf = isEtfKey(holding.indexKey);
+    final price = etf
+        ? (indexValue / kPieces).round().clamp(1, 1 << 31)
+        : sharePriceOf(holding.indexKey, indexValue);
     if (price <= 0) return null;
 
     return transaction(() async {
@@ -1832,6 +1854,7 @@ class AppDatabase extends _$AppDatabase {
         holding: holdingNow,
         sellShares: shares,
         pricePerShare: price,
+        indexValue: indexValue,
       );
       if (quote.shares <= 0) return null;
 
@@ -1861,8 +1884,9 @@ class AppDatabase extends _$AppDatabase {
           flow: diff > 0 ? 'income' : 'expense',
           category: diff > 0 ? kInvestProfit : kInvestLoss,
           amount: diff.abs(),
-          // 지수가 아니라 "우리가 만든 ETF"를 판 것이므로 내역에도 그렇게 남긴다.
-          memo: Value('모의투자 아빠표 ${holdingNow.label} ETF ${quote.shares}주 '
+          // 옛 거래는 지수로 "우리가 만든 ETF"라서 이름을 다르게 남긴다.
+          memo: Value('모의투자 '
+              '${etf ? '${holdingNow.label} ${piecesLabel(quote.shares)}' : '아빠표 ${holdingNow.label} ETF ${quote.shares}주'} '
               '${diff > 0 ? '수익' : '손실'} (수수료 ${quote.fee}원 포함)'),
           editedBy: Value(editedBy),
           updatedAt: Value(now),

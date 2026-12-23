@@ -1,3 +1,4 @@
+import '../theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 /// 갤럭시 폴드7(펼치면 넓은 화면) / 플립5(좁은 화면) 대응.
@@ -9,6 +10,9 @@ class ResponsiveScaffold extends StatelessWidget {
   final List<NavigationDestination> destinations;
   final Widget titleWidget;
 
+  /// 제목줄 오른쪽 끝
+  final List<Widget> actions;
+
   const ResponsiveScaffold({
     super.key,
     required this.selectedIndex,
@@ -16,29 +20,42 @@ class ResponsiveScaffold extends StatelessWidget {
     required this.pages,
     required this.destinations,
     required this.titleWidget,
+    this.actions = const [],
   });
 
   @override
   Widget build(BuildContext context) {
+    return MoneySurface(child: Builder(builder: _layout));
+  }
+
+  Widget _layout(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 600;
+    final appBar = AppBar(
+      centerTitle: true,
+      title: titleWidget,
+      actions: actions,
+    );
     final body = IndexedStack(index: selectedIndex, children: pages);
 
     if (isWide) {
       return Scaffold(
-        appBar: AppBar(title: titleWidget),
+        appBar: appBar,
         body: Row(
           children: [
             NavigationRail(
+              scrollable: true,
               selectedIndex: selectedIndex,
               onDestinationSelected: onSelect,
               labelType: NavigationRailLabelType.all,
               destinations: destinations
-                  .map((d) => NavigationRailDestination(
-                        icon: d.icon,
-                        selectedIcon: d.selectedIcon,
-                        label: Text(d.label),
-                      ))
+                  .map(
+                    (d) => NavigationRailDestination(
+                      icon: d.icon,
+                      selectedIcon: d.selectedIcon,
+                      label: Text(d.label),
+                    ),
+                  )
                   .toList(),
             ),
             const VerticalDivider(width: 1),
@@ -49,7 +66,7 @@ class ResponsiveScaffold extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: titleWidget),
+      appBar: appBar,
       body: body,
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,

@@ -212,8 +212,11 @@ class _WishRequest extends ConsumerWidget {
 
 /// 부모 화면 제목 + 아이 고르기(하트 모드를 켠 아이가 둘 이상일 때만)
 class HeartParentHeader extends ConsumerWidget {
-  const HeartParentHeader({super.key, required this.title, required this.child});
+  const HeartParentHeader({super.key, required this.title, required this.child, this.note});
   final String title;
+
+  /// 제목 옆 작은 설명
+  final String? note;
   final Child child;
 
   @override
@@ -226,6 +229,7 @@ class HeartParentHeader extends ConsumerWidget {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(title, style: lifeText(AppText.numMd, weight: FontWeight.w900)),
+        if (note != null) Text(note!, style: lifeText(AppText.body, color: LifeColors.sub)),
         if (kids.length > 1)
           for (final k in kids)
             ChoiceChip(
@@ -238,7 +242,7 @@ class HeartParentHeader extends ConsumerWidget {
   }
 }
 
-/// 하루 기록 한 장: 해낸 일을 누르면 그 일로 칭찬 카드를 쓴다.
+/// 하루 기록 한 장: 안 한 일과 한 일을 나눠 모두 보여 준다. 한 일을 누르면 그 일로 칭찬 카드를 쓴다.
 class _DayRecord extends ConsumerWidget {
   const _DayRecord({required this.childId, required this.date, required this.label});
   final String childId;
@@ -252,8 +256,15 @@ class _DayRecord extends ConsumerWidget {
     final target = HeartService.dayId(childId, date);
     final seen = ref.watch(seenProvider(childId))[target];
     final done = day.tasks.where((t) => day.done.contains(t.id)).toList();
+    final left = day.rest
+        ? const <DayTask>[]
+        : day.tasks.where((t) => !day.done.contains(t.id)).toList();
     final dids = ref.watch(didsProvider(childId)).where((n) => dayOf(n.date) == date).toList();
     final sub = lifeText(AppText.body, color: LifeColors.sub);
+    void praise(String what, int? power) => openHeartPage(
+      context,
+      PraisePage(childId: childId, about: '$label · $what', power: power, replyTo: target),
+    );
     return LifeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -268,9 +279,9 @@ class _DayRecord extends ConsumerWidget {
                   child: Text(
                     day.rest
                         ? '쉬는 날'
-                        : day.basics.isEmpty
+                        : day.tasks.isEmpty
                         ? ''
-                        : '기본 ${day.doneIn(day.basics)} / ${day.basics.length}',
+                        : '${day.tasks.length}개 중 ${done.length}개 했어요',
                     style: sub,
                   ),
                 ),
@@ -280,47 +291,36 @@ class _DayRecord extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: AppGap.sm),
-          if (done.isEmpty && dids.isEmpty)
-            Text(day.rest ? '푹 쉬었어요.' : '체크한 일이 없어요.', style: sub)
-          else ...[
-            Wrap(
-              spacing: AppGap.snug,
-              children: [
-                for (final t in done)
-                  ActionChip(
-                    avatar: PixelIcon(taskIcon(t.title, power: t.power), size: 18),
-                    label: Text(t.title),
-                    backgroundColor: LifeColors.fog,
-                    side: BorderSide.none,
-                    onPressed: () => openHeartPage(
-                      context,
-                      PraisePage(
-                        childId: childId,
-                        about: '$label · ${t.title}',
-                        power: t.power,
-                        replyTo: target,
-                      ),
-                    ),
-                  ),
-                // 정해 둔 할 일 말고 아이가 따로 적은 일. 칭찬할 거리가 가장 많은 곳이라 색을 준다.
-                for (final n in dids)
-                  ActionChip(
-                    avatar: PixelIcon(HeartPower.of(n.power)?.icon ?? 'day_record', size: 18),
-                    label: Text(n.message),
-                    backgroundColor: LifeColors.warm,
-                    side: BorderSide.none,
-                    onPressed: () => openHeartPage(
-                      context,
-                      PraisePage(
-                        childId: childId,
-                        about: '$label · ${n.message}',
-                        power: n.power,
-                        replyTo: target,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+          if (left.isNotEmpty) ...[
+            _head(label == '오늘' ? '아직 안 한 일' : '안 한 일', left.length),
+            _grid([
+              for (final t in left) _item(taskIcon(t.title, power: t.power), t.title, done: false),
+            ]),
+          ],
+          if (done.isEmpty && dids.isEmpty) ...[
+            if (left.isEmpty) Text(day.rest ? '푹 쉬었어요.' : '정해 둔 할 일이 없어요.', style: sub),
+          ] else ...[
+            if (left.isNotEmpty) const SizedBox(height: AppGap.md),
+            _head('한 일', done.length + dids.length),
+            _grid([
+              for (final t in done)
+                _item(
+                  taskIcon(t.title, power: t.power),
+                  t.title,
+                  done: true,
+                  onTap: () => praise(t.title, t.power),
+                ),
+              // 정해 둔 할 일 말고 아이가 따로 적은 일. 칭찬할 거리가 가장 많은 곳이라 색을 준다.
+              for (final n in dids)
+                _item(
+                  HeartPower.of(n.power)?.icon ?? 'day_record',
+                  n.message,
+                  done: true,
+                  color: LifeColors.warm,
+                  onTap: () => praise(n.message, n.power),
+                ),
+            ]),
+            const SizedBox(height: AppGap.sm),
             Row(
               children: [
                 Expanded(child: Text('누르면 그 일로 칭찬 카드를 써요', style: sub)),
@@ -345,6 +345,65 @@ class _DayRecord extends ConsumerWidget {
       ),
     );
   }
+
+  Widget _head(String title, int count) => Padding(
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      '$title $count',
+      style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+    ),
+  );
+
+  /// 둘씩 나란히
+  Widget _grid(List<Widget> items) => Column(
+    children: [
+      for (var i = 0; i < items.length; i += 2) ...[
+        if (i > 0) const SizedBox(height: AppGap.snug),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(child: items[i]),
+              const SizedBox(width: AppGap.snug),
+              Expanded(child: i + 1 < items.length ? items[i + 1] : const SizedBox.shrink()),
+            ],
+          ),
+        ),
+      ],
+    ],
+  );
+
+  Widget _item(
+    String icon,
+    String title, {
+    required bool done,
+    Color color = LifeColors.fog,
+    VoidCallback? onTap,
+  }) => Semantics(
+    checked: done,
+    child: LifeCard(
+      color: color,
+      radius: AppRadius.md,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+      onTap: onTap,
+      child: Row(
+        children: [
+          PixelIcon(icon, size: PixelSize.sm),
+          const SizedBox(width: AppGap.snug),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: lifeText(AppText.body, weight: FontWeight.w700, height: 1.3),
+            ),
+          ),
+          const SizedBox(width: AppGap.xs),
+          TickMark(done),
+        ],
+      ),
+    ),
+  );
 }
 
 /// 답을 기다리는 이야기·자랑·제안 하나

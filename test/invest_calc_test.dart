@@ -17,6 +17,7 @@ void main() {
     shares: shares,
     pricePerShare: price,
     fee: fee ?? buyFeeOf(shares * price),
+    indexValue: 0,
     at: at ?? DateTime(2026, 1, 1),
   );
 
@@ -34,6 +35,7 @@ void main() {
     shares: shares,
     pricePerShare: price,
     fee: fee ?? sellFeeOf(shares * price),
+    indexValue: 0,
     at: at ?? DateTime(2026, 1, 2),
   );
 

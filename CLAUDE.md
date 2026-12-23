@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.35.1+58** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.36.0+60** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
   APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
@@ -14,8 +14,9 @@
   시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식 v1.34.1은 시험판 폰에서도 업데이트를 확인할 수 있다.
   - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[Heart | Money]` 스위치가 나온다.
   - 원칙: **할 일은 기록만, 하트는 부모의 칭찬 카드로만** 생긴다(`HeartService.praise`).
-    마음 헤아리기·도전하기·사이좋게는 체크하지 않고 이야기·칭찬 수만 보여 준다.
-    부모가 이 셋에 할 일을 넣으면 아이에게는 체크 칸 대신 '해 봤어'(이야기 쓰기)로 나온다.
+    마음·도전 할 일도 다른 할 일처럼 한 번 눌러 체크한다. 이야기는 체크한 뒤 남기고 싶을 때만 쓴다.
+  - 부모 탭은 칭찬하기 / 아이 기록 / 할 일·소원 / 가족회의. '아이 기록'은 아이 화면을 **보기만** 한다(체크·쓰기 없음).
+    칭찬하기의 오늘·어제 카드에는 한 일과 아직 안 한 일이 모두 나온다. Heart|Money 단추와 얼굴은 두 모드에서 같은 자리다.
   - **스티커 도감**(`data/stickers.dart`, `sticker_screen.dart`): 이야기를 남길 때마다 정해진 순서로 하나씩 열린다.
     저장하지 않고 이야기 수에서 센다(하루 3개까지). 하트와 이어 주지 않고, '연속 ○일'도 세지 않는다.
     순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것.
@@ -41,6 +42,7 @@
     enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것. 용돈 마스코트(`widgets/money_mascot.dart`)는 블록 탐험가 SVG 10장(`assets/mascot/`).
   - **스킨**(`services/skin_package.dart`, `providers/skin_provider.dart`, `screens/skin_screen.dart`): 주인이 넣고 싶은 그림은 앱이 아니라 스킨 zip으로 각 폰에 넣는다.
     zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀌고, 없는 등급은 이모지다.
+    적용했던 스킨은 `skins/` 아래 폴더로 모두 남아 다시 고를 수 있다(이름이 같으면 새 것으로 바꾼다).
     이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰은 부모 암호가 있어야 바꾸거나 보낼 수 있다.
     카톡 등에서 zip을 열면 `SkinOpenActivity.kt`가 캐시에 복사하고 앱을 부르며, `SkinInbox`가 미리보기를 연다.
     ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).
@@ -195,6 +197,8 @@ Set-Location "C:\dev\son_allowance_app"
 - 테마: `lib/theme/app_theme.dart` — 파스텔 + Noto Sans KR, `AppPalette` ThemeExtension
   (income/expense/savings/special/allowance + tags 팔레트). 카테고리 색은 원 등분 방식으로 배정.
 
+용돈 화면(v1.36.0~)은 `MoneySurface`가 배경과 색을 정한다. 새로 띄우는 용돈 화면도 `MoneySurface(child: Scaffold(...))`로 감쌀 것.
+
 ### 디자인 토큰 (v1.25.0~) ⚠️ 새 화면 만들 때 반드시 지킬 것
 숫자를 직접 쓰지 말고 `lib/theme/app_theme.dart`의 토큰을 쓴다. 전에는 fontSize가 34가지,
 라운드가 12가지로 흩어져 있어서 같은 뜻의 글씨가 화면마다 12 / 12.5 / 13으로 달랐다
@@ -273,15 +277,18 @@ InvestTrades**.
   - COFIX는 ECOS에 없어 **은행연합회 페이지 파싱**(키 불필요). 헤더/meta 인코딩이 어긋나 있어
     latin1 디코딩 + ASCII 전용 정규식으로 파싱. 대출 기능 만들 때 재사용 예정.
 
-### 모의 투자 (주식 탭) — v1.27.0에서 주 단위로 전면 교체
-- 저축 포인트로 세계 지수 7개(코스피/코스닥/나스닥/인도/중국/베트남/유럽)에 투자 연습.
-- **주 단위 거래**: 1주 가격 = 지수 × 배수. 정수 주만 거래. 같은 지수는 이동평균법으로
-  평단가 하나에 합쳐지고, 부분 매도가 된다. InvestTrades에 매수/매도 한 건씩 쌓고
-  `computeHoldings`가 접어서 보유 상태를 만든다(보유 테이블 없음 — 원장이 진실).
-- **수수료**: 매수 0.015% / 매도 0.215%, 최소 30원. 평단가에 매수 수수료 포함.
-- 한도(총 저축의 N%)는 **추가 매수만** 막는다. 지수가 올라 평가액이 한도를 넘어도 강제청산 없음.
-- 매도 확정 손익만 `투자수익`/`투자손실` 거래로 남는다(평가손익은 기록하지 않음).
-- 계산 `lib/services/invest_calc.dart` · 테스트 `test/invest_calc_test.dart`, `test/invest_test.dart`.
+### 모의 투자 (주식 탭) — v1.36.0에서 진짜 ETF로 교체
+- 국내 상장 **ETF 19개**(나라 9, 산업 10)를 실제 가격으로 사고판다. 목록·설명·뉴스 찾는 말·회사는 `lib/data/etf_themes.dart`.
+  **id는 거래 기록의 `etf_{id}`라 바꾸지 말 것.** 시세 한 번에 묻는 수가 20개까지다.
+- 시세·회사·뉴스는 `lib/services/etf_market.dart`(야후 spark, Google 뉴스 RSS. 키 없음). 가격을 못 받으면 저장해 둔 값을 보여 주되 **사고팔기를 막는다**.
+  가격을 모를 때 손익을 0으로 보여 주지 말 것. 장이 닫힌 시간에는 마지막 가격으로 연습한다(진짜와 다른 점).
+- **ETF 거래의 `InvestTrades`**: `shares` = 1/1000주 조각 수(`kPieces`), `indexValue` = 진짜 1주 가격, `pricePerShare` = 조각 하나의 반올림 값(옛 버전 폰용).
+  금액은 꼭 `tradeAmount`로 센다. 수수료 0.015%(최소 1원), 국내 ETF라 팔 때 거래세가 없다.
+- 살 때 고른 까닭은 `HeartNotes` kind `'invest'`, id `iv_{거래 id}`. 팔 때 다시 보여 준다.
+- 옛 지수 보유(`isEtfKey`가 거짓)는 그대로 두고 **팔기만** 된다(`invest_detail_screen.dart`). 위 v1.27.0의 1주 = 지수×배수 규칙은 이것에만 쓴다.
+- 한도(총 저축의 N%)는 추가 매수만 막는다. 매도 확정 손익만 `투자수익`/`투자손실`로 남는다.
+- 무엇을 사라고 권하는 말은 넣지 않는다. 투자 화면은 부모와 아이가 같이 보므로 해요체다.
+- 화면 `invest_screen`(주식 탭) → `etf_detail_screen`, `etf_flow_screen`. 테스트 `test/etf_test.dart`, 옛 방식은 `invest_calc_test`·`invest_test`.
 
 ### 티어(등급)
 - Tiers 테이블: kind='savings'(누적 저축액, 마인크래프트 테마 27단계) / 'weekly'(주간 저축률).

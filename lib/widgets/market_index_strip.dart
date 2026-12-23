@@ -31,19 +31,35 @@ class MarketIndexStrip extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Icon(Icons.trending_up, size: 17, color: textSecondary),
                 const SizedBox(width: AppGap.snug),
-                Text('오늘의 지수',
-                    style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(
+                  '오늘의 지수',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
                 const SizedBox(width: AppGap.snug),
                 // 등락률이 "하루치"임을 분명히 (1개월 등과 헷갈리지 않게)
-                Text('어제 대비',
-                    style: TextStyle(fontSize: AppText.caption, color: textSecondary)),
-                const Spacer(),
-                Text(DateFormat('M월 d일').format(DateTime.now()),
-                    style: TextStyle(fontSize: AppText.caption, color: textSecondary)),
+                Text(
+                  '어제 대비',
+                  style: TextStyle(
+                    fontSize: AppText.caption,
+                    color: textSecondary,
+                  ),
+                ),
+
+                Text(
+                  DateFormat('M월 d일').format(DateTime.now()),
+                  style: TextStyle(
+                    fontSize: AppText.caption,
+                    color: textSecondary,
+                  ),
+                ),
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   iconSize: 18,
@@ -59,20 +75,32 @@ class MarketIndexStrip extends ConsumerWidget {
               loading: () => const SizedBox(
                 height: 44,
                 child: Center(
-                    child: SizedBox(
-                        width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
               ),
-              error: (_, __) => _message('지수를 불러오지 못했어요. 새로고침을 눌러보세요.', textSecondary),
+              error: (_, __) =>
+                  _message('지수를 불러오지 못했어요. 새로고침을 눌러보세요.', textSecondary),
               data: (indices) {
                 if (indices.isEmpty) {
-                  return _message('지수를 불러오지 못했어요. 잠시 후 새로고침해 주세요.', textSecondary);
+                  return _message(
+                    '지수를 불러오지 못했어요. 잠시 후 새로고침해 주세요.',
+                    textSecondary,
+                  );
                 }
                 return IntrinsicHeight(
                   child: Row(
                     children: [
                       for (var i = 0; i < indices.length; i++) ...[
                         if (i > 0)
-                          VerticalDivider(width: 1, thickness: 1, color: border),
+                          VerticalDivider(
+                            width: 1,
+                            thickness: 1,
+                            color: border,
+                          ),
                         Expanded(child: _IndexCell(index: indices[i])),
                       ],
                     ],
@@ -87,9 +115,12 @@ class MarketIndexStrip extends ConsumerWidget {
   }
 
   Widget _message(String text, Color color) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-        child: Text(text, style: TextStyle(fontSize: AppText.label, color: color)),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+    child: Text(
+      text,
+      style: TextStyle(fontSize: AppText.label, color: color),
+    ),
+  );
 }
 
 class _IndexCell extends StatelessWidget {
@@ -102,13 +133,13 @@ class _IndexCell extends StatelessWidget {
     final color = index.isUp
         ? _upColor
         : index.isDown
-            ? _downColor
-            : theme.colorScheme.onSurfaceVariant;
+        ? _downColor
+        : theme.colorScheme.onSurfaceVariant;
     final arrow = index.isUp
         ? '▲'
         : index.isDown
-            ? '▼'
-            : '–';
+        ? '▼'
+        : '–';
     final sign = index.change > 0 ? '+' : '';
     // 칸마다 숫자 길이가 달라(2,845 vs 18,502) FittedBox 축소율이 달라지면
     // 줄 높이가 어긋나 글자가 아래로 밀린 것처럼 보인다. 줄 높이를 고정해 맞춘다.
@@ -120,13 +151,16 @@ class _IndexCell extends StatelessWidget {
         SizedBox(
           height: 16,
           child: Center(
-            child: Text(index.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: AppText.caption,
-                    height: 1.0,
-                    color: theme.colorScheme.onSurfaceVariant)),
+            child: Text(
+              index.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: AppText.caption,
+                height: 1.0,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AppGap.xs),
@@ -135,13 +169,16 @@ class _IndexCell extends StatelessWidget {
           child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(_indexFormat.format(index.value),
-                  maxLines: 1,
-                  style: const TextStyle(
-                      fontSize: AppText.title,
-                      height: 1.0,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.5)),
+              child: Text(
+                _indexFormat.format(index.value),
+                maxLines: 1,
+                style: const TextStyle(
+                  fontSize: AppText.title,
+                  height: 1.0,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.5,
+                ),
+              ),
             ),
           ),
         ),
@@ -151,13 +188,16 @@ class _IndexCell extends StatelessWidget {
           child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text('$arrow $sign${index.changePercent.toStringAsFixed(2)}%',
-                  maxLines: 1,
-                  style: TextStyle(
-                      fontSize: AppText.caption,
-                      height: 1.0,
-                      color: color,
-                      fontWeight: FontWeight.w600)),
+              child: Text(
+                '$arrow $sign${index.changePercent.toStringAsFixed(2)}%',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: AppText.caption,
+                  height: 1.0,
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
         ),

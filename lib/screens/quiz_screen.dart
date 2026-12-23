@@ -60,12 +60,19 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     _countdown = 0;
   }
 
-  Future<void> _record(QuizQuestion q,
-      {required bool correct, required bool firstTry, required int reward, required int picked}) async {
+  Future<void> _record(
+    QuizQuestion q, {
+    required bool correct,
+    required bool firstTry,
+    required int reward,
+    required int picked,
+  }) async {
     _answeredHere.add(q.id);
     setState(() => _saving = true);
     try {
-      await ref.read(databaseProvider).recordQuizAnswer(
+      await ref
+          .read(databaseProvider)
+          .recordQuizAnswer(
             childId: widget.child.id,
             questionId: q.id,
             correct: correct,
@@ -105,7 +112,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         _reward = reward;
         _phase = _Phase.correct;
       });
-      await _record(q, correct: true, firstTry: firstTry, reward: reward, picked: originalIndex);
+      await _record(
+        q,
+        correct: true,
+        firstTry: firstTry,
+        reward: reward,
+        picked: originalIndex,
+      );
       return;
     }
 
@@ -123,7 +136,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         _reward = 0;
         _phase = _Phase.failed;
       });
-      await _record(q, correct: false, firstTry: false, reward: 0, picked: originalIndex);
+      await _record(
+        q,
+        correct: false,
+        firstTry: false,
+        reward: 0,
+        picked: originalIndex,
+      );
     }
   }
 
@@ -147,27 +166,30 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
   @override
   Widget build(BuildContext context) {
     final stateAsync = ref.watch(quizStateProvider(widget.child.id));
-    return Scaffold(
-      appBar: AppBar(title: const Text('도전! 경제왕 Quiz')),
-      body: stateAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('오류: $e')),
-        data: (state) {
-          // 방금 푼 문제는 "다음 문제"/"결과 보기"를 누를 때까지 그대로 보여준다.
-          final shown = _shown;
-          if (shown != null && (_phase == _Phase.correct || _phase == _Phase.failed)) {
-            return _buildQuestion(context, state, shown);
-          }
-          if (state.weekDone) return _WeekDoneView(state: state);
-          final q = state.current;
-          if (q == null) return const _BankEmptyView();
-          if (_answeredHere.contains(q.id)) {
-            // 방금 기록한 문제가 아직 목록에 남아 있음 — 스트림이 따라올 때까지 잠깐 기다린다.
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (shown?.id != q.id) _resetFor(q, state);
-          return _buildQuestion(context, state, q);
-        },
+    return MoneySurface(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('도전! 경제왕 Quiz')),
+        body: stateAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (e, _) => Center(child: Text('오류: $e')),
+          data: (state) {
+            // 방금 푼 문제는 "다음 문제"/"결과 보기"를 누를 때까지 그대로 보여준다.
+            final shown = _shown;
+            if (shown != null &&
+                (_phase == _Phase.correct || _phase == _Phase.failed)) {
+              return _buildQuestion(context, state, shown);
+            }
+            if (state.weekDone) return _WeekDoneView(state: state);
+            final q = state.current;
+            if (q == null) return const _BankEmptyView();
+            if (_answeredHere.contains(q.id)) {
+              // 방금 기록한 문제가 아직 목록에 남아 있음 — 스트림이 따라올 때까지 잠깐 기다린다.
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (shown?.id != q.id) _resetFor(q, state);
+            return _buildQuestion(context, state, q);
+          },
+        ),
       ),
     );
   }
@@ -192,8 +214,8 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                     color: i < done
                         ? palette.income.fg
                         : (i == done
-                            ? palette.income.bg
-                            : theme.colorScheme.surfaceContainerHighest),
+                              ? palette.income.bg
+                              : theme.colorScheme.surfaceContainerHighest),
                     borderRadius: BorderRadius.circular(AppRadius.xs),
                   ),
                 ),
@@ -203,17 +225,30 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           ],
         ),
         const SizedBox(height: AppGap.sm),
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: AppGap.sm,
+          runSpacing: AppGap.xs,
           children: [
             TagChip(label: q.topic),
-            const Spacer(),
-            Text('$_number / $kQuizPerWeek 문제',
-                style: TextStyle(fontSize: AppText.label, color: theme.colorScheme.onSurfaceVariant)),
+            Text(
+              '$_number / $kQuizPerWeek 문제',
+              style: TextStyle(
+                fontSize: AppText.label,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
         const SizedBox(height: AppGap.lg),
-        Text(q.question,
-            style: const TextStyle(fontSize: AppText.heading, fontWeight: FontWeight.w800, height: 1.4)),
+        Text(
+          q.question,
+          style: const TextStyle(
+            fontSize: AppText.heading,
+            fontWeight: FontWeight.w800,
+            height: 1.4,
+          ),
+        ),
         const SizedBox(height: AppGap.xl),
 
         if (showingOptions)
@@ -235,19 +270,27 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             width: double.infinity,
             child: FilledButton(
               onPressed: _countdown > 0 ? null : () => _goRetry(q),
-              child: Text(_countdown > 0
-                  ? '해설을 읽어보세요 ($_countdown)'
-                  : '이해했어요! 다시 풀기 (맞히면 ${formatWon(quizHalfReward(widget.child.quizReward))})'),
+              child: Text(
+                _countdown > 0
+                    ? '해설을 읽어보세요 ($_countdown)'
+                    : '이해했어요! 다시 풀기 (맞히면 ${formatWon(quizHalfReward(widget.child.quizReward))})',
+              ),
             ),
           ),
         ],
 
         if (_phase == _Phase.correct) ...[
-          _CorrectCard(reward: _reward, firstTry: _reward == widget.child.quizReward),
+          _CorrectCard(
+            reward: _reward,
+            firstTry: _reward == widget.child.quizReward,
+          ),
           const SizedBox(height: AppGap.md),
           _ExplanationCard(explanation: q.explanation),
           const SizedBox(height: AppGap.lg),
-          _NextButton(last: _number >= kQuizPerWeek, onNext: _saving ? null : _goNext),
+          _NextButton(
+            last: _number >= kQuizPerWeek,
+            onNext: _saving ? null : _goNext,
+          ),
         ],
 
         if (_phase == _Phase.failed) ...[
@@ -255,7 +298,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
           const SizedBox(height: AppGap.md),
           _ExplanationCard(explanation: q.explanation),
           const SizedBox(height: AppGap.lg),
-          _NextButton(last: _number >= kQuizPerWeek, onNext: _saving ? null : _goNext),
+          _NextButton(
+            last: _number >= kQuizPerWeek,
+            onNext: _saving ? null : _goNext,
+          ),
         ],
       ],
     );
@@ -281,7 +327,13 @@ class _OptionButton extends StatelessWidget {
           border: Border.all(color: theme.dividerColor, width: 1.4),
           borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
-        child: Text(text, style: const TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w600)),
+        child: Text(
+          text,
+          style: const TextStyle(
+            fontSize: AppText.title,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }
@@ -296,7 +348,10 @@ class _WrongCard extends StatelessWidget {
     final pair = appPalette(context).expense;
     return Container(
       padding: const EdgeInsets.all(AppGap.lg),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Row(
         children: [
           const Text('🤔', style: TextStyle(fontSize: AppText.numXl)),
@@ -305,12 +360,23 @@ class _WrongCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('아쉬워요!',
-                    style: TextStyle(
-                        color: pair.fg, fontSize: AppText.titleLg, fontWeight: FontWeight.w800)),
+                Text(
+                  '아쉬워요!',
+                  style: TextStyle(
+                    color: pair.fg,
+                    fontSize: AppText.titleLg,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(height: AppGap.xxs),
-                Text('아래 설명을 읽고 다시 풀어보면 절반을 받을 수 있어요.',
-                    style: TextStyle(color: pair.fg, fontSize: AppText.body, height: 1.4)),
+                Text(
+                  '아래 설명을 읽고 다시 풀어보면 절반을 받을 수 있어요.',
+                  style: TextStyle(
+                    color: pair.fg,
+                    fontSize: AppText.body,
+                    height: 1.4,
+                  ),
+                ),
               ],
             ),
           ),
@@ -329,7 +395,10 @@ class _ExplanationCard extends StatelessWidget {
     final pair = appPalette(context).allowance;
     return Container(
       padding: const EdgeInsets.all(AppGap.lg),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -337,14 +406,25 @@ class _ExplanationCard extends StatelessWidget {
             children: [
               const Text('💡', style: TextStyle(fontSize: AppText.heading)),
               const SizedBox(width: AppGap.snug),
-              Text('알아두기',
-                  style:
-                      TextStyle(color: pair.fg, fontSize: AppText.bodyLg, fontWeight: FontWeight.w800)),
+              Text(
+                '알아두기',
+                style: TextStyle(
+                  color: pair.fg,
+                  fontSize: AppText.bodyLg,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: AppGap.sm),
-          Text(explanation,
-              style: TextStyle(color: pair.fg, fontSize: AppText.bodyLg, height: 1.55)),
+          Text(
+            explanation,
+            style: TextStyle(
+              color: pair.fg,
+              fontSize: AppText.bodyLg,
+              height: 1.55,
+            ),
+          ),
         ],
       ),
     );
@@ -363,23 +443,40 @@ class _CorrectCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppGap.xl),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Column(
         children: [
-          MoneyMascot(firstTry ? MascotPose.cheer : MascotPose.normal, height: 76),
+          MoneyMascot(
+            firstTry ? MascotPose.cheer : MascotPose.normal,
+            height: 76,
+          ),
           const SizedBox(height: AppGap.snug),
-          Text(firstTry ? '정답이에요!' : '다시 풀어서 맞췄어요!',
-              style:
-                  TextStyle(color: pair.fg, fontSize: AppText.numSm, fontWeight: FontWeight.w900)),
+          Text(
+            firstTry ? '정답이에요!' : '다시 풀어서 맞췄어요!',
+            style: TextStyle(
+              color: pair.fg,
+              fontSize: AppText.numSm,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
           const SizedBox(height: AppGap.sm),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-                color: pair.fg.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(AppRadius.xl)),
-            child: Text('+${formatWon(reward)} 저금통에 쏙!',
-                style: TextStyle(
-                    color: pair.fg, fontSize: AppText.title, fontWeight: FontWeight.w900)),
+              color: pair.fg.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(AppRadius.xl),
+            ),
+            child: Text(
+              '+${formatWon(reward)} 저금통에 쏙!',
+              style: TextStyle(
+                color: pair.fg,
+                fontSize: AppText.title,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
           ),
           const SizedBox(height: AppGap.cozy),
           Text(
@@ -387,7 +484,11 @@ class _CorrectCard extends StatelessWidget {
                 ? '경제 지식이 쑥쑥 자라고 있어요. 이 돈도 이자를 받아요!'
                 : '틀려도 배우면 그게 진짜 실력이에요. 잘했어요!',
             textAlign: TextAlign.center,
-            style: TextStyle(color: pair.fg, fontSize: AppText.body, height: 1.45),
+            style: TextStyle(
+              color: pair.fg,
+              fontSize: AppText.body,
+              height: 1.45,
+            ),
           ),
         ],
       ),
@@ -405,18 +506,33 @@ class _AnswerRevealCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(AppGap.lg),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Column(
         children: [
           const MoneyMascot(MascotPose.study, height: 100),
           const SizedBox(height: AppGap.snug),
-          Text('정답은 "$answer" 였어요',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: pair.fg, fontSize: AppText.titleLg, fontWeight: FontWeight.w800)),
+          Text(
+            '정답은 "$answer" 였어요',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: pair.fg,
+              fontSize: AppText.titleLg,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
           const SizedBox(height: AppGap.snug),
-          Text('괜찮아요! 오늘 하나 배웠으니 다음엔 맞출 수 있어요.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: pair.fg, fontSize: AppText.body, height: 1.4)),
+          Text(
+            '괜찮아요! 오늘 하나 배웠으니 다음엔 맞출 수 있어요.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: pair.fg,
+              fontSize: AppText.body,
+              height: 1.4,
+            ),
+          ),
         ],
       ),
     );
@@ -454,25 +570,46 @@ class _WeekDoneView extends StatelessWidget {
       children: [
         Container(
           padding: const EdgeInsets.all(AppGap.xxl),
-          decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.xl)),
+          decoration: BoxDecoration(
+            color: pair.bg,
+            borderRadius: BorderRadius.circular(AppRadius.xl),
+          ),
           child: Column(
             children: [
               const MoneyMascot(MascotPose.cheer, height: 140),
               const SizedBox(height: AppGap.sm),
-              Text('이번 주 퀴즈 끝!',
-                  style: TextStyle(
-                      color: pair.fg, fontSize: AppText.numMd, fontWeight: FontWeight.w900)),
+              Text(
+                '이번 주 퀴즈 끝!',
+                style: TextStyle(
+                  color: pair.fg,
+                  fontSize: AppText.numMd,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
               const SizedBox(height: AppGap.cozy),
-              Text('$kQuizPerWeek문제 중 ${state.correctThisWeek}문제 정답',
-                  style: TextStyle(color: pair.fg, fontSize: AppText.title)),
+              Text(
+                '$kQuizPerWeek문제 중 ${state.correctThisWeek}문제 정답',
+                style: TextStyle(color: pair.fg, fontSize: AppText.title),
+              ),
               const SizedBox(height: AppGap.xs),
-              Text('이번 주에 모은 돈 ${formatWon(state.earnedThisWeek)}',
-                  style: TextStyle(
-                      color: pair.fg, fontSize: AppText.heading, fontWeight: FontWeight.w900)),
+              Text(
+                '이번 주에 모은 돈 ${formatWon(state.earnedThisWeek)}',
+                style: TextStyle(
+                  color: pair.fg,
+                  fontSize: AppText.heading,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
               const SizedBox(height: AppGap.md),
-              Text('다음 주 월요일에 새 문제가 열려요!',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: pair.fg, fontSize: AppText.body, height: 1.4)),
+              Text(
+                '다음 주 월요일에 새 문제가 열려요!',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: pair.fg,
+                  fontSize: AppText.body,
+                  height: 1.4,
+                ),
+              ),
             ],
           ),
         ),
@@ -481,8 +618,10 @@ class _WeekDoneView extends StatelessWidget {
           child: ListTile(
             leading: const Icon(Icons.savings_outlined),
             title: Text('퀴즈로 모은 돈 ${formatWon(state.totalEarned)}'),
-            subtitle: Text('남은 문제 ${state.remainingInBank}개',
-                style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+            subtitle: Text(
+              '남은 문제 ${state.remainingInBank}개',
+              style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+            ),
           ),
         ),
       ],
@@ -503,12 +642,21 @@ class _BankEmptyView extends StatelessWidget {
           children: [
             const MoneyMascot(MascotPose.sleep, height: 120),
             const SizedBox(height: AppGap.md),
-            const Text('문제를 모두 풀었어요!',
-                style: TextStyle(fontSize: AppText.heading, fontWeight: FontWeight.w800)),
+            const Text(
+              '문제를 모두 풀었어요!',
+              style: TextStyle(
+                fontSize: AppText.heading,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
             const SizedBox(height: AppGap.sm),
-            Text('대단해요. 부모님이 새 문제를 준비해 주실 거예요.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            Text(
+              '대단해요. 부모님이 새 문제를 준비해 주실 거예요.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),
