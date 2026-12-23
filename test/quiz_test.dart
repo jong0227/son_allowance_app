@@ -96,7 +96,9 @@ void main() {
       expect(find.text(q.explanation), findsOneWidget);
       expect(find.text(q.question), findsOneWidget, reason: '답하자마자 다음 문제로 넘어가면 안 된다');
 
+      await tester.scrollUntilVisible(find.text('다음 문제'), 100, scrollable: find.byType(Scrollable).first);
       await tester.ensureVisible(find.text('다음 문제'));
+      await tester.pump();
       await tester.tap(find.text('다음 문제'));
       await tester.pump();
       expect(find.text(q.question), findsNothing);
@@ -116,7 +118,9 @@ void main() {
         await tester.pump();
         expect(find.text('정답이에요!'), findsOneWidget, reason: '${i + 1}번째 문제');
         final next = find.text(i == kQuizPerWeek - 1 ? '결과 보기' : '다음 문제');
+        await tester.scrollUntilVisible(next, 100, scrollable: find.byType(Scrollable).first);
         await tester.ensureVisible(next);
+        await tester.pump();
         await tester.tap(next);
         await tester.pump();
       }

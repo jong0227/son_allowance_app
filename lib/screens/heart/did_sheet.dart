@@ -20,7 +20,18 @@ Future<void> toggleDid(
   DateTime date,
   HeartNote past, {
   bool undo = true,
-}) => toggleDidText(context, ref, childId, date, past.message, past.power, undo: undo);
+}) async {
+  final added = await toggleDidText(
+    context,
+    ref,
+    childId,
+    date,
+    past.message,
+    past.power,
+    undo: undo,
+  );
+  if (added && context.mounted) popDone(context, past.message);
+}
 
 /// 새로 적었으면 true
 Future<bool> toggleDidText(

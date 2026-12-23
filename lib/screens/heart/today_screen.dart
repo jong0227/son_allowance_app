@@ -280,6 +280,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
+  final _cast = FoxCast();
+  static const _hello = ['안녕! 나 불렀어?', '오늘은 뭐 하고 놀았어?', '히히, 간지러워!', '네 이야기도 들려줘!'];
+
+  /// 친구는 카드 위로 고개를 내민다. 친구를 누르면 크게 튀어나온다.
   Widget _greeting(
     FoxFace face,
     String top,
@@ -287,13 +291,14 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     required bool small,
     required VoidCallback onTap,
   }) {
-    return LifeCard(
+    final height = small ? 40.0 : 48.0, big = height + 18;
+    final card = LifeCard(
       color: LifeColors.warm,
       padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
       onTap: onTap,
       child: Row(
         children: [
-          Fox(face, size: small ? 40 : 48),
+          SizedBox(width: big, height: height),
           const SizedBox(width: AppGap.sm),
           Expanded(
             child: Column(
@@ -315,6 +320,24 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
         ],
       ),
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        card,
+        Positioned(
+          left: 6,
+          bottom: 2,
+          child: Semantics(
+            button: true,
+            label: '친구 부르기',
+            child: GestureDetector(
+              onTap: () => popFox(context, _hello, face: face, cast: _cast),
+              child: Fox(face, size: big, cast: _cast),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

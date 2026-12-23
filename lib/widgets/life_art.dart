@@ -7,6 +7,7 @@ import '../data/friends.dart';
 import '../providers/heart_provider.dart';
 import '../providers/skin_provider.dart';
 import '../theme/app_theme.dart';
+import 'character_pop.dart';
 
 /// 픽셀 아이콘(assets/heart/pixel). '게임 물건' 자리에만 쓴다 — 메뉴·버튼은 Phosphor 선 아이콘.
 class PixelIcon extends StatelessWidget {
@@ -46,13 +47,50 @@ class StickerArt extends StatelessWidget {
 /// 하트 친구들의 공통 표정. 기존 화면에서 쓰는 이름을 유지한다.
 enum FoxFace { normal, cheer, encourage, sleepy, thinking }
 
+/// 어느 친구가 나왔는지. 같은 것을 넘기면 다른 자리에서도 같은 친구가 나온다.
+class FoxCast {
+  static final _rotation = CastRotation();
+  final _draw = Random().nextDouble();
+  // 실제로 보여 줄 때 한 번만 뽑는다. 표정이 바뀌어도 같은 친구다.
+  String? _who;
+
+  String pick(List<String> cast) {
+    if (!cast.contains(_who)) _who = _rotation.next(cast);
+    return _who!;
+  }
+}
+
+/// 하트 친구가 크게 튀어나온다. 누를 때마다 표정과 동작이 바뀐다.
+void popFox(
+  BuildContext context,
+  List<String> lines, {
+  FoxFace face = FoxFace.cheer,
+  FoxCast? cast,
+  bool burst = true,
+}) {
+  final who = cast ?? FoxCast();
+  popCharacter(
+    context,
+    lines: lines,
+    burst: burst,
+    figure: (turn, size) => foxFigure(who, turn, size, face),
+  );
+}
+
+Widget foxFigure(FoxCast cast, int turn, double size, [FoxFace first = FoxFace.cheer]) => Fox(
+  turn == 0 ? first : const [FoxFace.normal, FoxFace.cheer, FoxFace.encourage][turn % 3],
+  size: size,
+  cast: cast,
+);
+
 /// 친구 그림. 여우가 기본이고, 켜 둔 동물 친구가 가끔 대신 나온다.
 /// 스킨에 친구가 있으면 여우 대신(또는 여우와 함께) 돌아가며 나온다.
 /// [always]인 영어 일기에는 동물 친구가 끼어들지 않는다.
 class Fox extends ConsumerStatefulWidget {
-  const Fox(this.face, {super.key, this.size = 96, this.always = false});
+  const Fox(this.face, {super.key, this.size = 96, this.always = false, this.cast});
 
   final FoxFace face;
+  final FoxCast? cast;
   final double size;
   final bool always;
 
@@ -66,17 +104,15 @@ class Fox extends ConsumerStatefulWidget {
 }
 
 class _FoxState extends ConsumerState<Fox> {
-  static final _rotation = CastRotation();
-  // 실제로 보여 줄 때 한 번만 뽑는다. 표정이 바뀌어도 같은 친구다.
-  String? _who;
-  final _draw = Random().nextDouble();
+  final _own = FoxCast();
 
   @override
   Widget build(BuildContext context) {
+    final who = widget.cast ?? _own;
     final skin = ref.watch(activeSkinProvider);
     final friends = [...?skin?.info.friends.map((f) => f.key)];
     final onlySkin = friends.isNotEmpty && skin!.info.replace;
-    final animal = widget.always || onlySkin ? null : drawFriend(ref.watch(friendsProvider), _draw);
+    final animal = widget.always || onlySkin ? null : drawFriend(ref.watch(friendsProvider), who._draw);
     final path = animal == null ? Fox.path(widget.face) : Fox.friendPath(animal, widget.face);
     final drawn = SvgPicture.asset(
       path,
@@ -87,10 +123,10 @@ class _FoxState extends ConsumerState<Fox> {
     if (animal != null || friends.isEmpty) return drawn;
 
     final cast = [if (!onlySkin) foxKey, ...friends];
-    if (!cast.contains(_who)) _who = _rotation.next(cast);
-    if (_who == foxKey) return drawn;
+    final key = who.pick(cast);
+    if (key == foxKey) return drawn;
     return SkinImage(
-      skin!.file(skin.info.friendFile(_who!, widget.face.name)),
+      skin!.file(skin.info.friendFile(key, widget.face.name)),
       size: widget.size,
       fallback: drawn,
     );

@@ -26,6 +26,7 @@ import 'package:son_allowance_app/screens/heart/story_screen.dart';
 import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
+import 'package:son_allowance_app/widgets/character_pop.dart';
 import 'package:son_allowance_app/theme/app_theme.dart';
 
 class _FixedToday extends TodayNotifier {
@@ -1023,6 +1024,8 @@ void main() {
     for (final t in titles) {
       await tester.tap(find.text(t));
       await settle(tester);
+      // 마지막은 튀어나오는 친구 대신 축하 창이 뜬다.
+      expect(find.byType(SpeechBubble), t == titles.last ? findsNothing : findsOneWidget);
     }
     expect(await s.mark('k', DateTime.now()), DayMark.full);
     expect(find.text('이번 주 첫 번째!'), findsOneWidget);

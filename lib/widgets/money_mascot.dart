@@ -7,6 +7,7 @@ import '../providers/settings_provider.dart';
 import '../providers/skin_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import 'character_pop.dart';
 import 'life_art.dart';
 import 'ui_kit.dart';
 
@@ -47,6 +48,26 @@ class MoneyMascot extends ConsumerWidget {
         : SkinImage(skin!.file(file), size: height, fallback: drawn);
   }
 }
+
+/// 용돈 캐릭터가 크게 튀어나온다. 누를 때마다 자세와 말이 바뀐다.
+void popMascot(
+  BuildContext context,
+  List<String> lines, {
+  MascotPose pose = MascotPose.cheer,
+  bool burst = true,
+}) => popCharacter(
+  context,
+  lines: lines,
+  burst: burst,
+  figure: (turn, size) => mascotFigure(turn, size, pose),
+);
+
+Widget mascotFigure(int turn, double size, MascotPose first) => MoneyMascot(
+  turn == 0
+      ? first
+      : const [MascotPose.hello, MascotPose.cheer, MascotPose.save, MascotPose.point][turn % 4],
+  height: size,
+);
 
 typedef MascotLine = ({MascotPose pose, String text});
 
@@ -101,14 +122,15 @@ class MascotHello extends ConsumerWidget {
     // 가장 가까운 목표 하나
     final open = goals.where((g) => g.achievedAt == null).toList()
       ..sort((a, b) => a.targetAmount.compareTo(b.targetAmount));
+    final isChild = ref.watch(settingsProvider).isChild;
     final line = mascotLine(
-      isChild: ref.watch(settingsProvider).isChild,
+      isChild: isChild,
       today: ref.watch(todayProvider),
       balance: balance,
       goal: open.firstOrNull,
     );
     final pair = appPalette(context).allowance;
-    return Container(
+    final card = Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).brightness == Brightness.dark
@@ -118,7 +140,7 @@ class MascotHello extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          MoneyMascot(line.pose, height: AppEmoji.lg),
+          const SizedBox(width: 64, height: AppEmoji.lg),
           const SizedBox(width: AppGap.md),
           Expanded(
             child: Text(
@@ -131,6 +153,27 @@ class MascotHello extends ConsumerWidget {
             ),
           ),
         ],
+      ),
+    );
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => popMascot(
+          context,
+          pose: line.pose,
+          burst: false,
+          isChild
+              ? [line.text, '나랑 같이 모아 보자!', '또 불러 줘!', '오늘도 한 칸 전진!']
+              : [line.text, '오늘도 같이 응원할게요!'],
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            card,
+            Positioned(left: 8, bottom: 4, child: MoneyMascot(line.pose, height: 72)),
+          ],
+        ),
       ),
     );
   }

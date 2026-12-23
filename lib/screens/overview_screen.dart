@@ -939,9 +939,12 @@ class _OverviewState extends ConsumerState<OverviewScreen> {
             ),
           ),
           TextButton(
-            onPressed: () => ref
-                .read(settingsProvider.notifier)
-                .setLastCelebratedTierOrder(cur.sortOrder),
+            onPressed: () {
+              popMascot(context, ['${cur.title} 등급 축하해!', '꾸준히 모은 덕분이야!']);
+              ref
+                  .read(settingsProvider.notifier)
+                  .setLastCelebratedTierOrder(cur.sortOrder);
+            },
             child: const Text('확인'),
           ),
         ],
