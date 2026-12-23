@@ -12,7 +12,18 @@ import 'ui_kit.dart';
 
 /// 머니크래프트 마스코트(블록 탐험가). 자세 이름은 assets/mascot/과 스킨 money 폴더의 파일 이름과 같다.
 /// 인사·축하·빈 화면에만, 한 화면에 많아야 하나.
-enum MascotPose { normal, hello, cheer, think, point, save, bill, study, oops, sleep }
+enum MascotPose {
+  normal,
+  hello,
+  cheer,
+  think,
+  point,
+  save,
+  bill,
+  study,
+  oops,
+  sleep,
+}
 
 class MoneyMascot extends ConsumerWidget {
   const MoneyMascot(this.pose, {super.key, this.height = 96});
@@ -31,7 +42,9 @@ class MoneyMascot extends ConsumerWidget {
     );
     final skin = ref.watch(activeSkinProvider);
     final file = skin?.info.moneyFile(pose.name);
-    return file == null ? drawn : SkinImage(skin!.file(file), size: height, fallback: drawn);
+    return file == null
+        ? drawn
+        : SkinImage(skin!.file(file), size: height, fallback: drawn);
   }
 }
 
@@ -55,8 +68,14 @@ MascotLine mascotLine({
   if (goal != null) {
     final left = goal.targetAmount - balance;
     return left <= 0
-        ? (pose: MascotPose.cheer, text: '‘${goal.title}’ 살 돈을 다 모았어! 엄마 아빠와 이야기해 봐.')
-        : (pose: MascotPose.save, text: '‘${goal.title}’까지 ${formatWon(left)} 남았어!');
+        ? (
+            pose: MascotPose.cheer,
+            text: '‘${goal.title}’ 살 돈을 다 모았어! 엄마 아빠와 이야기해 봐.',
+          )
+        : (
+            pose: MascotPose.save,
+            text: '‘${goal.title}’까지 ${formatWon(left)} 남았어!',
+          );
   }
   const lines = [
     (pose: MascotPose.hello, text: '안녕! 오늘 쓴 돈이 있으면 바로 적어 두자.'),
@@ -91,15 +110,24 @@ class MascotHello extends ConsumerWidget {
     final pair = appPalette(context).allowance;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? pair.bg
+            : LifeColors.warm,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Row(
         children: [
-          SizedBox(width: 64, child: MoneyMascot(line.pose, height: 84)),
+          MoneyMascot(line.pose, height: AppEmoji.lg),
           const SizedBox(width: AppGap.md),
           Expanded(
             child: Text(
               line.text,
-              style: TextStyle(fontSize: AppText.title, fontWeight: FontWeight.w800, height: 1.4),
+              style: TextStyle(
+                fontSize: AppText.bodyLg,
+                fontWeight: FontWeight.w800,
+                height: 1.4,
+              ),
             ),
           ),
         ],

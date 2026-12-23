@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
-AppPalette appPalette(BuildContext context) => Theme.of(context).extension<AppPalette>()!;
+AppPalette appPalette(BuildContext context) =>
+    Theme.of(context).extension<AppPalette>()!;
 
 /// 파스텔 배경의 작은 태그(카테고리/증여자 등).
 class TagChip extends StatelessWidget {
@@ -16,14 +17,28 @@ class TagChip extends StatelessWidget {
     final p = pair ?? appPalette(context).tagFor(label);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: p.bg, borderRadius: BorderRadius.circular(AppRadius.sm)),
+      decoration: BoxDecoration(
+        color: p.bg,
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 13, color: p.fg), const SizedBox(width: AppGap.xs)],
-          Text(label,
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: p.fg),
+            const SizedBox(width: AppGap.xs),
+          ],
+          Flexible(
+            child: Text(
+              label,
               style: TextStyle(
-                  color: p.fg, fontSize: AppText.label, fontWeight: FontWeight.w600, letterSpacing: -0.2)),
+                color: p.fg,
+                fontSize: AppText.label,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -0.2,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -39,15 +54,19 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(title,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700)),
+          Expanded(
+            child: Text(
+              title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontSize: AppText.titleLg,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
           if (trailing != null) trailing!,
         ],
       ),
@@ -95,24 +114,34 @@ class MiniBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(text,
+                    Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: AppText.body,
+                        fontWeight: FontWeight.w600,
+                        color: pair.fg,
+                      ),
+                    ),
+                    if (subtext != null)
+                      Text(
+                        subtext!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            fontSize: AppText.body,
-                            fontWeight: FontWeight.w600,
-                            color: pair.fg)),
-                    if (subtext != null)
-                      Text(subtext!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: AppText.caption,
-                              color: pair.fg.withValues(alpha: 0.8))),
+                          fontSize: AppText.caption,
+                          color: pair.fg.withValues(alpha: 0.8),
+                        ),
+                      ),
                   ],
                 ),
               ),
-              Icon(Icons.expand_more, size: 18, color: pair.fg.withValues(alpha: 0.7)),
+              Icon(
+                Icons.expand_more,
+                size: 18,
+                color: pair.fg.withValues(alpha: 0.7),
+              ),
             ],
           ),
         ),
@@ -140,27 +169,56 @@ class StatTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppGap.md),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 18, color: pair.fg),
           const SizedBox(height: AppGap.cozy),
-          Text(label,
-              style: TextStyle(fontSize: AppText.label, fontWeight: FontWeight.w600, color: pair.fg)),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: AppText.label,
+              fontWeight: FontWeight.w600,
+              color: pair.fg,
+            ),
+          ),
           const SizedBox(height: AppGap.xxs),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value,
-                style: TextStyle(
-                    fontSize: AppText.titleLg,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.5,
-                    color: pair.fg)),
+            child: Text(
+              value,
+              style: TextStyle(
+                fontSize: AppText.titleLg,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                color: pair.fg,
+              ),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+class MoneyTitle extends StatelessWidget {
+  const MoneyTitle(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: AppGap.cozy),
+    child: Text(
+      text,
+      style: const TextStyle(
+        fontSize: AppText.numMd,
+        fontWeight: FontWeight.w900,
+        letterSpacing: -0.6,
+      ),
+    ),
+  );
 }

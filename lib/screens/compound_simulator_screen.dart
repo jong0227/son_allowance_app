@@ -16,10 +16,12 @@ class CompoundSimulatorScreen extends ConsumerStatefulWidget {
   const CompoundSimulatorScreen({super.key, required this.child});
 
   @override
-  ConsumerState<CompoundSimulatorScreen> createState() => _CompoundSimulatorScreenState();
+  ConsumerState<CompoundSimulatorScreen> createState() =>
+      _CompoundSimulatorScreenState();
 }
 
-class _CompoundSimulatorScreenState extends ConsumerState<CompoundSimulatorScreen> {
+class _CompoundSimulatorScreenState
+    extends ConsumerState<CompoundSimulatorScreen> {
   double _weeklySave = 1000;
   double _weeks = 52;
   bool _initialized = false;
@@ -27,7 +29,8 @@ class _CompoundSimulatorScreenState extends ConsumerState<CompoundSimulatorScree
   @override
   Widget build(BuildContext context) {
     final child = widget.child;
-    final balance = ref.watch(summaryProvider(child.id)).valueOrNull?['balance'] ?? 0;
+    final balance =
+        ref.watch(summaryProvider(child.id)).valueOrNull?['balance'] ?? 0;
     final bonus = ref.watch(promiseBonusProvider(child.id)).valueOrNull ?? 0.0;
     final bankRate = ref.watch(depositRateProvider).valueOrNull;
 
@@ -76,175 +79,209 @@ class _CompoundSimulatorScreenState extends ConsumerState<CompoundSimulatorScree
     final palette = appPalette(context);
     final theme = Theme.of(context);
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('얼마나 모일까?')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-        children: [
-          // 지금 적용받는 이자율 안내
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-                color: palette.income.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
-            child: Row(
-              children: [
-                Icon(Icons.percent, size: 18, color: palette.income.fg),
-                const SizedBox(width: AppGap.sm),
-                Expanded(
-                  child: Text(
-                    hasPromise
-                        ? '지금 이자: 연 ${formatPercent(b.annualPercent)}% '
-                            '(기본 ${formatPercent(b.baseAnnualPercent)}% + 약속 ${formatPercent(b.promiseBonusAnnualPercent)}%p)'
-                        : '지금 이자: 연 ${formatPercent(b.annualPercent)}%',
-                    style: TextStyle(
+    return MoneySurface(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('얼마나 모일까?')),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          children: [
+            // 지금 적용받는 이자율 안내
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: palette.income.bg,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.percent, size: 18, color: palette.income.fg),
+                  const SizedBox(width: AppGap.sm),
+                  Expanded(
+                    child: Text(
+                      hasPromise
+                          ? '지금 이자: 연 ${formatPercent(b.annualPercent)}% '
+                                '(기본 ${formatPercent(b.baseAnnualPercent)}% + 약속 ${formatPercent(b.promiseBonusAnnualPercent)}%p)'
+                          : '지금 이자: 연 ${formatPercent(b.annualPercent)}%',
+                      style: TextStyle(
                         fontSize: AppText.label,
                         height: 1.35,
                         fontWeight: FontWeight.w700,
-                        color: palette.income.fg),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(AppGap.xl),
-            decoration: BoxDecoration(
-                color: palette.savings.bg, borderRadius: BorderRadius.circular(AppRadius.xl)),
-            child: Column(
-              children: [
-                Text('${_weeksLabel(weeks)} 뒤에는',
-                    style: TextStyle(fontSize: AppText.bodyLg, color: palette.savings.fg)),
-                const SizedBox(height: AppGap.snug),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(formatWon(finalAmount),
-                      style: TextStyle(
-                          fontSize: AppText.numHero,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1,
-                          color: palette.savings.fg)),
-                ),
-                const SizedBox(height: AppGap.cozy),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _Pill(
-                        label: '내가 넣은 돈',
-                        value: formatWon(deposited),
-                        pair: palette.savings),
-                    _Pill(
-                        label: '이자로 번 돈',
-                        value: '+${formatWon(interestEarned)}',
-                        pair: palette.income),
-                    if (hasPromise)
-                      _Pill(
-                          label: '약속 지켜서 더',
-                          value: '+${formatWon(promiseGain)}',
-                          pair: palette.special),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppGap.lg),
-          SizedBox(
-            height: 190,
-            child: LineChart(
-              LineChartData(
-                gridData: FlGridData(show: true, drawVerticalLine: false),
-                titlesData: const FlTitlesData(show: false),
-                borderData: FlBorderData(show: false),
-                lineTouchData: const LineTouchData(enabled: false),
-                lineBarsData: [
-                  // 점선 = 약속 안 지켰을 때(기본 이자만). 약속이 없으면 이자 없이 모으기만.
-                  LineChartBarData(
-                    spots: [
-                      for (var i = 0; i < baseSeries.length; i++)
-                        FlSpot(
-                            i.toDouble(),
-                            hasPromise ? baseSeries[i] : balance + _weeklySave * i),
-                    ],
-                    isCurved: hasPromise,
-                    color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                    barWidth: 2,
-                    dashArray: [5, 4],
-                    dotData: const FlDotData(show: false),
-                  ),
-                  // 실선 = 지금 이자로(약속 지킴 포함) 불어났을 때
-                  LineChartBarData(
-                    spots: [
-                      for (var i = 0; i < series.length; i++)
-                        FlSpot(i.toDouble(), series[i]),
-                    ],
-                    isCurved: true,
-                    color: palette.income.fg,
-                    barWidth: 3,
-                    dotData: const FlDotData(show: false),
-                    belowBarData: BarAreaData(
-                        show: true, color: palette.income.fg.withValues(alpha: 0.15)),
+                        color: palette.income.fg,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: AppGap.snug),
-          Center(
-            child: Text(
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppGap.xl),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '${_weeksLabel(weeks)} 뒤에는',
+                    style: TextStyle(
+                      fontSize: AppText.bodyLg,
+                      color: palette.savings.fg,
+                    ),
+                  ),
+                  const SizedBox(height: AppGap.snug),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      formatWon(finalAmount),
+                      style: TextStyle(
+                        fontSize: AppText.numHero,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -1,
+                        color: palette.savings.fg,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppGap.cozy),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _Pill(
+                        label: '내가 넣은 돈',
+                        value: formatWon(deposited),
+                        pair: palette.savings,
+                      ),
+                      _Pill(
+                        label: '이자로 번 돈',
+                        value: '+${formatWon(interestEarned)}',
+                        pair: palette.income,
+                      ),
+                      if (hasPromise)
+                        _Pill(
+                          label: '약속 지켜서 더',
+                          value: '+${formatWon(promiseGain)}',
+                          pair: palette.special,
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppGap.lg),
+            SizedBox(
+              height: 190,
+              child: LineChart(
+                LineChartData(
+                  gridData: FlGridData(show: true, drawVerticalLine: false),
+                  titlesData: const FlTitlesData(show: false),
+                  borderData: FlBorderData(show: false),
+                  lineTouchData: const LineTouchData(enabled: false),
+                  lineBarsData: [
+                    // 점선 = 약속 안 지켰을 때(기본 이자만). 약속이 없으면 이자 없이 모으기만.
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < baseSeries.length; i++)
+                          FlSpot(
+                            i.toDouble(),
+                            hasPromise
+                                ? baseSeries[i]
+                                : balance + _weeklySave * i,
+                          ),
+                      ],
+                      isCurved: hasPromise,
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.5,
+                      ),
+                      barWidth: 2,
+                      dashArray: [5, 4],
+                      dotData: const FlDotData(show: false),
+                    ),
+                    // 실선 = 지금 이자로(약속 지킴 포함) 불어났을 때
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < series.length; i++)
+                          FlSpot(i.toDouble(), series[i]),
+                      ],
+                      isCurved: true,
+                      color: palette.income.fg,
+                      barWidth: 3,
+                      dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: palette.income.fg.withValues(alpha: 0.15),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppGap.snug),
+            Center(
+              child: Text(
                 hasPromise
                     ? '실선 = 약속 지켰을 때 · 점선 = 약속 안 지켰을 때'
                     : '점선 = 이자 없이 모으기만 했을 때',
-                style: TextStyle(fontSize: AppText.caption, color: theme.colorScheme.onSurfaceVariant)),
-          ),
-          const SizedBox(height: AppGap.xl),
-          _SliderRow(
-            label: '매주 모으는 돈',
-            value: formatWon(_weeklySave.round()),
-            slider: Slider(
-              value: _weeklySave,
-              min: 0,
-              max: 10000,
-              divisions: 100,
-              onChanged: (v) => setState(() => _weeklySave = v),
-            ),
-          ),
-          _SliderRow(
-            label: '기간',
-            value: _weeksLabel(weeks),
-            slider: Slider(
-              value: _weeks,
-              min: 4,
-              max: 260, // 최대 5년
-              divisions: 64,
-              onChanged: (v) => setState(() => _weeks = v),
-            ),
-          ),
-          const SizedBox(height: AppGap.md),
-          Container(
-            padding: const EdgeInsets.all(AppGap.lg),
-            decoration: BoxDecoration(
-                color: palette.allowance.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('💡', style: TextStyle(fontSize: AppText.numSm)),
-                const SizedBox(width: AppGap.cozy),
-                Expanded(
-                  child: Text(
-                    '이자를 받으면 그 이자에 또 이자가 붙어요. 이걸 복리라고 해요. '
-                    '오래 둘수록 초록 선이 점선에서 점점 더 멀어지는 걸 볼 수 있어요!',
-                    style: TextStyle(
-                        fontSize: AppText.body, height: 1.5, color: palette.allowance.fg),
-                  ),
+                style: TextStyle(
+                  fontSize: AppText.caption,
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: AppGap.xl),
+            _SliderRow(
+              label: '매주 모으는 돈',
+              value: formatWon(_weeklySave.round()),
+              slider: Slider(
+                value: _weeklySave,
+                min: 0,
+                max: 10000,
+                divisions: 100,
+                onChanged: (v) => setState(() => _weeklySave = v),
+              ),
+            ),
+            _SliderRow(
+              label: '기간',
+              value: _weeksLabel(weeks),
+              slider: Slider(
+                value: _weeks,
+                min: 4,
+                max: 260, // 최대 5년
+                divisions: 64,
+                onChanged: (v) => setState(() => _weeks = v),
+              ),
+            ),
+            const SizedBox(height: AppGap.md),
+            Container(
+              padding: const EdgeInsets.all(AppGap.lg),
+              decoration: BoxDecoration(
+                color: palette.allowance.bg,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('💡', style: TextStyle(fontSize: AppText.numSm)),
+                  const SizedBox(width: AppGap.cozy),
+                  Expanded(
+                    child: Text(
+                      '이자를 받으면 그 이자에 또 이자가 붙어요. 이걸 복리라고 해요. '
+                      '오래 둘수록 초록 선이 점선에서 점점 더 멀어지는 걸 볼 수 있어요!',
+                      style: TextStyle(
+                        fontSize: AppText.body,
+                        height: 1.5,
+                        color: palette.allowance.fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -287,10 +324,18 @@ class _Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      decoration:
-          BoxDecoration(color: pair.fg.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(AppRadius.xl)),
-      child: Text('$label $value',
-          style: TextStyle(color: pair.fg, fontSize: AppText.label, fontWeight: FontWeight.w800)),
+      decoration: BoxDecoration(
+        color: pair.fg.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
+      child: Text(
+        '$label $value',
+        style: TextStyle(
+          color: pair.fg,
+          fontSize: AppText.label,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 }
@@ -299,19 +344,36 @@ class _SliderRow extends StatelessWidget {
   final String label;
   final String value;
   final Widget slider;
-  const _SliderRow({required this.label, required this.value, required this.slider});
+  const _SliderRow({
+    required this.label,
+    required this.value,
+    required this.slider,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: AppGap.sm,
           children: [
-            Text(label, style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600)),
-            const Spacer(),
-            Text(value,
-                style: const TextStyle(fontSize: AppText.bodyLg, fontWeight: FontWeight.w800)),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: AppText.body,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: AppText.bodyLg,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ],
         ),
         slider,

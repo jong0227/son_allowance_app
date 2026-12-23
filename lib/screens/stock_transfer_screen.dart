@@ -31,8 +31,9 @@ class StockTransferScreen extends ConsumerWidget {
 
     return Scaffold(
       body: ListView(
-        padding: const EdgeInsets.all(AppGap.lg),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
         children: [
+          const MoneyTitle('주식'),
           const MarketIndexStrip(),
 
           // 저축 포인트로 세계 지수에 투자해보는 연습. 주식 탭의 주요 콘텐츠.
@@ -41,17 +42,24 @@ class StockTransferScreen extends ConsumerWidget {
           const SectionHeader('주식계좌 이체'),
           summaryAsync.when(
             data: (s) => Card(
-              color: Theme.of(context).colorScheme.secondaryContainer,
+              color: Theme.of(context).colorScheme.surface,
               child: Padding(
                 padding: const EdgeInsets.all(AppGap.xl),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${child.stockAccountLabel ?? '${child.name} 주식계좌'} 누적 이체액',
-                        style: const TextStyle(fontSize: AppText.bodyLg)),
+                    Text(
+                      '${child.stockAccountLabel ?? '${child.name} 주식계좌'} 누적 이체액',
+                      style: const TextStyle(fontSize: AppText.bodyLg),
+                    ),
                     const SizedBox(height: AppGap.snug),
-                    Text(formatWon(s['totalTransfer'] ?? 0),
-                        style: const TextStyle(fontSize: AppText.numXl, fontWeight: FontWeight.w700)),
+                    Text(
+                      formatWon(s['totalTransfer'] ?? 0),
+                      style: const TextStyle(
+                        fontSize: AppText.numXl,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     const SizedBox(height: AppGap.xs),
                     Text('현재 잔액: ${formatWon(s['balance'] ?? 0)}'),
                   ],
@@ -75,22 +83,37 @@ class StockTransferScreen extends ConsumerWidget {
 
           // 주식 매수 요청 (자녀: 내 요청 상태 / 부모: 승인+구매결과 입력)
           if (pendingStock.isNotEmpty) ...[
-            Text(isChild ? '내 주식 요청' : '${child.name}의 주식 요청',
-                style: const TextStyle(fontSize: AppText.titleLg, fontWeight: FontWeight.w700)),
+            Text(
+              isChild ? '내 주식 요청' : '${child.name}의 주식 요청',
+              style: const TextStyle(
+                fontSize: AppText.titleLg,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
             const SizedBox(height: AppGap.sm),
             for (final r in pendingStock)
               Card(
                 color: palette.special.bg,
                 child: ListTile(
                   leading: Icon(Icons.request_quote, color: palette.special.fg),
-                  title: Text('${r.title ?? ''} ${formatWon(r.amount)}어치',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: palette.special.fg)),
-                  subtitle: Text(r.memo ?? '',
-                      style: TextStyle(color: palette.special.fg.withValues(alpha: 0.85))),
+                  title: Text(
+                    '${r.title ?? ''} ${formatWon(r.amount)}어치',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: palette.special.fg,
+                    ),
+                  ),
+                  subtitle: Text(
+                    r.memo ?? '',
+                    style: TextStyle(
+                      color: palette.special.fg.withValues(alpha: 0.85),
+                    ),
+                  ),
                   trailing: isChild
                       ? TextButton(
-                          onPressed: () =>
-                              ref.read(databaseProvider).cancelRequest(r.id, '아들'),
+                          onPressed: () => ref
+                              .read(databaseProvider)
+                              .cancelRequest(r.id, '아들'),
                           child: const Text('취소'),
                         )
                       : FilledButton(
@@ -102,7 +125,13 @@ class StockTransferScreen extends ConsumerWidget {
             const SizedBox(height: AppGap.lg),
           ],
 
-          const Text('이체 이력', style: TextStyle(fontSize: AppText.titleLg, fontWeight: FontWeight.w700)),
+          const Text(
+            '이체 이력',
+            style: TextStyle(
+              fontSize: AppText.titleLg,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           const SizedBox(height: AppGap.sm),
           transfersAsync.when(
             data: (list) {
@@ -154,7 +183,10 @@ class StockTransferScreen extends ConsumerWidget {
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
   // ---------- 자녀: 주식 사달라고 요청 (현재가 기반) ----------
-  Future<void> _showRequestStockDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _showRequestStockDialog(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     final quote = await showStockSearch(context);
     if (quote == null || !context.mounted) return;
     final price = await _fetchPriceWithLoading(context, quote.symbol);
@@ -175,8 +207,12 @@ class StockTransferScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${quote.symbol}${quote.exchange.isNotEmpty ? ' · ${quote.exchange}' : ''}',
-                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  Text(
+                    '${quote.symbol}${quote.exchange.isNotEmpty ? ' · ${quote.exchange}' : ''}',
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(height: AppGap.sm),
                   _priceLine(context, price),
                   const SizedBox(height: AppGap.md),
@@ -185,7 +221,9 @@ class StockTransferScreen extends ConsumerWidget {
                     keyboardType: TextInputType.number,
                     autofocus: true,
                     onChanged: (_) => setState(() {}),
-                    decoration: const InputDecoration(labelText: '얼마치 사달라고 할까요? (원)'),
+                    decoration: const InputDecoration(
+                      labelText: '얼마치 사달라고 할까요? (원)',
+                    ),
                   ),
                   const SizedBox(height: AppGap.sm),
                   Wrap(
@@ -195,7 +233,8 @@ class StockTransferScreen extends ConsumerWidget {
                         ActionChip(
                           label: Text('+${add ~/ 10000}만'),
                           onPressed: () {
-                            final cur = int.tryParse(amountController.text) ?? 0;
+                            final cur =
+                                int.tryParse(amountController.text) ?? 0;
                             amountController.text = '${cur + add}';
                             setState(() {});
                           },
@@ -204,24 +243,36 @@ class StockTransferScreen extends ConsumerWidget {
                   ),
                   if (approxShares != null && amount > 0) ...[
                     const SizedBox(height: AppGap.cozy),
-                    Text('이 금액이면 약 ${approxShares.toStringAsFixed(approxShares >= 10 ? 0 : 2)}주',
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    Text(
+                      '이 금액이면 약 ${approxShares.toStringAsFixed(approxShares >= 10 ? 0 : 2)}주',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ],
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('취소'),
+              ),
               FilledButton(
                 onPressed: () async {
                   if (amount <= 0) return;
                   await ref
                       .read(databaseProvider)
-                      .requestStock(child, quote.name, quote.symbol, amount, '아들');
+                      .requestStock(
+                        child,
+                        quote.name,
+                        quote.symbol,
+                        amount,
+                        '아들',
+                      );
                   if (context.mounted) {
                     Navigator.pop(context);
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(const SnackBar(content: Text('부모님께 요청했어요.')));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('부모님께 요청했어요.')),
+                    );
                   }
                 },
                 child: const Text('요청'),
@@ -234,16 +285,24 @@ class StockTransferScreen extends ConsumerWidget {
   }
 
   // ---------- 부모: 구매 결과 입력 후 승인 (현재가 기반) ----------
-  Future<void> _showFulfillDialog(BuildContext context, WidgetRef ref, Request r) async {
+  Future<void> _showFulfillDialog(
+    BuildContext context,
+    WidgetRef ref,
+    Request r,
+  ) async {
     final ticker = r.memo ?? '';
-    final price = ticker.isEmpty ? null : await _fetchPriceWithLoading(context, ticker);
+    final price = ticker.isEmpty
+        ? null
+        : await _fetchPriceWithLoading(context, ticker);
     if (!context.mounted) return;
 
     final amountController = TextEditingController(text: '${r.amount}');
     final sharesController = TextEditingController();
     final memoController = TextEditingController();
     final krw = price?.krw;
-    final maxShares = (krw != null && krw > 0) ? (r.amount / krw).floor() : null;
+    final maxShares = (krw != null && krw > 0)
+        ? (r.amount / krw).floor()
+        : null;
 
     await showDialog(
       context: context,
@@ -255,20 +314,28 @@ class StockTransferScreen extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('요청: ${formatWon(r.amount)}어치 · $ticker',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(
+                  '요청: ${formatWon(r.amount)}어치 · $ticker',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: AppGap.sm),
                 _priceLine(context, price),
                 if (maxShares != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('요청 금액으로 최대 $maxShares주 살 수 있어요',
-                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    child: Text(
+                      '요청 금액으로 최대 $maxShares주 살 수 있어요',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
                   ),
                 const SizedBox(height: AppGap.md),
                 TextField(
                   controller: sharesController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   onChanged: (v) {
                     // 수량을 입력하면 현재가로 실제 금액 자동 계산
                     final sh = double.tryParse(v.trim());
@@ -278,8 +345,11 @@ class StockTransferScreen extends ConsumerWidget {
                     setState(() {});
                   },
                   decoration: InputDecoration(
-                      labelText: '매수 수량(주)',
-                      helperText: maxShares != null ? '탭: 최대 $maxShares주 채우기' : null),
+                    labelText: '매수 수량(주)',
+                    helperText: maxShares != null
+                        ? '탭: 최대 $maxShares주 채우기'
+                        : null,
+                  ),
                 ),
                 if (maxShares != null && maxShares > 0)
                   Align(
@@ -287,7 +357,10 @@ class StockTransferScreen extends ConsumerWidget {
                     child: TextButton(
                       onPressed: () {
                         sharesController.text = '$maxShares';
-                        if (krw != null) amountController.text = '${(maxShares * krw).round()}';
+                        if (krw != null) {
+                          amountController.text =
+                              '${(maxShares * krw).round()}';
+                        }
                         setState(() {});
                       },
                       child: Text('최대 $maxShares주'),
@@ -308,24 +381,32 @@ class StockTransferScreen extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('취소'),
+            ),
             FilledButton(
               onPressed: () async {
                 final amount = int.tryParse(amountController.text);
                 if (amount == null || amount <= 0) return;
                 final shares = double.tryParse(sharesController.text.trim());
                 final owner = ref.read(settingsProvider).deviceOwner ?? '';
-                await ref.read(databaseProvider).fulfillStockRequest(
+                await ref
+                    .read(databaseProvider)
+                    .fulfillStockRequest(
                       r,
                       actualAmount: amount,
                       shares: shares,
-                      memo: memoController.text.trim().isEmpty ? null : memoController.text.trim(),
+                      memo: memoController.text.trim().isEmpty
+                          ? null
+                          : memoController.text.trim(),
                       resolvedBy: owner,
                     );
                 if (context.mounted) {
                   Navigator.pop(context);
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(const SnackBar(content: Text('구매 내역을 기록했어요.')));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('구매 내역을 기록했어요.')),
+                  );
                 }
               },
               child: const Text('구매 완료'),
@@ -337,7 +418,10 @@ class StockTransferScreen extends ConsumerWidget {
   }
 
   /// 현재가 조회(짧은 로딩 표시). 실패하면 null.
-  Future<StockPrice?> _fetchPriceWithLoading(BuildContext context, String symbol) async {
+  Future<StockPrice?> _fetchPriceWithLoading(
+    BuildContext context,
+    String symbol,
+  ) async {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -353,16 +437,24 @@ class StockTransferScreen extends ConsumerWidget {
 
   Widget _priceLine(BuildContext context, StockPrice? price) {
     if (price == null) {
-      return Text('현재가를 불러오지 못했어요(수동 입력 가능)',
-          style: TextStyle(fontSize: AppText.label, color: Theme.of(context).colorScheme.onSurfaceVariant));
+      return Text(
+        '현재가를 불러오지 못했어요(수동 입력 가능)',
+        style: TextStyle(
+          fontSize: AppText.label,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      );
     }
     final native = price.currency == 'KRW'
         ? formatWon(price.native.round())
         : '${price.native.toStringAsFixed(2)} ${price.currency}';
-    final krwPart =
-        price.currency == 'KRW' ? '' : ' (≈ ${formatWon(price.krw.round())})';
-    return Text('현재가 1주: $native$krwPart',
-        style: const TextStyle(fontWeight: FontWeight.w700));
+    final krwPart = price.currency == 'KRW'
+        ? ''
+        : ' (≈ ${formatWon(price.krw.round())})';
+    return Text(
+      '현재가 1주: $native$krwPart',
+      style: const TextStyle(fontWeight: FontWeight.w700),
+    );
   }
 
   // ---------- 부모: 수동 이체 기록(종목 선택 가능) ----------
@@ -384,10 +476,13 @@ class StockTransferScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('실제 이체/매수는 증권 앱에서 진행한 뒤, 완료된 내용을 여기에 기록해주세요.',
-                    style: TextStyle(
-                        fontSize: AppText.label,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                Text(
+                  '실제 이체/매수는 증권 앱에서 진행한 뒤, 완료된 내용을 여기에 기록해주세요.',
+                  style: TextStyle(
+                    fontSize: AppText.label,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: AppGap.md),
                 // 종목 선택(선택 사항)
                 OutlinedButton.icon(
@@ -396,7 +491,11 @@ class StockTransferScreen extends ConsumerWidget {
                     if (q != null) setState(() => picked = q);
                   },
                   icon: const Icon(Icons.search),
-                  label: Text(picked == null ? '종목 선택 (선택)' : '${picked!.name} (${picked!.symbol})'),
+                  label: Text(
+                    picked == null
+                        ? '종목 선택 (선택)'
+                        : '${picked!.name} (${picked!.symbol})',
+                  ),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -406,7 +505,9 @@ class StockTransferScreen extends ConsumerWidget {
                     final p = await showDatePicker(
                       context: context,
                       initialDate: selectedDate,
-                      firstDate: DateTime.now().subtract(const Duration(days: 365)),
+                      firstDate: DateTime.now().subtract(
+                        const Duration(days: 365),
+                      ),
                       lastDate: DateTime.now().add(const Duration(days: 365)),
                     );
                     if (p != null) setState(() => selectedDate = p);
@@ -419,7 +520,9 @@ class StockTransferScreen extends ConsumerWidget {
                 ),
                 TextField(
                   controller: sharesController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(labelText: '수량(주) · 선택'),
                 ),
                 TextField(
@@ -430,25 +533,32 @@ class StockTransferScreen extends ConsumerWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('취소')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('취소'),
+            ),
             FilledButton(
               onPressed: () async {
                 final amount = int.tryParse(amountController.text);
                 if (amount == null || amount <= 0) return;
                 final db = ref.read(databaseProvider);
                 final owner = ref.read(settingsProvider).deviceOwner ?? '';
-                await db.upsertStockTransfer(StockTransfersCompanion.insert(
-                  id: newId,
-                  childId: child.id,
-                  date: selectedDate,
-                  amount: amount,
-                  memo: Value(memoController.text.trim()),
-                  ticker: Value(picked?.symbol),
-                  companyName: Value(picked?.name),
-                  shares: Value(double.tryParse(sharesController.text.trim())),
-                  editedBy: Value(owner),
-                  updatedAt: Value(DateTime.now()),
-                ));
+                await db.upsertStockTransfer(
+                  StockTransfersCompanion.insert(
+                    id: newId,
+                    childId: child.id,
+                    date: selectedDate,
+                    amount: amount,
+                    memo: Value(memoController.text.trim()),
+                    ticker: Value(picked?.symbol),
+                    companyName: Value(picked?.name),
+                    shares: Value(
+                      double.tryParse(sharesController.text.trim()),
+                    ),
+                    editedBy: Value(owner),
+                    updatedAt: Value(DateTime.now()),
+                  ),
+                );
                 if (context.mounted) Navigator.pop(context);
               },
               child: const Text('추가'),

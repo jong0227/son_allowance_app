@@ -14,7 +14,8 @@ class TopicExplainerScreen extends ConsumerStatefulWidget {
   const TopicExplainerScreen({super.key, required this.topic});
 
   @override
-  ConsumerState<TopicExplainerScreen> createState() => _TopicExplainerScreenState();
+  ConsumerState<TopicExplainerScreen> createState() =>
+      _TopicExplainerScreenState();
 }
 
 class _TopicExplainerScreenState extends ConsumerState<TopicExplainerScreen> {
@@ -40,66 +41,95 @@ class _TopicExplainerScreenState extends ConsumerState<TopicExplainerScreen> {
     ];
     final heroPair = pairs[topic.id.hashCode.abs() % pairs.length];
 
-    return Scaffold(
-      appBar: AppBar(title: Text(topic.title)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
-            decoration:
-                BoxDecoration(color: heroPair.bg, borderRadius: BorderRadius.circular(AppRadius.xl)),
-            child: Column(
-              children: [
-                Text(topic.emoji, style: const TextStyle(fontSize: AppEmoji.lg)),
-                const SizedBox(height: AppGap.sm),
-                Text(topic.title,
-                    style: TextStyle(
-                        fontSize: AppText.numMd, fontWeight: FontWeight.w900, color: heroPair.fg)),
-                const SizedBox(height: AppGap.snug),
-                Text(topic.summary,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: AppText.bodyLg, height: 1.4, color: heroPair.fg)),
-              ],
-            ),
-          ),
-          const SizedBox(height: AppGap.xl),
-          for (var i = 0; i < topic.sections.length; i++) ...[
-            _SectionCard(
-              section: topic.sections[i],
-              pair: pairs[(i + 1) % pairs.length],
-            ),
-            if (i < topic.sections.length - 1)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Center(
-                    child: Icon(Icons.keyboard_arrow_down,
-                        size: 26, color: Theme.of(context).colorScheme.onSurfaceVariant)),
+    return MoneySurface(
+      child: Scaffold(
+        appBar: AppBar(title: Text(topic.title)),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
               ),
-          ],
-          const SizedBox(height: AppGap.xl),
-          Container(
-            padding: const EdgeInsets.all(AppGap.lg),
-            decoration: BoxDecoration(
-              color: palette.income.bg,
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              border: Border.all(color: palette.income.fg.withValues(alpha: 0.3)),
+              child: Column(
+                children: [
+                  Text(
+                    topic.emoji,
+                    style: const TextStyle(fontSize: AppEmoji.lg),
+                  ),
+                  const SizedBox(height: AppGap.sm),
+                  Text(
+                    topic.title,
+                    style: TextStyle(
+                      fontSize: AppText.numMd,
+                      fontWeight: FontWeight.w900,
+                      color: heroPair.fg,
+                    ),
+                  ),
+                  const SizedBox(height: AppGap.snug),
+                  Text(
+                    topic.summary,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: AppText.bodyLg,
+                      height: 1.4,
+                      color: heroPair.fg,
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('⭐', style: TextStyle(fontSize: AppText.numMd)),
-                const SizedBox(width: AppGap.cozy),
-                Expanded(
-                  child: Text(topic.callout,
-                      style: TextStyle(
-                          fontSize: AppText.bodyLg, height: 1.5, color: palette.income.fg)),
+            const SizedBox(height: AppGap.xl),
+            for (var i = 0; i < topic.sections.length; i++) ...[
+              _SectionCard(
+                section: topic.sections[i],
+                pair: pairs[(i + 1) % pairs.length],
+              ),
+              if (i < topic.sections.length - 1)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Center(
+                    child: Icon(
+                      Icons.keyboard_arrow_down,
+                      size: 26,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
-              ],
+            ],
+            const SizedBox(height: AppGap.xl),
+            Container(
+              padding: const EdgeInsets.all(AppGap.lg),
+              decoration: BoxDecoration(
+                color: palette.income.bg,
+                borderRadius: BorderRadius.circular(AppRadius.lg),
+                border: Border.all(
+                  color: palette.income.fg.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('⭐', style: TextStyle(fontSize: AppText.numMd)),
+                  const SizedBox(width: AppGap.cozy),
+                  Expanded(
+                    child: Text(
+                      topic.callout,
+                      style: TextStyle(
+                        fontSize: AppText.bodyLg,
+                        height: 1.5,
+                        color: palette.income.fg,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -114,7 +144,10 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppGap.lg),
-      decoration: BoxDecoration(color: pair.bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+      decoration: BoxDecoration(
+        color: pair.bg,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -124,12 +157,23 @@ class _SectionCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(section.title,
-                    style:
-                        TextStyle(fontSize: AppText.titleLg, fontWeight: FontWeight.w800, color: pair.fg)),
+                Text(
+                  section.title,
+                  style: TextStyle(
+                    fontSize: AppText.titleLg,
+                    fontWeight: FontWeight.w800,
+                    color: pair.fg,
+                  ),
+                ),
                 const SizedBox(height: AppGap.snug),
-                Text(section.body,
-                    style: TextStyle(fontSize: AppText.bodyLg, height: 1.5, color: pair.fg)),
+                Text(
+                  section.body,
+                  style: TextStyle(
+                    fontSize: AppText.bodyLg,
+                    height: 1.5,
+                    color: pair.fg,
+                  ),
+                ),
               ],
             ),
           ),

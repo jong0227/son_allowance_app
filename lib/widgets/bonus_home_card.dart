@@ -1,3 +1,4 @@
+import 'money/home_tiles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
@@ -15,7 +16,13 @@ import 'ui_kit.dart';
 class BonusHomeCard extends ConsumerStatefulWidget {
   final Child child;
   final bool isChild;
-  const BonusHomeCard({super.key, required this.child, required this.isChild});
+  final VoidCallback? onPreview;
+  const BonusHomeCard({
+    this.onPreview,
+    super.key,
+    required this.child,
+    required this.isChild,
+  });
 
   @override
   ConsumerState<BonusHomeCard> createState() => _BonusHomeCardState();
@@ -34,14 +41,17 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
     final scheme = Theme.of(context).colorScheme;
     final now = DateTime.now();
     final dayName = weekdayName(child.bonusDayOfWeek);
-    final given = ref.watch(bonusGivenThisWeekProvider(child.id)).valueOrNull ?? false;
-    final pendingBonusReq = ref
+    final given =
+        ref.watch(bonusGivenThisWeekProvider(child.id)).valueOrNull ?? false;
+    final pendingBonusReq =
+        ref
             .watch(requestsProvider(child.id))
             .valueOrNull
             ?.any((r) => r.type == 'bonus' && r.status == 'pending') ??
         false;
 
-    final txs = ref.watch(transactionsProvider(child.id)).valueOrNull ?? const [];
+    final txs =
+        ref.watch(transactionsProvider(child.id)).valueOrNull ?? const [];
     final weeklyBudget = child.weeklyAllowanceDefault;
     // 주간 저축률과 같은 규칙(모의투자 손실 제외)으로 센다. 따로 세면 홈 카드는
     // "저축 90%"인데 이 카드는 "많이 썼어요"라고 서로 다른 말을 하게 된다.
@@ -61,6 +71,18 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
     String dayLeftText() =>
         daysLeft == 1 ? '내일 $dayName요일까지' : '$dayName요일까지 D-$daysLeft';
 
+    if (widget.onPreview case final tap?) {
+      return MoneyPreview(
+        'power_4_challenge',
+        '절약 도전',
+        given
+            ? '${formatWon(child.bonusAmount)} 받음'
+            : pendingBonusReq
+            ? '보너스 요청함'
+            : '$dayName요일까지 ${formatWon(child.bonusThreshold)} 이상 남기면 +${formatWon(child.bonusAmount)}',
+        tap,
+      );
+    }
     // 이미 받았고 접혀 있으면: 작은 한 줄 카드.
     if (given && !_open) {
       return Padding(
@@ -74,14 +96,14 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
     }
 
     Widget progressBar(Color color) => ClipRRect(
-          borderRadius: BorderRadius.circular(AppRadius.xs),
-          child: LinearProgressIndicator(
-            value: progress,
-            minHeight: 8,
-            backgroundColor: scheme.surfaceContainerHighest,
-            valueColor: AlwaysStoppedAnimation(color),
-          ),
-        );
+      borderRadius: BorderRadius.circular(AppRadius.xs),
+      child: LinearProgressIndicator(
+        value: progress,
+        minHeight: 8,
+        backgroundColor: scheme.surfaceContainerHighest,
+        valueColor: AlwaysStoppedAnimation(color),
+      ),
+    );
 
     late final Color bg;
     late final Color fg;
@@ -98,14 +120,19 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
       sub = '${formatWon(child.bonusAmount)}을 지급했어요. 다음 주에 또 도전!';
       trailing = InkWell(
         onTap: () => setState(() => _open = false),
-        child: Icon(Icons.expand_less, color: fg.withValues(alpha: 0.8), size: 20),
+        child: Icon(
+          Icons.expand_less,
+          color: fg.withValues(alpha: 0.8),
+          size: 20,
+        ),
       );
     } else if (dayReached && met) {
       bg = palette.special.bg;
       fg = palette.special.fg;
       icon = Icons.emoji_events;
       title = '절약 목표 달성! 🎉';
-      sub = '${spendLine()}\n$dayName요일까지 ${formatWon(child.bonusThreshold)} 이상 남겼어요.';
+      sub =
+          '${spendLine()}\n$dayName요일까지 ${formatWon(child.bonusThreshold)} 이상 남겼어요.';
       if (isChild) {
         trailing = pendingBonusReq
             ? const Chip(label: Text('요청함'))
@@ -124,21 +151,26 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
       fg = palette.allowance.fg;
       icon = Icons.savings_outlined;
       title = '이번 주 절약 도전';
-      sub = '${spendLine()}\n${dayLeftText()} · ${formatWon(child.bonusThreshold)} 이상 남기면 '
+      sub =
+          '${spendLine()}\n${dayLeftText()} · ${formatWon(child.bonusThreshold)} 이상 남기면 '
           '+${formatWon(child.bonusAmount)}';
     } else {
       bg = scheme.surfaceContainerHighest;
       fg = scheme.onSurfaceVariant;
       icon = Icons.sentiment_neutral;
       title = '이번 주는 목표에 조금 못 미쳤어요';
-      sub = '${spendLine()}\n목표 ${formatWon(child.bonusThreshold)}엔 못 미쳤어요. 다음 주에 다시 도전!';
+      sub =
+          '${spendLine()}\n목표 ${formatWon(child.bonusThreshold)}엔 못 미쳤어요. 다음 주에 다시 도전!';
     }
 
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Container(
         padding: const EdgeInsets.all(AppGap.lg),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(AppRadius.lg)),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(AppRadius.lg),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -148,26 +180,37 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
                 Icon(icon, color: fg, size: 22),
                 const SizedBox(width: AppGap.sm),
                 Expanded(
-                  child: Text(title,
-                      style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: AppText.title)),
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      color: fg,
+                      fontWeight: FontWeight.w800,
+                      fontSize: AppText.title,
+                    ),
+                  ),
                 ),
                 if (trailing != null) trailing,
               ],
             ),
             const SizedBox(height: AppGap.sm),
-            Text(sub, style: TextStyle(color: fg, fontSize: AppText.body, height: 1.5)),
-            if (!given) ...[
-              const SizedBox(height: AppGap.md),
-              progressBar(fg),
-            ],
+            Text(
+              sub,
+              style: TextStyle(color: fg, fontSize: AppText.body, height: 1.5),
+            ),
+            if (!given) ...[const SizedBox(height: AppGap.md), progressBar(fg)],
             const SizedBox(height: AppGap.cozy),
             Align(
               alignment: Alignment.centerRight,
               child: InkWell(
                 onTap: () => _openHistory(context),
-                child: Text('달성 이력 보기',
-                    style: TextStyle(
-                        color: fg, fontSize: AppText.caption, decoration: TextDecoration.underline)),
+                child: Text(
+                  '달성 이력 보기',
+                  style: TextStyle(
+                    color: fg,
+                    fontSize: AppText.caption,
+                    decoration: TextDecoration.underline,
+                  ),
+                ),
               ),
             ),
           ],
@@ -177,14 +220,16 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
   }
 
   void _openHistory(BuildContext context) {
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => CategoryHistoryScreen(
-        childId: child.id,
-        category: AppDatabase.kSavingsBonus,
-        title: '절약 보너스 지급 이력',
-        icon: Icons.emoji_events_outlined,
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CategoryHistoryScreen(
+          childId: child.id,
+          category: AppDatabase.kSavingsBonus,
+          title: '절약 보너스 지급 이력',
+          icon: Icons.emoji_events_outlined,
+        ),
       ),
-    ));
+    );
   }
 
   Future<void> _giveBonus() async {
@@ -195,9 +240,9 @@ class _BonusHomeCardState extends ConsumerState<BonusHomeCard> {
   Future<void> _requestBonus(BuildContext context) async {
     final ok = await ref.read(databaseProvider).requestBonus(child, '아들');
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(ok ? '부모님께 보너스를 요청했어요.' : '이미 요청한 보너스가 있어요.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(ok ? '부모님께 보너스를 요청했어요.' : '이미 요청한 보너스가 있어요.')),
+      );
     }
   }
 }
-

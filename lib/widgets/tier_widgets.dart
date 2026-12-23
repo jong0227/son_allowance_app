@@ -81,7 +81,8 @@ class _TierBurst extends StatefulWidget {
   State<_TierBurst> createState() => _TierBurstState();
 }
 
-class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMixin {
+class _TierBurstState extends State<_TierBurst>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c;
   late final List<_Particle> _parts;
   late final List<_Particle> _sparks;
@@ -107,14 +108,24 @@ class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMi
       final size = 6 + rnd.nextDouble() * 8;
       return _Particle(ang, speed, 0, size);
     });
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2500))
-      ..forward();
+    _c = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2500),
+    )..forward();
     // 터질 때 진동 몇 번
     HapticFeedback.heavyImpact();
-    Future.delayed(const Duration(milliseconds: 90), () => HapticFeedback.mediumImpact());
-    Future.delayed(const Duration(milliseconds: 200), () => HapticFeedback.lightImpact());
+    Future.delayed(
+      const Duration(milliseconds: 90),
+      () => HapticFeedback.mediumImpact(),
+    );
+    Future.delayed(
+      const Duration(milliseconds: 200),
+      () => HapticFeedback.lightImpact(),
+    );
     _c.addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) Navigator.of(context).maybePop();
+      if (s == AnimationStatus.completed && mounted) {
+        Navigator.of(context).maybePop();
+      }
     });
   }
 
@@ -161,7 +172,8 @@ class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMi
                           decoration: const BoxDecoration(
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
-                                colors: [Colors.white, Colors.transparent]),
+                              colors: [Colors.white, Colors.transparent],
+                            ),
                           ),
                         ),
                       ),
@@ -174,27 +186,35 @@ class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMi
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                width: 4 * (1 - ringT) + 1),
+                              color: Colors.white.withValues(alpha: 0.9),
+                              width: 4 * (1 - ringT) + 1,
+                            ),
                           ),
                         ),
                       ),
                       // 반짝이 스파크
                       for (final p in _sparks)
                         Transform.translate(
-                          offset: Offset(cos(p.angle) * p.speed * t,
-                              sin(p.angle) * p.speed * t),
+                          offset: Offset(
+                            cos(p.angle) * p.speed * t,
+                            sin(p.angle) * p.speed * t,
+                          ),
                           child: Opacity(
                             opacity: (1 - t).clamp(0.0, 1.0),
-                            child: Icon(Icons.star,
-                                size: p.size, color: Colors.amberAccent),
+                            child: Icon(
+                              Icons.star,
+                              size: p.size,
+                              color: Colors.amberAccent,
+                            ),
                           ),
                         ),
                       // 튀는 블럭 파티클
                       for (final p in _parts)
                         Transform.translate(
-                          offset: Offset(cos(p.angle) * p.speed * t,
-                              sin(p.angle) * p.speed * t + 240 * t * t),
+                          offset: Offset(
+                            cos(p.angle) * p.speed * t,
+                            sin(p.angle) * p.speed * t + 240 * t * t,
+                          ),
                           child: Opacity(
                             opacity: (1 - t).clamp(0.0, 1.0),
                             child: Transform.rotate(
@@ -218,18 +238,24 @@ class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMi
                   opacity: pop.clamp(0.0, 1.0),
                   child: Column(
                     children: [
-                      Text('🎉 ${widget.tier.title}! 🎉',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: AppText.numLg,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.5)),
+                      Text(
+                        '🎉 ${widget.tier.title}! 🎉',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: AppText.numLg,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
                       if (en != null)
-                        Text(en,
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: AppText.bodyLg,
-                                fontWeight: FontWeight.w600)),
+                        Text(
+                          en,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.85),
+                            fontSize: AppText.bodyLg,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -257,21 +283,25 @@ class TierIcon extends ConsumerWidget {
     Widget emoji() => Text(tier.icon, style: TextStyle(fontSize: size));
     Widget skinned() {
       if (path == null) return emoji();
-      return Image.file(skin!.file(path),
-          width: dim,
-          height: dim,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => emoji());
+      return Image.file(
+        skin!.file(path),
+        width: dim,
+        height: dim,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, __, ___) => emoji(),
+      );
     }
 
     if (custom != null && custom.isNotEmpty) {
-      return Image.file(File(custom),
-          width: dim,
-          height: dim,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.none,
-          errorBuilder: (_, __, ___) => skinned());
+      return Image.file(
+        File(custom),
+        width: dim,
+        height: dim,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.none,
+        errorBuilder: (_, __, ___) => skinned(),
+      );
     }
     return skinned();
   }
@@ -303,15 +333,18 @@ class TierBadge extends StatelessWidget {
             TierIcon(tier: tier, size: 13),
             const SizedBox(width: AppGap.xs),
             Flexible(
-              child: Text(tier.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  softWrap: false,
-                  style: TextStyle(
-                      fontSize: AppText.label,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                      color: scheme.onPrimaryContainer)),
+              child: Text(
+                tier.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
+                style: TextStyle(
+                  fontSize: AppText.label,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                  color: scheme.onPrimaryContainer,
+                ),
+              ),
             ),
           ],
         ),
@@ -322,11 +355,14 @@ class TierBadge extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text(label!,
-            style: TextStyle(
-                fontSize: AppText.micro,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant)),
+        Text(
+          label!,
+          style: TextStyle(
+            fontSize: AppText.micro,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: AppGap.xxs),
         badge,
       ],
@@ -368,7 +404,7 @@ class TierSummaryCard extends StatelessWidget {
       // 홈에서만 쓰는 카드라 자체 마진을 없애고, 간격은 홈 화면이 통제한다
       // (카드마다 마진이 조금씩 다르면 홈 전체 간격이 제각각으로 보인다).
       margin: EdgeInsets.zero,
-      color: scheme.primaryContainer,
+      color: scheme.surface,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 4, 12),
         child: Column(
@@ -376,48 +412,102 @@ class TierSummaryCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(label,
+                Expanded(
+                  child: Text(
+                    label,
                     style: TextStyle(
-                        fontSize: AppText.micro,
-                        fontWeight: FontWeight.w800,
-                        color: scheme.onPrimaryContainer.withValues(alpha: 0.8))),
-                const Spacer(),
+                      fontSize: AppText.body,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ),
                 InkWell(
-                  onTap: () => showTierTable(context, tiers, value,
-                      isPercent: isPercent, childId: childId),
+                  onTap: () => showTierTable(
+                    context,
+                    tiers,
+                    value,
+                    isPercent: isPercent,
+                    childId: childId,
+                  ),
                   borderRadius: BorderRadius.circular(AppRadius.xl),
                   child: Padding(
                     padding: const EdgeInsets.all(AppGap.xs),
-                    child: Icon(Icons.help_outline,
-                        size: 17, color: scheme.onPrimaryContainer.withValues(alpha: 0.9)),
+                    child: Icon(
+                      Icons.help_outline,
+                      size: 17,
+                      color: scheme.onSurface.withValues(alpha: 0.9),
+                    ),
                   ),
                 ),
               ],
             ),
+            if (isPercent)
+              Center(
+                child: SizedBox.square(
+                  dimension: 64,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: CircularProgressIndicator(
+                          value: (value / 100).clamp(0.0, 1.0),
+                          strokeWidth: AppGap.snug,
+                          color: LifeColors.money,
+                          backgroundColor: scheme.primaryContainer,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(AppGap.snug),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tierValueText(value, isPercent: true),
+                            style: const TextStyle(
+                              fontSize: AppText.numSm,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (isPercent) const SizedBox(height: AppGap.sm),
             _wrapEgg(
               cur,
               Row(
                 children: [
-                  if (cur != null) TierIcon(tier: cur, size: 26) else const Text('🟫'),
+                  if (cur != null)
+                    TierIcon(tier: cur, size: PixelSize.sm)
+                  else
+                    const Text('🟫'),
                   const SizedBox(width: AppGap.sm),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(cur?.title ?? '-',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: AppText.titleLg,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: -0.4,
-                                color: scheme.onPrimaryContainer)),
+                        Text(
+                          cur?.title ?? '-',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: AppText.titleLg,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.4,
+                            color: scheme.onSurface,
+                          ),
+                        ),
                         if (en != null)
-                          Text(en,
-                              style: TextStyle(
-                                  fontSize: AppText.micro,
-                                  fontWeight: FontWeight.w600,
-                                  color: scheme.onPrimaryContainer.withValues(alpha: 0.7))),
+                          Text(
+                            en,
+                            style: TextStyle(
+                              fontSize: AppText.micro,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface.withValues(alpha: 0.7),
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -425,42 +515,47 @@ class TierSummaryCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppGap.sm),
-            // 내 점수(누적) / 이번 주 저축률(주간)을 큰 숫자로. 예전엔 카드에 아예 없어서
-            // "지금 몇 점인지"를 물음표 시트를 열어야만 알 수 있었다.
-            Text(isPercent ? '이번 주' : '내 저축 점수',
+            if (!isPercent) ...[
+              Text(
+                '내 저축 점수',
                 style: TextStyle(
-                    fontSize: AppText.micro,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onPrimaryContainer.withValues(alpha: 0.75))),
-            Padding(
-              padding: const EdgeInsets.only(right: AppGap.sm),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(tierValueText(value, isPercent: isPercent),
-                    style: TextStyle(
-                        fontSize: AppText.numSm,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.6,
-                        height: 1.15,
-                        color: scheme.onPrimaryContainer)),
-              ),
-            ),
-            const SizedBox(height: AppGap.xs),
-            Padding(
-              padding: const EdgeInsets.only(right: AppGap.sm),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppRadius.xs),
-                child: LinearProgressIndicator(
-                  // 주간 카드는 이번 주 저축률(0~100%)만큼 채운다. 누적은 다음 티어까지 진행률.
-                  value: isPercent ? (value / 100).clamp(0.0, 1.0) : pos.progress,
-                  minHeight: 7,
-                  backgroundColor: scheme.onPrimaryContainer.withValues(alpha: 0.15),
-                  valueColor: AlwaysStoppedAnimation(scheme.primary),
+                  fontSize: AppText.micro,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface.withValues(alpha: 0.75),
                 ),
               ),
-            ),
-            const SizedBox(height: AppGap.sm),
+              Padding(
+                padding: const EdgeInsets.only(right: AppGap.sm),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    tierValueText(value, isPercent: isPercent),
+                    style: TextStyle(
+                      fontSize: AppText.numSm,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.6,
+                      height: 1.15,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppGap.xs),
+              Padding(
+                padding: const EdgeInsets.only(right: AppGap.sm),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AppRadius.xs),
+                  child: LinearProgressIndicator(
+                    value: pos.progress,
+                    minHeight: 7,
+                    backgroundColor: scheme.onSurface.withValues(alpha: 0.15),
+                    valueColor: const AlwaysStoppedAnimation(LifeColors.money),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppGap.sm),
+            ],
             Padding(
               padding: const EdgeInsets.only(right: AppGap.sm),
               child: _NextTierBox(pos: pos, isPercent: isPercent),
@@ -495,53 +590,68 @@ class _NextTierBox extends StatelessWidget {
     final next = pos.next;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
-      decoration: BoxDecoration(
-        color: fg.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(AppRadius.sm),
-      ),
+      padding: EdgeInsets.zero,
       child: next == null
-          ? Text(isPercent ? '이번 주 최고 등급! 🎉' : '최고 등급이에요! 🎉',
-              style: TextStyle(fontSize: AppText.label, fontWeight: FontWeight.w800, color: fg))
+          ? Text(
+              isPercent ? '이번 주 최고 등급! 🎉' : '최고 등급이에요! 🎉',
+              style: TextStyle(
+                fontSize: AppText.label,
+                fontWeight: FontWeight.w800,
+                color: fg,
+              ),
+            )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Text('다음 ',
-                        style: TextStyle(
-                            fontSize: AppText.caption,
-                            fontWeight: FontWeight.w700,
-                            color: fg.withValues(alpha: 0.75))),
+                    Text(
+                      '다음 ',
+                      style: TextStyle(
+                        fontSize: AppText.caption,
+                        fontWeight: FontWeight.w700,
+                        color: fg.withValues(alpha: 0.75),
+                      ),
+                    ),
                     TierIcon(tier: next, size: 13),
                     const SizedBox(width: AppGap.xxs),
                     Flexible(
-                      child: Text(next.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              fontSize: AppText.label, fontWeight: FontWeight.w800, color: fg)),
+                      child: Text(
+                        next.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: AppText.label,
+                          fontWeight: FontWeight.w800,
+                          color: fg,
+                        ),
+                      ),
                     ),
                   ],
                 ),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(tierStartText(next, isPercent: isPercent),
-                      style: TextStyle(
-                          fontSize: AppText.bodyLg,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.3,
-                          color: fg)),
+                  child: Text(
+                    tierStartText(next, isPercent: isPercent),
+                    style: TextStyle(
+                      fontSize: AppText.bodyLg,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.3,
+                      color: fg,
+                    ),
+                  ),
                 ),
                 Text(
-                    '${tierValueText(pos.remaining ?? 0, isPercent: isPercent)} 남음',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: AppText.micro,
-                        fontWeight: FontWeight.w600,
-                        color: fg.withValues(alpha: 0.8))),
+                  '${tierValueText(pos.remaining ?? 0, isPercent: isPercent)} 남음',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: AppText.micro,
+                    fontWeight: FontWeight.w600,
+                    color: fg.withValues(alpha: 0.8),
+                  ),
+                ),
               ],
             ),
     );
@@ -549,8 +659,13 @@ class _NextTierBox extends StatelessWidget {
 }
 
 /// 전체 티어표 모달. 현재 티어 하이라이트 + (누적)보상 표시.
-void showTierTable(BuildContext context, List<Tier> tiers, int value,
-    {bool isPercent = false, String? childId}) {
+void showTierTable(
+  BuildContext context,
+  List<Tier> tiers,
+  int value, {
+  bool isPercent = false,
+  String? childId,
+}) {
   final pos = tierFor(tiers, value);
   showModalBottomSheet(
     context: context,
@@ -569,9 +684,14 @@ void showTierTable(BuildContext context, List<Tier> tiers, int value,
             controller: controller,
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
-              Text(isPercent ? '주간 저축률 티어표' : '누적 저축 티어표',
-                  style: const TextStyle(
-                      fontSize: AppText.heading, fontWeight: FontWeight.w900, letterSpacing: -0.5)),
+              Text(
+                isPercent ? '주간 저축률 티어표' : '누적 저축 티어표',
+                style: const TextStyle(
+                  fontSize: AppText.heading,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.5,
+                ),
+              ),
               const SizedBox(height: AppGap.sm),
               _ScoreHeader(pos: pos, isPercent: isPercent),
               const SizedBox(height: AppGap.md),
@@ -620,11 +740,14 @@ class _ScoreHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(isPercent ? '이번 주 저축률' : '내 저축 점수',
-              style: TextStyle(
-                  fontSize: AppText.label,
-                  fontWeight: FontWeight.w700,
-                  color: fg.withValues(alpha: 0.75))),
+          Text(
+            isPercent ? '이번 주 저축률' : '내 저축 점수',
+            style: TextStyle(
+              fontSize: AppText.label,
+              fontWeight: FontWeight.w700,
+              color: fg.withValues(alpha: 0.75),
+            ),
+          ),
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -632,46 +755,72 @@ class _ScoreHeader extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: Text(tierValueText(pos.value, isPercent: isPercent),
-                      style: TextStyle(
-                          fontSize: AppText.numHero,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1,
-                          color: fg)),
+                  child: Text(
+                    tierValueText(pos.value, isPercent: isPercent),
+                    style: TextStyle(
+                      fontSize: AppText.numHero,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -1,
+                      color: fg,
+                    ),
+                  ),
                 ),
               ),
               if (cur != null) ...[
                 const SizedBox(width: AppGap.sm),
                 TierIcon(tier: cur, size: 20),
                 const SizedBox(width: AppGap.xs),
-                Text(cur.title,
-                    style: TextStyle(
-                        fontSize: AppText.title, fontWeight: FontWeight.w800, color: fg)),
+                Text(
+                  cur.title,
+                  style: TextStyle(
+                    fontSize: AppText.title,
+                    fontWeight: FontWeight.w800,
+                    color: fg,
+                  ),
+                ),
               ],
             ],
           ),
           const SizedBox(height: AppGap.xs),
           if (next == null)
-            Text('최고 등급이에요! 🎉',
-                style: TextStyle(fontSize: AppText.bodyLg, fontWeight: FontWeight.w800, color: fg))
+            Text(
+              '최고 등급이에요! 🎉',
+              style: TextStyle(
+                fontSize: AppText.bodyLg,
+                fontWeight: FontWeight.w800,
+                color: fg,
+              ),
+            )
           else
             Text.rich(
               TextSpan(
-                style: TextStyle(fontSize: AppText.bodyLg, color: fg, height: 1.4),
+                style: TextStyle(
+                  fontSize: AppText.bodyLg,
+                  color: fg,
+                  height: 1.4,
+                ),
                 children: [
                   const TextSpan(text: '다음 '),
                   WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: TierIcon(tier: next, size: 15)),
+                    alignment: PlaceholderAlignment.middle,
+                    child: TierIcon(tier: next, size: 15),
+                  ),
                   TextSpan(
-                      text: ' ${next.title} ',
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    text: ' ${next.title} ',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   TextSpan(
-                      text: tierStartText(next, isPercent: isPercent),
-                      style: const TextStyle(fontWeight: FontWeight.w900)),
+                    text: tierStartText(next, isPercent: isPercent),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
                   TextSpan(
-                      text: '  ·  ${tierValueText(pos.remaining ?? 0, isPercent: isPercent)} 남음',
-                      style: TextStyle(fontSize: AppText.label, color: fg.withValues(alpha: 0.8))),
+                    text:
+                        '  ·  ${tierValueText(pos.remaining ?? 0, isPercent: isPercent)} 남음',
+                    style: TextStyle(
+                      fontSize: AppText.label,
+                      color: fg.withValues(alpha: 0.8),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -684,87 +833,104 @@ class _ScoreHeader extends StatelessWidget {
 /// 등급 사다리(기존 목록). 시트가 탭으로 갈라지면서 따로 뺐다.
 /// 각 줄 오른쪽에 "몇 점부터"를 굵게 두고, 현재 등급과 다음 목표를 표시한다.
 List<Widget> _tierLadder(
-    BuildContext context, List<Tier> tiers, TierPosition pos, bool isPercent) {
+  BuildContext context,
+  List<Tier> tiers,
+  TierPosition pos,
+  bool isPercent,
+) {
   final scheme = Theme.of(context).colorScheme;
   final currentId = pos.current?.id;
   final nextId = pos.next?.id;
   return [
-            for (final t in tiers)
-              Card(
-                color: t.id == currentId ? scheme.primaryContainer : null,
-                shape: t.id == nextId
-                    ? RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        side: BorderSide(color: scheme.primary, width: 1.6),
-                      )
-                    : null,
-                child: ListTile(
-                  leading: TierIcon(tier: t, size: 26),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(tierValueText(t.threshold, isPercent: isPercent),
-                          style: TextStyle(
-                              fontSize: AppText.title,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.3,
-                              color: t.id == currentId ? scheme.onPrimaryContainer : null)),
-                      Text(
-                          t.id == currentId
-                              ? '지금 여기'
-                              : t.id == nextId
-                                  ? '다음 목표'
-                                  : '부터',
-                          style: TextStyle(
-                              fontSize: AppText.caption,
-                              fontWeight: t.id == currentId || t.id == nextId
-                                  ? FontWeight.w800
-                                  : FontWeight.w500,
-                              color: t.id == currentId
-                                  ? scheme.onPrimaryContainer
-                                  : t.id == nextId
-                                      ? scheme.primary
-                                      : scheme.onSurfaceVariant)),
-                    ],
-                  ),
-                  title: Row(
-                    children: [
-                      Flexible(
-                        child: Text(t.title,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: t.id == currentId ? scheme.onPrimaryContainer : null)),
-                      ),
-                      if (tierEnglishName(t.id) != null) ...[
-                        const SizedBox(width: AppGap.snug),
-                        Text(tierEnglishName(t.id)!,
-                            style: TextStyle(
-                                fontSize: AppText.label,
-                                fontWeight: FontWeight.w500,
-                                color: (t.id == currentId
-                                        ? scheme.onPrimaryContainer
-                                        : scheme.onSurfaceVariant)
-                                    .withValues(alpha: 0.7))),
-                      ],
-                      if (t.id == currentId) ...[
-                        const SizedBox(width: AppGap.snug),
-                        Icon(Icons.check_circle, size: 16, color: scheme.primary),
-                      ],
-                    ],
-                  ),
-                  subtitle: t.reward != null && t.reward!.isNotEmpty
-                      ? Text(
-                          '🎁 ${t.reward}',
-                          style: TextStyle(
-                              color: t.id == currentId
-                                  ? scheme.onPrimaryContainer.withValues(alpha: 0.85)
-                                  : scheme.onSurfaceVariant),
-                        )
-                      : null,
+    for (final t in tiers)
+      Card(
+        color: t.id == currentId ? scheme.primaryContainer : null,
+        shape: t.id == nextId
+            ? RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                side: BorderSide(color: scheme.primary, width: 1.6),
+              )
+            : null,
+        child: ListTile(
+          leading: TierIcon(tier: t, size: 26),
+          trailing: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                tierValueText(t.threshold, isPercent: isPercent),
+                style: TextStyle(
+                  fontSize: AppText.title,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.3,
+                  color: t.id == currentId ? scheme.onPrimaryContainer : null,
                 ),
               ),
+              Text(
+                t.id == currentId
+                    ? '지금 여기'
+                    : t.id == nextId
+                    ? '다음 목표'
+                    : '부터',
+                style: TextStyle(
+                  fontSize: AppText.caption,
+                  fontWeight: t.id == currentId || t.id == nextId
+                      ? FontWeight.w800
+                      : FontWeight.w600,
+                  color: t.id == currentId
+                      ? scheme.onPrimaryContainer
+                      : t.id == nextId
+                      ? scheme.primary
+                      : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          title: Row(
+            children: [
+              Flexible(
+                child: Text(
+                  t.title,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: t.id == currentId ? scheme.onPrimaryContainer : null,
+                  ),
+                ),
+              ),
+              if (tierEnglishName(t.id) != null) ...[
+                const SizedBox(width: AppGap.snug),
+                Text(
+                  tierEnglishName(t.id)!,
+                  style: TextStyle(
+                    fontSize: AppText.label,
+                    fontWeight: FontWeight.w600,
+                    color:
+                        (t.id == currentId
+                                ? scheme.onPrimaryContainer
+                                : scheme.onSurfaceVariant)
+                            .withValues(alpha: 0.7),
+                  ),
+                ),
+              ],
+              if (t.id == currentId) ...[
+                const SizedBox(width: AppGap.snug),
+                Icon(Icons.check_circle, size: 16, color: scheme.primary),
+              ],
+            ],
+          ),
+          subtitle: t.reward != null && t.reward!.isNotEmpty
+              ? Text(
+                  '🎁 ${t.reward}',
+                  style: TextStyle(
+                    color: t.id == currentId
+                        ? scheme.onPrimaryContainer.withValues(alpha: 0.85)
+                        : scheme.onSurfaceVariant,
+                  ),
+                )
+              : null,
+        ),
+      ),
   ];
 }
 
@@ -779,7 +945,8 @@ class _TierScoreExplainer extends ConsumerStatefulWidget {
   const _TierScoreExplainer({required this.childId});
 
   @override
-  ConsumerState<_TierScoreExplainer> createState() => _TierScoreExplainerState();
+  ConsumerState<_TierScoreExplainer> createState() =>
+      _TierScoreExplainerState();
 }
 
 class _TierScoreExplainerState extends ConsumerState<_TierScoreExplainer> {
@@ -799,8 +966,10 @@ class _TierScoreExplainerState extends ConsumerState<_TierScoreExplainer> {
       ),
       error: (e, _) => Padding(
         padding: const EdgeInsets.all(AppGap.lg),
-        child: Text('점수 내역을 불러오지 못했어요.',
-            style: TextStyle(color: scheme.onSurfaceVariant)),
+        child: Text(
+          '점수 내역을 불러오지 못했어요.',
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
       ),
       data: (bd) {
         final visible = bd.steps.take(_shown).toList();
@@ -817,9 +986,10 @@ class _TierScoreExplainerState extends ConsumerState<_TierScoreExplainer> {
                 '🏅 저축 점수는 통장에 있는 돈이랑 달라요. '
                 '어떤 돈이냐에 따라 점수에 들어가는 양이 달라요.',
                 style: TextStyle(
-                    fontSize: AppText.label,
-                    height: 1.5,
-                    color: palette.savings.fg),
+                  fontSize: AppText.label,
+                  height: 1.5,
+                  color: palette.savings.fg,
+                ),
               ),
             ),
             const SizedBox(height: AppGap.md),
@@ -857,7 +1027,9 @@ class _TierScoreExplainerState extends ConsumerState<_TierScoreExplainer> {
             // 두 몫을 더하면 지금 점수가 된다는 걸 식으로 못박는다.
             Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppGap.md, vertical: AppGap.sm),
+                horizontal: AppGap.md,
+                vertical: AppGap.sm,
+              ),
               decoration: BoxDecoration(
                 color: scheme.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(AppRadius.md),
@@ -868,7 +1040,9 @@ class _TierScoreExplainerState extends ConsumerState<_TierScoreExplainer> {
                   '${formatWon(bd.regularPool)} + ${formatWon(bd.giftScore)} '
                   '= 내 점수 ${formatWon(bd.tierScore)}',
                   style: const TextStyle(
-                      fontSize: AppText.body, fontWeight: FontWeight.w800),
+                    fontSize: AppText.body,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ),
@@ -883,18 +1057,21 @@ class _TierScoreExplainerState extends ConsumerState<_TierScoreExplainer> {
                 '💡 돈을 쓰면 선물 주머니에서 먼저 나가요. '
                 '그래서 선물이 남아 있는 동안은 많이 써도 점수가 조금만 떨어져요.',
                 style: TextStyle(
-                    fontSize: AppText.label,
-                    height: 1.5,
-                    color: palette.allowance.fg),
+                  fontSize: AppText.label,
+                  height: 1.5,
+                  color: palette.allowance.fg,
+                ),
               ),
             ),
             const SectionHeader('점수가 움직인 내역'),
             if (visible.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: AppGap.lg),
-                child: Text('아직 기록이 없어요.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: scheme.onSurfaceVariant)),
+                child: Text(
+                  '아직 기록이 없어요.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
               ),
             for (final s in visible) _ScoreStepRow(step: s),
             if (_shown < bd.steps.length) ...[
@@ -942,38 +1119,53 @@ class _PocketCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('$emoji $title',
-              style: TextStyle(
-                  fontSize: AppText.label,
-                  fontWeight: FontWeight.w800,
-                  color: pair.fg)),
+          Text(
+            '$emoji $title',
+            style: TextStyle(
+              fontSize: AppText.label,
+              fontWeight: FontWeight.w800,
+              color: pair.fg,
+            ),
+          ),
           const SizedBox(height: AppGap.xxs),
-          Text(subtitle,
-              style: TextStyle(
-                  fontSize: AppText.micro,
-                  height: 1.4,
-                  color: pair.fg.withValues(alpha: 0.85))),
+          Text(
+            subtitle,
+            style: TextStyle(
+              fontSize: AppText.micro,
+              height: 1.4,
+              color: pair.fg.withValues(alpha: 0.85),
+            ),
+          ),
           const SizedBox(height: AppGap.sm),
-          Text('남은 돈',
-              style: TextStyle(
-                  fontSize: AppText.micro,
-                  color: pair.fg.withValues(alpha: 0.85))),
+          Text(
+            '남은 돈',
+            style: TextStyle(
+              fontSize: AppText.micro,
+              color: pair.fg.withValues(alpha: 0.85),
+            ),
+          ),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(formatWon(left),
-                style: TextStyle(
-                    fontSize: AppText.title,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.4,
-                    color: pair.fg)),
+            child: Text(
+              formatWon(left),
+              style: TextStyle(
+                fontSize: AppText.title,
+                fontWeight: FontWeight.w900,
+                letterSpacing: -0.4,
+                color: pair.fg,
+              ),
+            ),
           ),
           const SizedBox(height: AppGap.xxs),
-          Text('$ratioLabel → ${formatWon(score)}',
-              style: TextStyle(
-                  fontSize: AppText.micro,
-                  fontWeight: FontWeight.w700,
-                  color: pair.fg)),
+          Text(
+            '$ratioLabel → ${formatWon(score)}',
+            style: TextStyle(
+              fontSize: AppText.micro,
+              fontWeight: FontWeight.w700,
+              color: pair.fg,
+            ),
+          ),
         ],
       ),
     );
@@ -997,11 +1189,10 @@ class _ScoreStepRow extends StatelessWidget {
     // 어느 주머니가 움직였는지. 아이가 "왜 이만큼만 빠졌지?"를 여기서 납득해야 한다.
     final String where;
     if (step.isIncome) {
-      where = step.isGift
-          ? '🎁 선물 주머니로 들어옴 · 10%만'
-          : '🐷 용돈 주머니로 들어옴 · 100%';
+      where = step.isGift ? '🎁 선물 주머니로 들어옴 · 10%만' : '🐷 용돈 주머니로 들어옴 · 100%';
     } else if (step.isSplitSpend) {
-      where = '🎁 선물 ${formatWon(step.fromGift)} + '
+      where =
+          '🎁 선물 ${formatWon(step.fromGift)} + '
           '🐷 용돈 ${formatWon(step.fromRegular)}에서 나감';
     } else if (step.fromGift > 0) {
       where = '🎁 선물 주머니에서 나감 · 10%만';
@@ -1022,16 +1213,19 @@ class _ScoreStepRow extends StatelessWidget {
                   '${step.category} ${formatWon(step.amount)} '
                   '${step.isIncome ? '받음' : '씀'}',
                   style: const TextStyle(
-                      fontSize: AppText.body, fontWeight: FontWeight.w700),
+                    fontSize: AppText.body,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(width: AppGap.sm),
               Text(
                 '${up ? '+' : ''}${formatWon(step.scoreDelta)}',
                 style: TextStyle(
-                    fontSize: AppText.body,
-                    fontWeight: FontWeight.w900,
-                    color: deltaColor),
+                  fontSize: AppText.body,
+                  fontWeight: FontWeight.w900,
+                  color: deltaColor,
+                ),
               ),
             ],
           ),
@@ -1039,18 +1233,24 @@ class _ScoreStepRow extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(where,
-                    style: TextStyle(
-                        fontSize: AppText.micro,
-                        height: 1.4,
-                        color: scheme.onSurfaceVariant)),
+                child: Text(
+                  where,
+                  style: TextStyle(
+                    fontSize: AppText.micro,
+                    height: 1.4,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
               ),
               const SizedBox(width: AppGap.sm),
               Text(
-                  '${formatDateShort(step.date)} · '
-                  '점수 ${formatWon(step.scoreAfter)}',
-                  style: TextStyle(
-                      fontSize: AppText.micro, color: scheme.onSurfaceVariant)),
+                '${formatDateShort(step.date)} · '
+                '점수 ${formatWon(step.scoreAfter)}',
+                style: TextStyle(
+                  fontSize: AppText.micro,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ),
           const Divider(height: AppGap.lg),

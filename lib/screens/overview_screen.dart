@@ -22,6 +22,10 @@ import '../widgets/rates_strip.dart';
 import '../widgets/tier_widgets.dart';
 import '../widgets/ui_kit.dart';
 import 'main_shell.dart';
+import 'quiz_screen.dart';
+import '../providers/quiz_provider.dart';
+import '../providers/heart_provider.dart' show todayProvider;
+import '../widgets/money/home_tiles.dart';
 
 /// 홈 화면에서 상세 통계(차트 묶음)를 펼쳤는지 여부. 기본은 접힘.
 final _showDetailsProvider = StateProvider<bool>((ref) => false);
@@ -46,12 +50,30 @@ Widget _homeGap(Widget child) {
 }
 
 /// 홈 + 통계를 합친 대시보드. 기본은 핵심 정보만, "상세 통계"는 접어서 보여준다.
-class OverviewScreen extends ConsumerWidget {
+class OverviewScreen extends ConsumerStatefulWidget {
   final Child child;
-  const OverviewScreen({super.key, required this.child});
+  const OverviewScreen({super.key, required this.child, required this.onEntry});
+  final VoidCallback onEntry;
+  @override
+  ConsumerState<OverviewScreen> createState() => _OverviewState();
+}
+
+class _OverviewState extends ConsumerState<OverviewScreen> {
+  Child get child => widget.child;
+  final _details = GlobalKey(), _interest = GlobalKey(), _top = GlobalKey();
+  void _jump(GlobalKey key) {
+    final target = key.currentContext;
+    if (target != null) {
+      Scrollable.ensureVisible(
+        target,
+        duration: Durations.medium3,
+        curve: Curves.easeOut,
+      );
+    }
+  }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final summaryAsync = ref.watch(summaryProvider(child.id));
     final transactionsAsync = ref.watch(transactionsProvider(child.id));
     final expenseByCategoryAsync = ref.watch(
@@ -63,6 +85,8 @@ class OverviewScreen extends ConsumerWidget {
     final balanceNow = summaryAsync.valueOrNull?['balance'] ?? 0;
     final settings = ref.watch(settingsProvider);
     final isChild = settings.isChild;
+    final hasPromises =
+        ref.watch(promisesProvider(child.id)).valueOrNull?.isNotEmpty ?? false;
     final showDetails = ref.watch(_showDetailsProvider);
 
     // 못 받고 넘어간 이자가 자동 지급됐으면, 앱을 열 때 한 번 축하 연출을 띄운다.
@@ -80,16 +104,130 @@ class OverviewScreen extends ConsumerWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          // 위쪽 카드 묶음. 카드마다 자기 여백을 갖고 있으면 금방 제각각이 되므로
-          // (예전엔 레벨업 8, 티어 0, 투자 5, 백업 12, 요청 0으로 다 달랐다)
-          // 여기서 _homeGap으로 한 번에 12씩 띄운다. 숨겨진 카드는 SizedBox.shrink를
-          // 돌려주므로 빈 간격이 남지 않는다.
-          _homeGap(MascotHello(balance: balanceNow, goals: goalsAsync.valueOrNull ?? const [])),
-          _homeGap(_buildLevelUpBanner(context, ref)),
-          _homeGap(_buildTierCard(ref)),
-          _homeGap(InvestStatusStrip(childId: child.id)),
-          if (!isChild) _homeGap(_buildBackupReminder(context, ref)),
-          _homeGap(_buildRequestsSection(context, ref, isChild)),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              MoneyBalance(
+                key: _top,
+                today: ref.watch(todayProvider),
+                name: child.name,
+                balance: summaryAsync.valueOrNull == null ? null : balanceNow,
+              ),
+              const SizedBox(height: AppGap.cozy),
+              _homeGap(
+                _buildLevelUpBanner(context, ref) ??
+                    MascotHello(
+                      balance: balanceNow,
+                      goals: goalsAsync.valueOrNull ?? const [],
+                    ),
+              ),
+              MoneyBudget(
+                txs: transactionsAsync.valueOrNull ?? const [],
+                budget: child.weeklyAllowanceDefault,
+                isChild: isChild,
+                onEntry: widget.onEntry,
+              ),
+              AllowanceHomeCard(child: child, isChild: isChild),
+              if (!isChild) _buildRequestsSection(context, ref, false),
+              SectionHeader(
+                '나의 저축',
+                trailing: TextButton.icon(
+                  onPressed: () => _jump(_details),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.chevron_right),
+                  label: const Text('자세히'),
+                ),
+              ),
+              _homeGap(_buildTierCard(ref)),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (child.bonusEnabled) ...[
+                      Expanded(
+                        child: BonusHomeCard(
+                          child: child,
+                          isChild: isChild,
+                          onPreview: () => _jump(_details),
+                        ),
+                      ),
+                      if (child.interestEnabled || hasPromises)
+                        const SizedBox(width: AppGap.cozy),
+                    ],
+                    if (child.interestEnabled || hasPromises)
+                      Expanded(
+                        child: InterestHomeCard(
+                          child: child,
+                          onPreview: () => _jump(_interest),
+                          annual: _currentInterestAnnual(ref, balanceNow),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (ref.watch(quizStateProvider(child.id)).valueOrNull
+                  case final quiz?)
+                MoneyQuizTile(
+                  done: quiz.weekDone,
+                  empty: quiz.bankEmpty,
+                  left: quiz.leftThisWeek,
+                  onPlay: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => QuizScreen(child: child)),
+                  ),
+                  onReview: () =>
+                      ref.read(mainTabIndexProvider.notifier).state = 3,
+                ),
+              SectionHeader(
+                '나의 저축 자세히',
+                key: _details,
+                trailing: OutlinedButton(
+                  onPressed: () => _jump(_top),
+                  child: const Text('맨 위로'),
+                ),
+              ),
+              BonusHomeCard(child: child, isChild: isChild),
+              InterestHomeCard(key: _interest, child: child),
+              SectionHeader(
+                isChild ? '갖고 싶은 것 (위시리스트)' : '저축 목표',
+                trailing: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.add_circle_outline),
+                  tooltip: isChild ? '부모님께 요청' : '목표 추가',
+                  onPressed: () => isChild
+                      ? _showWishlistRequestDialog(context, ref)
+                      : _showGoalDialog(context, ref),
+                ),
+              ),
+              goalsAsync.when(
+                loading: () => const _LoadingBox(height: 64),
+                error: (e, _) => Text('오류: $e'),
+                data: (goals) {
+                  if (goals.isEmpty) {
+                    return _MutedCard(
+                      text: isChild
+                          ? '갖고 싶은 게 있으면 + 버튼으로 부모님께 요청해보세요.'
+                          : '갖고 싶은 것을 목표로 등록해보세요. (+ 버튼)',
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final g in goals)
+                        _GoalCard(
+                          goal: g,
+                          balance: balanceNow,
+                          onEdit: isChild
+                              ? null
+                              : () =>
+                                    _showGoalDialog(context, ref, existing: g),
+                        ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: AppGap.sm),
+              if (isChild) _buildRequestsSection(context, ref, true),
+            ],
+          ),
           summaryAsync.when(
             loading: () => const _LoadingBox(height: 150),
             error: (e, _) => Text('오류: $e'),
@@ -132,40 +270,10 @@ class OverviewScreen extends ConsumerWidget {
                 });
               }
 
-              final txsForBudget = transactionsAsync.valueOrNull ?? const [];
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 잔액 + 이번 주 남은 예산 나란히
-                  IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: _BalanceMiniCard(
-                            childName: child.name,
-                            balance: balance,
-                            rate: rate,
-                            interestAnnualPercent: _currentInterestAnnual(
-                              ref,
-                              balance,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppGap.cozy),
-                        Expanded(
-                          child: _WeeklyBudgetMiniCard(
-                            txs: txsForBudget,
-                            weeklyBudget: child.weeklyAllowanceDefault,
-                            weeklyTiers:
-                                ref.watch(weeklyTiersProvider).valueOrNull ??
-                                const [],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: AppGap.md),
+                  const SectionHeader('지금까지 모은 돈'),
                   Row(
                     children: [
                       Expanded(
@@ -209,53 +317,13 @@ class OverviewScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AppGap.md),
                   const RatesStrip(),
-                  // 용돈 → 절약보너스 → 이자 순. 돈이 들어오는 순서대로 읽힌다.
-                  AllowanceHomeCard(child: child, isChild: isChild),
-                  BonusHomeCard(child: child, isChild: isChild),
-                  // 약속 카드는 이자 카드가 데리고 있다(약속 = 이자 보너스라
-                  // 붙어 있어야 뜻이 통하고, 이자를 접으면 같이 접힌다).
-                  InterestHomeCard(child: child),
                 ],
               );
             },
           ),
-          SectionHeader(
-            isChild ? '갖고 싶은 것 (위시리스트)' : '저축 목표',
-            trailing: IconButton(
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.add_circle_outline),
-              tooltip: isChild ? '부모님께 요청' : '목표 추가',
-              onPressed: () => isChild
-                  ? _showWishlistRequestDialog(context, ref)
-                  : _showGoalDialog(context, ref),
-            ),
-          ),
-          goalsAsync.when(
-            loading: () => const _LoadingBox(height: 64),
-            error: (e, _) => Text('오류: $e'),
-            data: (goals) {
-              if (goals.isEmpty) {
-                return _MutedCard(
-                  text: isChild
-                      ? '갖고 싶은 게 있으면 + 버튼으로 부모님께 요청해보세요.'
-                      : '갖고 싶은 것을 목표로 등록해보세요. (+ 버튼)',
-                );
-              }
-              return Column(
-                children: [
-                  for (final g in goals)
-                    _GoalCard(
-                      goal: g,
-                      balance: balanceNow,
-                      onEdit: isChild
-                          ? null
-                          : () => _showGoalDialog(context, ref, existing: g),
-                    ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: AppGap.sm),
+          const SizedBox(height: AppGap.cozy),
+          _homeGap(InvestStatusStrip(childId: child.id)),
+          if (!isChild) _homeGap(_buildBackupReminder(context, ref)),
           // 최근 내역은 내역 탭으로 이동(홈을 간결하게).
           Card(
             child: ListTile(
@@ -418,7 +486,9 @@ class OverviewScreen extends ConsumerWidget {
                                     const SizedBox(width: AppGap.sm),
                                     Expanded(
                                       child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.xs,
+                                        ),
                                         child: LinearProgressIndicator(
                                           value: maxV == 0 ? 0 : e.value / maxV,
                                           minHeight: 10,
@@ -508,14 +578,18 @@ class OverviewScreen extends ConsumerWidget {
                                         .toDouble(),
                                     color: palette.income.fg,
                                     width: 9,
-                                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.xs,
+                                    ),
                                   ),
                                   BarChartRodData(
                                     toY: (map[recent[i]]!['expense'] ?? 0)
                                         .toDouble(),
                                     color: palette.expense.fg,
                                     width: 9,
-                                    borderRadius: BorderRadius.circular(AppRadius.xs),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.xs,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -786,8 +860,6 @@ class OverviewScreen extends ConsumerWidget {
         ref.watch(transactionsProvider(child.id)).valueOrNull ?? const [];
     final savePct = weeklySavePercent(txs, child.weeklyAllowanceDefault);
 
-    // 카드 자체에 상하 5px 마진이 있으므로 추가 패딩을 두지 않는다.
-    // (예전엔 bottom 8이 더 붙어 아래 카드와 간격이 18px로 벌어져 보였음)
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -800,7 +872,7 @@ class OverviewScreen extends ConsumerWidget {
               childId: child.id,
             ),
           ),
-          const SizedBox(width: AppGap.xs),
+          const SizedBox(width: AppGap.cozy),
           Expanded(
             child: TierSummaryCard(
               label: '주간 저축률',
@@ -815,50 +887,52 @@ class OverviewScreen extends ConsumerWidget {
   }
 
   /// 새 티어 도달 시 축하 배너. 마지막으로 축하한 순서보다 높아졌을 때만 1회 표시.
-  Widget _buildLevelUpBanner(BuildContext context, WidgetRef ref) {
+  Widget? _buildLevelUpBanner(BuildContext context, WidgetRef ref) {
     final tierScore =
         ref.watch(summaryProvider(child.id)).valueOrNull?['tierScore'] ?? 0;
     final tiers = ref.watch(savingsTiersProvider).valueOrNull ?? const [];
-    if (tiers.isEmpty) return const SizedBox.shrink();
+    if (tiers.isEmpty) return null;
     final pos = tierFor(tiers, tierScore);
     final cur = pos.current;
     final lastCelebrated = ref.watch(settingsProvider).lastCelebratedTierOrder;
     // 기본 티어(흙, order 1)는 축하하지 않는다.
     if (cur == null || cur.sortOrder <= 1 || cur.sortOrder <= lastCelebrated) {
-      return const SizedBox.shrink();
+      return null;
     }
     final scheme = Theme.of(context).colorScheme;
     // 간격은 _homeGap이 붙여준다(카드 자체는 여백을 갖지 않는다).
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [scheme.tertiaryContainer, scheme.primaryContainer],
-        ),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? scheme.tertiaryContainer
+            : LifeColors.warm,
         borderRadius: BorderRadius.circular(AppRadius.lg),
       ),
       child: Row(
         children: [
-          TierIcon(tier: cur, size: 34),
+          const MoneyMascot(MascotPose.cheer, height: AppEmoji.lg),
+          TierIcon(tier: cur, size: PixelSize.sm),
           const SizedBox(width: AppGap.md),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '🎉 "${cur.title}" 티어 달성!',
+                  '${child.name}의 ${cur.title} 등급 달성!',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: AppText.title,
-                    color: scheme.onPrimaryContainer,
+                    color: scheme.onSurface,
                   ),
                 ),
                 if (cur.reward != null && cur.reward!.isNotEmpty)
                   Text(
                     '보상: ${cur.reward}',
                     style: TextStyle(
-                      fontSize: AppText.label,
-                      color: scheme.onPrimaryContainer.withValues(alpha: 0.9),
+                      fontSize: AppText.title,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
                     ),
                   ),
               ],
@@ -875,7 +949,7 @@ class OverviewScreen extends ConsumerWidget {
     );
   }
 
-  /// Export를 오래 안 했으면 상단에 백업 공유 안내 배너.
+  /// Export를 오래 안 했으면 백업 공유 안내 배너.
   Widget _buildBackupReminder(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final txs =
@@ -910,8 +984,7 @@ class OverviewScreen extends ConsumerWidget {
             ),
           ),
           TextButton(
-            onPressed: () =>
-                ref.read(mainTabIndexProvider.notifier).state = 4,
+            onPressed: () => ref.read(mainTabIndexProvider.notifier).state = 4,
             child: const Text('설정으로'),
           ),
         ],
@@ -1003,218 +1076,6 @@ class OverviewScreen extends ConsumerWidget {
   }
 }
 
-/// 홈 상단 좌측: 잔액 미니 카드(그라데이션). 오른쪽 주간예산 카드와 나란히.
-class _BalanceMiniCard extends StatelessWidget {
-  final String childName;
-  final int balance;
-  final double rate;
-  final double? interestAnnualPercent; // 지금 적용받는 연 이자율(없으면 미표시)
-  const _BalanceMiniCard({
-    required this.childName,
-    required this.balance,
-    required this.rate,
-    this.interestAnnualPercent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = appPalette(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        gradient: LinearGradient(
-          colors: [palette.heroFrom, palette.heroTo],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 15,
-                color: palette.heroText.withValues(alpha: 0.85),
-              ),
-              const SizedBox(width: AppGap.xs),
-              Flexible(
-                child: Text(
-                  '$childName의 잔액',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: palette.heroText.withValues(alpha: 0.78),
-                    fontSize: AppText.label,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppGap.md),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              formatWon(balance),
-              style: TextStyle(
-                color: palette.heroText,
-                fontSize: AppText.numXl,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.1,
-              ),
-            ),
-          ),
-          if (interestAnnualPercent != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '저축 이자 연 ${formatPercent(interestAnnualPercent!)}%',
-                style: TextStyle(
-                  color: palette.heroText.withValues(alpha: 0.8),
-                  fontSize: AppText.caption,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          const SizedBox(height: AppGap.cozy),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: palette.heroText.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppRadius.xl),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.trending_up, size: 13, color: palette.heroText),
-                const SizedBox(width: AppGap.xs),
-                Text(
-                  '저축비율 ${rate.toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    color: palette.heroText,
-                    fontSize: AppText.label,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// 홈 상단 우측: 이번 주 남은 예산 미니 카드. 왼쪽 잔액 카드와 나란히.
-class _WeeklyBudgetMiniCard extends StatelessWidget {
-  final List<TransactionEntry> txs;
-  final int weeklyBudget;
-  final List<Tier> weeklyTiers;
-  const _WeeklyBudgetMiniCard({
-    required this.txs,
-    required this.weeklyBudget,
-    this.weeklyTiers = const [],
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final spent = weeklySpent(txs);
-    final remaining = weeklyBudget - spent;
-    final palette = appPalette(context);
-    final scheme = Theme.of(context).colorScheme;
-    final ratio = weeklyBudget == 0
-        ? 0.0
-        : (spent / weeklyBudget).clamp(0.0, 1.0);
-    final over = remaining < 0;
-    final barColor = over ? palette.expense.fg : palette.income.fg;
-    final savePct = weeklySavePercent(txs, weeklyBudget);
-    final weeklyTier = tierFor(weeklyTiers, savePct).current;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.calendar_today_rounded,
-                size: 14,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppGap.xs),
-              Flexible(
-                child: Text(
-                  over ? '이번 주 예산 초과' : '이번 주 남은 예산',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: AppText.label,
-                    fontWeight: FontWeight.w600,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppGap.md),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              '${over ? '-' : ''}${formatWon(remaining.abs())}',
-              style: TextStyle(
-                fontSize: AppText.numXl,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -1.1,
-                color: over ? palette.expense.fg : scheme.onSurface,
-              ),
-            ),
-          ),
-          const SizedBox(height: AppGap.cozy),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.xs),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 7,
-              backgroundColor: scheme.surfaceContainerHighest,
-              valueColor: AlwaysStoppedAnimation(barColor),
-            ),
-          ),
-          const SizedBox(height: AppGap.sm),
-          if (weeklyTier != null && !over)
-            Text(
-              '${weeklyTier.icon} ${weeklyTier.title} · 저축 $savePct%',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: AppText.caption,
-                fontWeight: FontWeight.w700,
-                color: scheme.onSurfaceVariant,
-              ),
-            )
-          else
-            Text(
-              '용돈 ${formatWon(weeklyBudget)} · 지출 ${formatWon(spent)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: AppText.caption, color: scheme.onSurfaceVariant),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// 상세 통계 펼치기/접기 버튼. 홈 요약 바로 아래에 크게 배치해 접근성 ↑.
 class _DetailsToggleButton extends StatelessWidget {
   final bool expanded;
@@ -1285,14 +1146,14 @@ class _SavingsRateCard extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 118,
-              height: 118,
+              width: 88,
+              height: 88,
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   SizedBox(
-                    width: 118,
-                    height: 118,
+                    width: 88,
+                    height: 88,
                     child: CircularProgressIndicator(
                       value: rate / 100,
                       strokeWidth: 12,
@@ -1302,31 +1163,34 @@ class _SavingsRateCard extends StatelessWidget {
                     ),
                   ),
                   Container(
-                    width: 84,
-                    height: 84,
+                    width: 72,
+                    height: 72,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Theme.of(context).cardColor,
+                      color: scheme.surface,
                     ),
                     alignment: Alignment.center,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${rate.toStringAsFixed(0)}%',
-                          style: const TextStyle(
-                            fontSize: AppText.numLg,
-                            fontWeight: FontWeight.w800,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${rate.toStringAsFixed(0)}%',
+                            style: const TextStyle(
+                              fontSize: AppText.numLg,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                        ),
-                        Text(
-                          '저축비율',
-                          style: TextStyle(
-                            fontSize: AppText.caption,
-                            color: scheme.onSurfaceVariant,
+                          Text(
+                            '저축비율',
+                            style: TextStyle(
+                              fontSize: AppText.caption,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -1351,8 +1215,9 @@ class _SavingsRateCard extends StatelessWidget {
 
   Widget _row(BuildContext context, String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: AppGap.xs,
       children: [
         Text(
           label,
@@ -1384,7 +1249,12 @@ class _TransferBanner extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pair = appPalette(context).savings;
     return Container(
-      padding: const EdgeInsets.fromLTRB(AppGap.md, AppGap.md, AppGap.xs, AppGap.md),
+      padding: const EdgeInsets.fromLTRB(
+        AppGap.md,
+        AppGap.md,
+        AppGap.xs,
+        AppGap.md,
+      ),
       decoration: BoxDecoration(
         color: pair.bg,
         borderRadius: BorderRadius.circular(AppRadius.lg),
@@ -1415,7 +1285,11 @@ class _TransferBanner extends ConsumerWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: '이 안내 닫기',
-            icon: Icon(Icons.close, color: pair.fg.withValues(alpha: 0.7), size: 18),
+            icon: Icon(
+              Icons.close,
+              color: pair.fg.withValues(alpha: 0.7),
+              size: 18,
+            ),
             onPressed: () =>
                 ref.read(settingsProvider.notifier).dismissTransferBanner(),
           ),
@@ -1527,7 +1401,10 @@ class _GoalCard extends StatelessWidget {
                 reached
                     ? '목표 달성! ${formatWon(goal.targetAmount)} 모았어요 🎉'
                     : '${formatWon(balance)} / ${formatWon(goal.targetAmount)} · ${formatWon(goal.targetAmount - balance)} 남음',
-                style: TextStyle(fontSize: AppText.label, color: scheme.onSurfaceVariant),
+                style: TextStyle(
+                  fontSize: AppText.label,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
           ),
@@ -1622,21 +1499,22 @@ class _MonthlyBreakdownCardState extends State<_MonthlyBreakdownCard> {
 
   Widget _row(String label, String value, Color? color, bool big) => Padding(
     padding: EdgeInsets.symmetric(vertical: big ? 3 : 2),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: AppGap.xs,
       children: [
         Text(
           label,
           style: TextStyle(
-            fontSize: big ? 14 : 13,
-            fontWeight: big ? FontWeight.w600 : FontWeight.normal,
+            fontSize: big ? AppText.bodyLg : AppText.body,
+            fontWeight: big ? FontWeight.w700 : FontWeight.w600,
             color: big ? null : Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
         Text(
           value,
           style: TextStyle(
-            fontSize: big ? 15 : 13,
+            fontSize: big ? AppText.title : AppText.body,
             fontWeight: big ? FontWeight.w800 : FontWeight.w600,
             letterSpacing: big ? -0.4 : 0,
             color: color,
@@ -1741,12 +1619,16 @@ class _YearSummaryCardState extends State<_YearSummaryCard> {
     Color color,
   ) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: AppGap.xs,
       children: [
         Text(
           label,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: AppText.bodyLg),
+          style: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: AppText.bodyLg,
+          ),
         ),
         Text(
           value,
@@ -1763,8 +1645,9 @@ class _YearSummaryCardState extends State<_YearSummaryCard> {
 
   Widget _sub(BuildContext context, String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      spacing: AppGap.xs,
       children: [
         Text(
           label,
@@ -1775,7 +1658,10 @@ class _YearSummaryCardState extends State<_YearSummaryCard> {
         ),
         Text(
           value,
-          style: const TextStyle(fontSize: AppText.body, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: AppText.body,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
     ),
@@ -1808,7 +1694,10 @@ class _MonthSummaryCard extends StatelessWidget {
         children: [
           Text(
             label,
-            style: TextStyle(fontSize: AppText.label, color: scheme.onSurfaceVariant),
+            style: TextStyle(
+              fontSize: AppText.label,
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: AppGap.xs),
           FittedBox(
