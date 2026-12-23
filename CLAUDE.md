@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.35.1+58** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.35.2+59**(출시 전, 정식 배포는 v1.35.1) (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
   APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
@@ -41,6 +41,7 @@
     enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것. 용돈 마스코트(`widgets/money_mascot.dart`)는 블록 탐험가 SVG 10장(`assets/mascot/`).
   - **스킨**(`services/skin_package.dart`, `providers/skin_provider.dart`, `screens/skin_screen.dart`): 주인이 넣고 싶은 그림은 앱이 아니라 스킨 zip으로 각 폰에 넣는다.
     zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀌고, 없는 등급은 이모지다.
+    적용했던 스킨은 `skins/` 아래 폴더로 모두 남아 다시 고를 수 있다(이름이 같으면 새 것으로 바꾼다).
     이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰은 부모 암호가 있어야 바꾸거나 보낼 수 있다.
     카톡 등에서 zip을 열면 `SkinOpenActivity.kt`가 캐시에 복사하고 앱을 부르며, `SkinInbox`가 미리보기를 연다.
     ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).

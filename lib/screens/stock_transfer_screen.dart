@@ -134,6 +134,7 @@ class StockTransferScreen extends ConsumerWidget {
       floatingActionButton: isChild
           ? null
           : FloatingActionButton.extended(
+              heroTag: null, // 탭 두 개가 함께 떠 있어 같은 이름이면 화면을 옮길 때 부딪힌다
               onPressed: () => _showAddTransferDialog(context, ref),
               icon: const Icon(Icons.add),
               label: const Text('이체 기록 추가'),

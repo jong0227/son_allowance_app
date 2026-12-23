@@ -29,6 +29,15 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '1.35.2',
+    date: '2026년 12월 23일',
+    headline: '썼던 스킨을 다시 골라 쓸 수 있어요!',
+    changes: [
+      '한 번 적용한 스킨은 설정의 스킨 화면에 남아요. 누르면 파일 없이 바로 바뀌어요.',
+      '안 쓰는 스킨은 오른쪽 점 세 개를 눌러 지울 수 있어요.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.35.1',
     date: '2026년 12월 23일',
     headline: '앱 안에서 바로 업데이트할 수 있어요!',

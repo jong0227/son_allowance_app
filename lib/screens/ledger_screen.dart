@@ -303,6 +303,7 @@ class _LedgerScreenState extends ConsumerState<LedgerScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null, // 탭 두 개가 함께 떠 있어 같은 이름이면 화면을 옮길 때 부딪힌다
         // 자녀 모드: 본인 지출만 기록. 특별 수입(받은 용돈)은 부모가 입력.
         onPressed: isChild ? _showExpenseSheet : _showAddSheet,
         icon: const Icon(Icons.add),

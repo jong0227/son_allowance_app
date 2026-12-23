@@ -60,64 +60,99 @@ class _SkinPageState extends ConsumerState<SkinPage> {
     await Share.shareXFiles([XFile(skin.zip.path, mimeType: 'application/zip')]);
   }
 
-  Future<void> _reset() async {
+  /// 남겨 둔 스킨으로 바꾼다. null이면 기본 그림.
+  Future<void> _use(ActiveSkin? skin) async {
+    if (!await _parentOk(context, ref)) return;
+    final skins = ref.read(skinProvider.notifier);
+    await (skin == null ? skins.clear() : skins.use(skin));
+    if (mounted) {
+      heartToast(context, skin == null ? '기본 그림으로 바꿨어요.' : '‘${skin.info.name}’ 스킨으로 바꿨어요!');
+    }
+  }
+
+  Future<void> _remove(ActiveSkin skin) async {
     if (!await _parentOk(context, ref) || !mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('기본 그림으로 바꿀까요?'),
-        content: const Text('이 폰에서 스킨을 지워요. 다시 쓰려면 스킨 파일을 한 번 더 열어야 해요. 기록은 그대로예요.'),
+        title: Text('‘${skin.info.name}’ 스킨을 지울까요?'),
+        content: const Text('이 폰에서만 지워요. 다시 쓰려면 스킨 파일을 한 번 더 열어야 해요. 기록은 그대로예요.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('취소')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('바꾸기')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('지우기')),
         ],
       ),
     );
     if (ok != true) return;
-    await ref.read(skinProvider.notifier).clear();
-    if (mounted) heartToast(context, '기본 그림으로 바꿨어요.');
+    await ref.read(skinProvider.notifier).remove(skin);
+    if (mounted) heartToast(context, '스킨을 지웠어요.');
+  }
+
+  /// 고를 수 있는 그림 한 줄. [skin]이 null이면 기본 그림.
+  Widget _choice(ActiveSkin? skin, {required bool on}) {
+    final name = skin?.info.name ?? '기본 그림';
+    return LifeCard(
+      key: ValueKey(skin?.dir ?? 'basic'),
+      onTap: on ? null : () => _use(skin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                on ? Icons.check_circle : Icons.circle_outlined,
+                semanticLabel: on ? '쓰는 중' : '고르기',
+                color: on ? LifeColors.ink : LifeColors.sub,
+              ),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: Text(name, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+              ),
+              if (skin != null)
+                PopupMenuButton<VoidCallback>(
+                  tooltip: '$name 더 보기',
+                  onSelected: (run) => run(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: () => _send(skin), child: const Text('다른 폰으로 보내기')),
+                    PopupMenuItem(value: () => _remove(skin), child: const Text('이 폰에서 지우기')),
+                  ],
+                ),
+            ],
+          ),
+          const SizedBox(height: AppGap.xs),
+          Text(
+            skin == null ? '여우와 동물 친구, 블록 탐험가가 나와요.' : skinSummary(skin.info),
+            style: lifeText(AppText.bodyLg, color: LifeColors.sub, height: 1.5),
+          ),
+          if (skin != null) ...[
+            const SizedBox(height: AppGap.sm),
+            _SkinArt(info: skin.info, all: false, image: (path) => FileImage(skin.file(path))),
+          ],
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final skin = ref.watch(activeSkinProvider);
+    final saved = ref.watch(savedSkinsProvider).valueOrNull ?? [?skin];
     return HeartSubPage(
       title: '스킨',
       child: HeartBody(
         children: [
-          LifeCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SectionTitle(skin == null ? '기본 그림을 쓰고 있어요' : skin.info.name),
-                const SizedBox(height: AppGap.xs),
-                Text(
-                  skin == null ? '여우와 동물 친구, 블록 탐험가가 나와요.' : skinSummary(skin.info),
-                  style: lifeText(AppText.bodyLg, color: LifeColors.sub, height: 1.5),
-                ),
-                if (skin != null) ...[
-                  const SizedBox(height: AppGap.md),
-                  _SkinArt(
-                    info: skin.info,
-                    all: false,
-                    image: (path) => FileImage(skin.file(path)),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          _choice(null, on: skin == null),
+          for (final s in saved) _choice(s, on: s.dir == skin?.dir),
           PillButton(_busy ? '파일을 살펴보고 있어요…' : '파일에서 불러오기', onPressed: _busy ? null : _pick),
-          if (skin != null) ...[
-            PillButton('다른 폰으로 보내기', dark: false, onPressed: () => _send(skin)),
-            PillButton('기본 그림으로', dark: false, onPressed: _reset),
-          ],
           LifeCard(
             color: LifeColors.warm,
             child: Text(
+              '· 한 번 적용한 스킨은 여기에 남아요. 누르면 언제든 다시 바꿀 수 있어요.\n'
+              '· 이름이 같은 스킨을 적용하면 새 것으로 바뀌어요.\n'
               '· 카톡이나 Quick Share로 받은 스킨 파일을 누르고 Lifecraft를 골라도 돼요.\n'
               '· 스킨은 이 폰에만 적용돼요. 다른 폰에는 파일을 보내서 따로 적용해 주세요.\n'
               '· 그림만 바뀌고 하트, 용돈, 이야기 기록은 그대로예요.\n'
-              '· 앱을 지우면 스킨도 지워져요. 원래 파일을 보관해 주세요.\n'
+              '· 앱을 지우면 스킨도 모두 지워져요. 원래 파일을 보관해 주세요.\n'
               '· 다른 사람이 만든 캐릭터가 들어 있으면 가족끼리만 써 주세요.',
               style: lifeText(AppText.body, height: 1.6, color: warmInk),
             ),
