@@ -29,6 +29,15 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '1.35.1',
+    date: '2026년 12월 23일',
+    headline: '앱 안에서 바로 업데이트할 수 있어요!',
+    changes: [
+      '새 버전이 나오면 앱을 열 때 알려 줘요. "업데이트"만 누르면 앱이 알아서 받아서 설치해요.',
+      '처음 한 번은 엄마 아빠와 같이 "설치 허용"을 켜 주세요.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.35.0',
     date: '2026년 12월 23일',
     headline: '생일이 며칠 남았는지 세고, 친구들 그림도 바꿔요!',

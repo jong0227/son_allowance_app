@@ -9,6 +9,7 @@ import 'screens/life_shell.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/skin_screen.dart';
 import 'theme/app_theme.dart';
+import 'widgets/update_dialog.dart';
 
 final _demoNavigator = GlobalKey<NavigatorState>();
 
@@ -28,9 +29,7 @@ class AllowanceApp extends ConsumerWidget {
       theme: buildLightTheme(),
       darkTheme: buildDarkTheme(),
       navigatorKey: kDemo ? _demoNavigator : null,
-      builder: kDemo
-          ? (_, child) => DemoFrame(navigator: _demoNavigator, child: child!)
-          : null,
+      builder: kDemo ? (_, child) => DemoFrame(navigator: _demoNavigator, child: child!) : null,
       home: const _RootGate(),
     );
   }
@@ -61,29 +60,34 @@ class _RootGate extends ConsumerWidget {
         if (settings.isChild) {
           final mine = settings.deviceChildId;
           final owned = children.where((c) => c.id == mine).toList();
-          if (owned.isNotEmpty) return SkinInbox(child: LifeShell(child: owned.first));
+          if (owned.isNotEmpty) {
+            return SkinInbox(
+              child: UpdateGate(child: LifeShell(child: owned.first)),
+            );
+          }
           if (children.length == 1) {
             // 아이가 하나뿐이면 묻지 않고 정한다(업데이트 전부터 쓰던 아이 폰도 여기서 자동 지정).
             WidgetsBinding.instance.addPostFrameCallback((_) {
               ref.read(settingsProvider.notifier).setDeviceChildId(children.first.id);
             });
-            return SkinInbox(child: LifeShell(child: children.first));
+            return SkinInbox(
+              child: UpdateGate(child: LifeShell(child: children.first)),
+            );
           }
           return _PickDeviceChild(children: children);
         }
 
         final selectedId = ref.watch(selectedChildIdProvider);
-        final child = children.firstWhere(
-          (c) => c.id == selectedId,
-          orElse: () => children.first,
-        );
+        final child = children.firstWhere((c) => c.id == selectedId, orElse: () => children.first);
         if (selectedId != child.id) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             ref.read(selectedChildIdProvider.notifier).state = child.id;
           });
         }
 
-        return SkinInbox(child: LifeShell(child: child));
+        return SkinInbox(
+          child: UpdateGate(child: LifeShell(child: child)),
+        );
       },
     );
   }

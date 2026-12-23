@@ -5,8 +5,11 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.35.0+57** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.35.1+58** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
+- **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
+  APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
+  릴리스에는 진짜 앱 APK를 **하나만** 올릴 것(첫 번째 .apk를 받는다). 시험용 앱과 디버그 빌드에서는 저절로 확인하지 않는다.
 - **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18). v1.34.0은 **시험판(pre-release)**으로만 올렸다.
   시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식 v1.34.1은 시험판 폰에서도 업데이트를 확인할 수 있다.
   - 설정에서 하트를 켠 아이(`Children.heartEnabled`)에게만 `[Heart | Money]` 스위치가 나온다.
