@@ -177,6 +177,30 @@ final ddaysProvider = Provider.family<List<DDay>, String>((ref, childId) {
   ], ref.watch(todayProvider));
 });
 
+/// '오늘' 화면 위에 보여 줄 기다리는 날의 key. null이면 가장 가까운 날.
+/// 사람마다 보고 싶은 날이 달라 이 폰에만 둔다(동기화하지 않는다).
+class DDayPin extends FamilyNotifier<String?, String> {
+  String get _pref => 'ddayPin_$arg';
+
+  @override
+  String? build(String childId) => ref.watch(sharedPreferencesProvider).getString(_pref);
+
+  Future<void> pick(String? key) async {
+    state = key;
+    final prefs = ref.read(sharedPreferencesProvider);
+    key == null ? await prefs.remove(_pref) : await prefs.setString(_pref, key);
+  }
+}
+
+final ddayPinProvider = NotifierProvider.family<DDayPin, String?, String>(DDayPin.new);
+
+/// '오늘' 화면에 보여 줄 날. 고른 날이 지났거나 지워졌으면 가장 가까운 날로 돌아간다.
+final shownDDayProvider = Provider.family<DDay?, String>((ref, childId) {
+  final days = ref.watch(ddaysProvider(childId));
+  final pin = ref.watch(ddayPinProvider(childId));
+  return days.where((d) => d.key == pin).firstOrNull ?? days.firstOrNull;
+});
+
 /// 지금 보고 있는 아이의 친구들
 final friendsProvider = Provider<List<HeartFriend>>((ref) {
   final settings = ref.watch(settingsProvider);

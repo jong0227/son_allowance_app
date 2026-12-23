@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
-import '../../providers/database_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../life_shell.dart';
@@ -22,6 +21,9 @@ final heartTabIndexProvider = StateProvider<int>((ref) => 0);
 
 /// 아이 메뉴에서 '이야기'의 자리(오늘 화면에서 바로 넘어간다).
 const heartStoryTab = 2;
+
+/// 부모 메뉴에서 '할 일·소원'의 자리
+const parentTasksTab = 2;
 
 /// '내 기록' 점검표에서 누른 날과 할 일. 오늘 화면이 열리면서 그 날로 가고 그 할 일에 테를 두른다.
 final todayFocusProvider = StateProvider<({DateTime date, String? taskId})?>((ref) => null);
@@ -94,6 +96,8 @@ class _HeartShellState extends ConsumerState<HeartShell> {
     final tabs = isChild ? _childTabs : _parentTabs;
     final index = ref.watch(heartTabIndexProvider).clamp(0, tabs.length - 1);
     final child = widget.child;
+    void settings() =>
+        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(child: child)));
 
     return PopScope(
       canPop: false,
@@ -113,15 +117,13 @@ class _HeartShellState extends ConsumerState<HeartShell> {
               systemOverlayStyle: SystemUiOverlayStyle.dark,
               centerTitle: true,
               title: const ModeSwitch(),
-              actions: [
-                // 설정은 오른쪽 위 얼굴 아이콘으로(DESIGN-BRIEF 2장).
-                ProfileButton(
-                  child: child,
-                  onPressed: () => Navigator.of(
-                    context,
-                  ).push(MaterialPageRoute(builder: (_) => _SettingsPage(child: child))),
-                ),
-              ],
+              // 얼굴만으로는 설정인지 알기 어려워 톱니바퀴도 둔다. 왼쪽이라 가운데 단추가 밀리지 않는다.
+              leading: IconButton(
+                tooltip: '설정 열기',
+                icon: const Icon(Icons.settings_outlined, color: LifeColors.sub),
+                onPressed: settings,
+              ),
+              actions: [ProfileButton(child: child, onPressed: settings)],
             ),
             body: SafeArea(
               top: false,
@@ -157,23 +159,6 @@ class _HeartShellState extends ConsumerState<HeartShell> {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// 얼굴 아이콘으로 여는 설정. 값을 바꾸면 바로 보이도록 아이 정보를 계속 지켜본다
-/// (열 때 받은 값만 쓰면 스위치를 눌러도 그대로인 것처럼 보인다).
-class _SettingsPage extends ConsumerWidget {
-  const _SettingsPage({required this.child});
-  final Child child;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final kids = ref.watch(childrenListProvider).valueOrNull ?? const <Child>[];
-    final now = kids.firstWhere((c) => c.id == child.id, orElse: () => child);
-    return Scaffold(
-      appBar: AppBar(title: const Text('설정')),
-      body: SettingsScreen(child: now),
     );
   }
 }

@@ -22,9 +22,14 @@ void main() {
     List<String> keys(List<DDay> saved, DateTime today) => [
       for (final d in DDay.upcoming(saved, today)) d.key,
     ];
-    expect(keys([once], DateTime(2027, 1, 1)), ['a', 'kids', 'xmas']);
-    expect(keys([once], DateTime(2027, 1, 4)), ['kids', 'xmas']);
-    expect(keys([DDay.builtIn.first.hide()], DateTime(2027, 1, 1)), ['kids']);
+    expect(keys([once], DateTime(2027, 1, 1)), ['newyear', 'a', 'kids', 'parents', 'halloween', 'xmas']);
+    expect(keys([once], DateTime(2027, 1, 4)), ['kids', 'parents', 'halloween', 'xmas', 'newyear']);
+    expect(keys([DDay.builtIn.first.hide()], DateTime(2027, 1, 1)), [
+      'newyear',
+      'kids',
+      'parents',
+      'halloween',
+    ]);
   });
 
   test('저장했다가 그대로 읽고, 망가진 글은 건너뛴다', () {

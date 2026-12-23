@@ -31,62 +31,45 @@ class DDayList extends ConsumerWidget {
     final days = ref.watch(ddaysProvider(childId));
     final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     void open([DDay? d]) => openHeartPage(context, DDayForm(childId: childId, editing: d));
-    final first = days.firstOrNull;
+    final shown = ref.watch(shownDDayProvider(childId));
+    final pinned = days.any((d) => d.key == ref.watch(ddayPinProvider(childId)));
+    void pick(String? key) => ref.read(ddayPinProvider(childId).notifier).pick(key);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (first != null) ...[
-          _Next(first, today: today, onTap: () => open(first)),
+        if (shown != null) ...[
+          _Next(shown, today: today, onTap: () => open(shown)),
           const SizedBox(height: AppGap.md),
         ],
         PillButton('기다리는 날 추가', onPressed: open),
         const SizedBox(height: AppGap.md),
-        if (days.length > 1)
+        if (shown != null) ...[
+          SectionTitle(isChild ? '어떤 날을 보여 줄까?' : '이 폰에 보여 줄 날'),
+          const SizedBox(height: AppGap.sm),
           LifeCard(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            padding: const EdgeInsets.symmetric(vertical: 2),
             child: Column(
               children: [
-                for (final d in days.skip(1))
-                  InkWell(
-                    onTap: () => open(d),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(
-                        children: [
-                          PixelIcon(d.icon, size: PixelSize.md),
-                          const SizedBox(width: AppGap.cozy),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  d.title,
-                                  style: lifeText(AppText.title, weight: FontWeight.w800),
-                                ),
-                                Text(
-                                  dayLabel(d.next(today)),
-                                  style: lifeText(AppText.label, color: LifeColors.sub),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Text(
-                            ddayLabel(d.left(today)),
-                            style: lifeText(
-                              AppText.titleLg,
-                              weight: FontWeight.w900,
-                              color: LifeColors.lav,
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
-                        ],
-                      ),
-                    ),
+                _row(
+                  on: !pinned,
+                  title: '가장 가까운 날',
+                  note: isChild ? '날이 지나면 저절로 바뀌어' : '날이 지나면 저절로 바뀌어요',
+                  onTap: () => pick(null),
+                ),
+                for (final d in days)
+                  _row(
+                    on: pinned && d.key == shown.key,
+                    title: d.title,
+                    note: dayLabel(d.next(today)),
+                    left: ddayLabel(d.left(today)),
+                    onTap: () => pick(d.key),
+                    onEdit: () => open(d),
                   ),
               ],
             ),
           ),
-        if (days.length > 1) const SizedBox(height: AppGap.md),
+          const SizedBox(height: AppGap.md),
+        ],
         Text(
           isChild
               ? '생일이나 여행처럼 기다리는 날을 더 넣어 봐. 엄마 아빠 폰에서도 보여.'
@@ -96,9 +79,61 @@ class DDayList extends ConsumerWidget {
       ],
     );
   }
+
+  /// 한 줄을 누르면 그날을 고르고, 연필을 누르면 고친다.
+  Widget _row({
+    required bool on,
+    required String title,
+    required String note,
+    required VoidCallback onTap,
+    String? left,
+    VoidCallback? onEdit,
+  }) => Semantics(
+    selected: on,
+    button: true,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.only(left: 12),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Row(
+            children: [
+              Icon(
+                on ? Icons.radio_button_checked : Icons.radio_button_off,
+                color: on ? LifeColors.lav : LifeColors.sub,
+              ),
+              const SizedBox(width: AppGap.cozy),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: lifeText(AppText.title, weight: FontWeight.w800)),
+                    Text(note, style: lifeText(AppText.label, color: LifeColors.sub)),
+                  ],
+                ),
+              ),
+              if (left != null)
+                Text(
+                  left,
+                  style: lifeText(AppText.titleLg, weight: FontWeight.w900, color: LifeColors.lav),
+                ),
+              if (onEdit != null)
+                IconButton(
+                  tooltip: '$title 고치기',
+                  icon: const Icon(Icons.edit_outlined, size: 18, color: LifeColors.sub),
+                  onPressed: onEdit,
+                ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
-/// 가장 가까운 날
+/// '오늘' 화면에 보이는 날
 class _Next extends StatelessWidget {
   const _Next(this.day, {required this.today, required this.onTap});
   final DDay day;

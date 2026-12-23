@@ -28,6 +28,9 @@ class DDay {
   static const builtIn = [
     DDay(key: 'xmas', title: '크리스마스', month: 12, day: 25),
     DDay(key: 'kids', title: '어린이날', month: 5, day: 5),
+    DDay(key: 'newyear', title: '새해 첫날', month: 1, day: 1),
+    DDay(key: 'parents', title: '어버이날', month: 5, day: 8),
+    DDay(key: 'halloween', title: '핼러윈', month: 10, day: 31),
   ];
 
   static const maxTitle = 12;

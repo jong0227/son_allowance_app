@@ -23,6 +23,7 @@ import 'package:son_allowance_app/screens/heart/heart_shell.dart';
 import 'package:son_allowance_app/screens/heart/heart_widgets.dart';
 import 'package:son_allowance_app/screens/heart/shop_screen.dart';
 import 'package:son_allowance_app/screens/heart/story_screen.dart';
+import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 import 'package:son_allowance_app/theme/app_theme.dart';
@@ -326,6 +327,26 @@ void main() {
     await settle(tester);
     expect(find.text('D-10'), findsOneWidget);
     expect(await s.balance('k'), 0);
+
+    // 보고 싶은 날을 고르면 오늘 화면에도 그날이 나온다. 다시 '가장 가까운 날'로 돌릴 수 있다.
+    await tester.ensureVisible(find.text('내 생일'));
+    await tester.tap(find.text('내 생일'));
+    await settle(tester);
+    expect(find.text('10밤 자면 내 생일'), findsOneWidget);
+    await shot(tester, 'd_pick');
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.text('크리스마스'), findsNothing);
+    await tester.tap(find.text('내 생일'));
+    await settle(tester);
+    await tester.tap(find.text('가장 가까운 날'));
+    await settle(tester);
+    expect(find.text('2밤 자면 크리스마스'), findsOneWidget);
+    // 연필은 고치는 화면으로 간다.
+    await tester.ensureVisible(find.byTooltip('내 생일 고치기'));
+    await tester.tap(find.byTooltip('내 생일 고치기'));
+    await settle(tester);
+    expect(find.text('기다리는 날 고치기'), findsOneWidget);
     await finish(tester);
 
     await open(tester, AppSettings.childRole, today: DateTime(2026, 12, 25));
@@ -334,6 +355,75 @@ void main() {
     await shot(tester, 'd_today');
     await finish(tester);
   });
+
+  testWidgets('부모: 할 일이 하나도 없으면 빈 칸을 눌러 바로 넣으러 간다', (tester) async {
+    Future<void> money(HeartService s) => s.db.upsertTransaction(
+      TransactionEntriesCompanion.insert(
+        id: 'm',
+        childId: 'k',
+        date: DateTime(2026, 1, 2),
+        flow: 'income',
+        category: '생일',
+        amount: 1370264,
+      ),
+    );
+    // 좁은 폰에서 잔액이 커도 하트와 돈이 붙거나 넘치지 않는다.
+    await open(tester, '아빠', size: const Size(344, 740), seed: money);
+    await tab(tester, '아이 기록');
+    final gap =
+        tester.getTopLeft(find.text('1,370,264원')).dx -
+        tester.getTopRight(find.byType(HeartCount).first).dx;
+    expect(gap, greaterThanOrEqualTo(24));
+    await shot(tester, 'p_narrow');
+    await finish(tester);
+
+    await open(tester, '아빠', size: const Size(411, 960), seed: money);
+    await tab(tester, '아이 기록');
+    await tester.tap(find.text('스스로'));
+    await settle(tester);
+    await shot(tester, 'p_empty');
+    await tester.tap(find.textContaining('정해 둔 할 일이 없어요'));
+    await settle(tester);
+    expect(find.text('기본 할 일을 넣고 시작할까요?'), findsOneWidget);
+    await finish(tester);
+  });
+
+  for (final (owner, size) in [
+    ('아빠', const Size(411, 960)),
+    ('아빠', const Size(344, 740)),
+    (AppSettings.childRole, const Size(360, 740)),
+  ]) {
+    testWidgets('설정: 톱니바퀴로 열고 묶음마다 들어가 볼 수 있다 ($owner ${size.width})', (tester) async {
+      await open(tester, owner, size: size);
+      await tester.tap(find.byTooltip('설정 열기'));
+      await settle(tester);
+      final parent = owner == '아빠';
+      final name = parent ? 'dad${size.width.toInt()}' : 'kid';
+      expect(find.text('자주 쓰는 설정'), findsOneWidget);
+      await shot(tester, 'set_$name');
+      for (final g in SettingsGroup.values) {
+        final row = find.widgetWithText(ListTile, g.title);
+        if (!parent && g.parentOnly) {
+          expect(row, findsNothing, reason: g.title);
+          continue;
+        }
+        await tester.scrollUntilVisible(row, 120, scrollable: find.byType(Scrollable).last);
+        await settle(tester);
+        await tester.tap(row);
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: g.title);
+        expect(find.widgetWithText(AppBar, g.title), findsOneWidget);
+        await shot(tester, 'set_${name}_${g.name}');
+        // 끝까지 내려 봐도 넘치는 곳이 없어야 한다.
+        await tester.drag(find.byType(Scrollable).last, const Offset(0, -1500));
+        await settle(tester);
+        expect(tester.takeException(), isNull, reason: g.title);
+        await tester.pageBack();
+        await settle(tester);
+      }
+      await finish(tester);
+    });
+  }
 
   testWidgets('쓰던 가족에게는 새 기본 할 일을 부모에게 물어보고, 답하면 사라진다', (tester) async {
     final s = await open(

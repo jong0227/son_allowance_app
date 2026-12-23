@@ -39,543 +39,700 @@ import 'heart/friends_page.dart';
 
 const _exportImportService = ExportImportService();
 
+/// 설정 묶음. 자주 안 쓰는 것은 여기로 한 번 들어가서 고친다.
+enum SettingsGroup {
+  money('용돈과 이자', Icons.savings_outlined),
+  learn('퀴즈와 투자', Icons.emoji_events_outlined),
+  records('기록과 분류', Icons.receipt_long_outlined),
+  heart('하트 모드', Icons.favorite_border),
+  family('가족 연결과 백업', Icons.sync),
+  display('알림과 화면', Icons.notifications_none),
+  safety('잠금과 사용자', Icons.lock_outline),
+  about('앱 정보', Icons.info_outline);
+
+  const SettingsGroup(this.title, this.icon);
+  final String title;
+  final IconData icon;
+
+  /// 아이 폰에는 부모만 고치는 묶음이 나오지 않는다.
+  bool get parentOnly => this == money || this == learn || this == heart;
+}
+
+/// 새 화면으로 여는 설정(하트 모드의 톱니바퀴, 설정 묶음). 값을 바꾸면 바로 보이도록
+/// 아이 정보를 계속 지켜본다.
+class SettingsPage extends ConsumerWidget {
+  const SettingsPage({super.key, required this.child, this.group});
+  final Child child;
+  final SettingsGroup? group;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final kids = ref.watch(childrenListProvider).valueOrNull ?? const <Child>[];
+    final now = kids.firstWhere((c) => c.id == child.id, orElse: () => child);
+    return MoneySurface(
+      child: Scaffold(
+        appBar: AppBar(title: Text(group?.title ?? '설정')),
+        body: SafeArea(
+          top: false,
+          child: SettingsScreen(child: now, group: group, titled: false),
+        ),
+      ),
+    );
+  }
+}
+
+/// 설정. [group]이 없으면 첫 화면(자주 쓰는 것 + 묶음 목록), 있으면 그 묶음의 내용.
 class SettingsScreen extends ConsumerWidget {
   final Child child;
-  const SettingsScreen({super.key, required this.child});
+  final SettingsGroup? group;
+
+  /// 제목줄이 따로 없는 탭 안에서만 큰 제목을 붙인다.
+  final bool titled;
+  const SettingsScreen({
+    super.key,
+    required this.child,
+    this.group,
+    this.titled = true,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-      children: [
-        const MoneyTitle('설정'),
-        // 프로필 헤더
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppGap.lg),
-            child: Row(
-              children: [
-                ChildAvatar(child: child, size: 60),
-                const SizedBox(width: AppGap.lg),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        child.name,
-                        style: const TextStyle(
-                          fontSize: AppText.heading,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      const SizedBox(height: AppGap.xxs),
-                      Text(
-                        '기본 용돈 ${formatWon(child.weeklyAllowanceDefault)} · ${weekdayName(child.payDayOfWeek)}요일',
-                        style: TextStyle(
-                          fontSize: AppText.label,
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!settings.isChild)
-                  IconButton(
-                    onPressed: () => _showEditChildDialog(context, ref),
-                    icon: const Icon(Icons.edit_outlined),
-                  ),
-              ],
-            ),
-          ),
-        ),
-
-        if (!settings.isChild) ...[
-          const SectionHeader('과거 용돈 설정'),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.savings_outlined),
-              title: const Text('시작 날짜 + 지금까지 모은 돈'),
-              subtitle: const Text('두 개만 넣으면 그동안 받은 용돈·쓴 돈을 자동 계산해 내역에 넣어요'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showDialog(
-                context: context,
-                builder: (_) => _PastAllowanceDialog(child: child),
-              ),
-            ),
-          ),
-        ],
-
-        // 카테고리 관리는 부모만 (아이가 지출/수입 종류를 지우면 통계가 깨짐)
-        if (!settings.isChild) ...[
-          const SectionHeader('카테고리 관리'),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                _CategoryExpansion(
-                  title: '지출 카테고리',
-                  subtitle: '간식, 문구 등 사용 내역 종류',
-                  icon: Icons.shopping_bag_outlined,
-                  kind: 'expense',
-                  items: settings.expenseCategories,
-                  ref: ref,
-                ),
-                const Divider(height: 1),
-                _CategoryExpansion(
-                  title: '수입 종류',
-                  subtitle: '설날, 생일 등 특별 용돈 종류',
-                  icon: Icons.card_giftcard,
-                  kind: 'income',
-                  items: settings.incomeCategories,
-                  ref: ref,
-                ),
-                const Divider(height: 1),
-                _CategoryExpansion(
-                  title: '받은 사람',
-                  subtitle: '용돈을 준 사람 (엄마, 할머니 등)',
-                  icon: Icons.people_alt_outlined,
-                  kind: 'giver',
-                  items: settings.givers,
-                  ref: ref,
-                ),
-              ],
-            ),
-          ),
-        ],
-
-        if (!settings.isChild) ...[
-          const SectionHeader('절약 보너스 규칙'),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text('절약 보너스 사용'),
-                  subtitle: const Text('정해진 요일까지 목표 금액 이상 남기면 보너스 지급'),
-                  value: child.bonusEnabled,
-                  onChanged: (v) => ref
-                      .read(databaseProvider)
-                      .updateChildPartial(
-                        child.id,
-                        ChildrenCompanion(
-                          bonusEnabled: Value(v),
-                          updatedAt: Value(DateTime.now()),
-                        ),
-                      ),
-                ),
-                if (child.bonusEnabled)
-                  ListTile(
-                    leading: const Icon(Icons.emoji_events_outlined),
-                    title: Text(
-                      '매주 ${weekdayName(child.bonusDayOfWeek)}요일까지 ${formatWon(child.bonusThreshold)} 유지 시',
-                    ),
-                    subtitle: Text('${formatWon(child.bonusAmount)} 추가 지급'),
-                    trailing: const Icon(Icons.edit_outlined),
-                    onTap: () => _showBonusDialog(context, ref),
-                  ),
-              ],
-            ),
-          ),
-          const SectionHeader('저축 이자 규칙'),
-          Card(
-            child: Column(
-              children: [
-                SwitchListTile(
-                  title: const Text('저축 이자 사용'),
-                  subtitle: const Text('잔액에 주기적으로 이자를 붙여 저축을 장려해요'),
-                  value: child.interestEnabled,
-                  onChanged: (v) => ref
-                      .read(databaseProvider)
-                      .updateChildPartial(
-                        child.id,
-                        ChildrenCompanion(
-                          interestEnabled: Value(v),
-                          updatedAt: Value(DateTime.now()),
-                        ),
-                      ),
-                ),
-                if (child.interestEnabled)
-                  ListTile(
-                    leading: const Icon(Icons.percent),
-                    title: Text(
-                      child.interestUseBankRate
-                          ? '${child.interestPeriod == 0 ? '매주' : '매월'} · 은행 예금금리의 ${formatPercent(child.interestMultiplier)}배'
-                          : '${child.interestPeriod == 0 ? '매주' : '매월'} 잔액의 ${formatPercent(child.interestPercent)}% 이자',
-                    ),
-                    subtitle: Text(
-                      child.interestUseBankRate
-                          ? '진짜 금리가 오르내리면 이자도 같이 움직여요'
-                          : '고정 이율 · 홈에서 원버튼으로 지급',
-                    ),
-                    trailing: const Icon(Icons.edit_outlined),
-                    onTap: () => _showInterestDialog(context, ref),
-                  ),
-              ],
-            ),
-          ),
-          if (child.interestEnabled) ...[
-            const SectionHeader('부모님과 약속'),
-            _buildPromises(context, ref),
-            const SectionHeader('경제왕 퀴즈'),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.emoji_events_outlined),
-                title: Text('정답 1문제당 ${formatWon(child.quizReward)}'),
-                subtitle: Text(
-                  '주 $kQuizPerWeek문제 · 해설 보고 다시 맞히면 '
-                  '${formatWon(quizHalfReward(child.quizReward))}',
-                ),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => _showQuizRewardDialog(context, ref),
-              ),
-            ),
-            const SectionHeader('모의 투자'),
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.public),
-                title: Text(
-                  '투자 한도: 총 저축의 ${formatPercent(child.investLimitPercent)}%',
-                ),
-                subtitle: const Text('저축 포인트 중 이 비율까지만 지수에 넣을 수 있어요'),
-                trailing: const Icon(Icons.edit_outlined),
-                onTap: () => _showInvestLimitDialog(context, ref),
-              ),
-            ),
-            const SectionHeader('금리 표시 (COFIX·기준금리·예금)'),
-            _buildCofixSettings(context, ref),
-          ],
-        ],
-
-        if (!settings.isChild) ...[
-          const SectionHeader('하트 모드 (Heartcraft)'),
-          Card(
-            child: SwitchListTile(
-              secondary: const Icon(Icons.favorite_border),
-              title: Text('${child.name}에게 하트 모드 켜기'),
-              subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 꺼도 기록은 남아요.'),
-              value: child.heartEnabled,
-              onChanged: (v) => ref
-                  .read(databaseProvider)
-                  .updateChildPartial(
-                    child.id,
-                    ChildrenCompanion(
-                      heartEnabled: Value(v),
-                      updatedAt: Value(DateTime.now()),
-                    ),
-                  ),
-            ),
-          ),
-        ],
-
-        if (!settings.isChild && child.heartEnabled)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.auto_awesome_outlined),
-              title: const Text('AI 영어 친구'),
-              subtitle: Text(
-                ref.watch(buddyKeyProvider).valueOrNull != null
-                    ? '이 폰에서 켜져 있어요 · 나눈 대화 보기'
-                    : '아이가 AI와 이야기하며 영어 일기를 써요 (꺼짐)',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => BuddySettingsPage(child: child),
-                ),
-              ),
-            ),
-          ),
-
-        if (!settings.isChild && child.heartEnabled)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.pets_outlined),
-              title: const Text('하트 친구들'),
-              subtitle: Text(switch (ref.watch(friendsOfProvider(child.id))) {
-                [] => '여우만 나와요',
-                final on => '여우와 ${on.map((f) => f.title).join(', ')}',
-              }),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => FriendsPage(child: child)),
-              ),
-            ),
-          ),
-
-        const SectionHeader('스킨'),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.palette_outlined),
-            title: Text(ref.watch(activeSkinProvider)?.info.name ?? '기본 그림'),
-            subtitle: const Text('이 폰의 친구, 용돈 캐릭터, 저축 등급 그림을 바꿔요'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const SkinPage())),
-          ),
-        ),
-
-        const SectionHeader('실시간 자동 동기화'),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppGap.lg),
-            child: _buildSyncPanel(context, ref, settings),
-          ),
-        ),
-
-        // 백업/복원은 부모만. 특히 가져오기(Import)는 전체 데이터를 덮어쓴다.
-        if (!settings.isChild) ...[
-          const SectionHeader('수동 백업 (파일로 주고받기)'),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.upload_file),
-                  title: const Text('내보내기 (Export)'),
-                  subtitle: Text(
-                    settings.lastExportedAt != null
-                        ? '마지막 내보내기: ${formatDate(settings.lastExportedAt!)}'
-                        : '아직 내보낸 적 없음',
-                  ),
-                  onTap: () => _handleExport(context, ref),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.download),
-                  title: const Text('가져오기 (Import)'),
-                  subtitle: Text(
-                    settings.lastImportedAt != null
-                        ? '마지막 가져오기: ${formatDate(settings.lastImportedAt!)}'
-                        : '아직 가져온 적 없음',
-                  ),
-                  onTap: () => _handleImport(context, ref),
-                ),
-              ],
-            ),
-          ),
-        ],
-
-        const SectionHeader('알림'),
-        Card(
-          child: Column(
-            children: [
-              SwitchListTile(
-                title: const Text('용돈 지급일 / 이체 권장 알림'),
-                value: settings.notificationsEnabled,
-                onChanged: (v) async {
-                  await ref
-                      .read(settingsProvider.notifier)
-                      .setNotificationsEnabled(v);
-                  if (v) {
-                    await NotificationService.instance
-                        .scheduleWeeklyAllowanceReminder(
-                          childName: child.name,
-                          isoWeekday: child.payDayOfWeek,
-                        );
-                  } else {
-                    await NotificationService.instance
-                        .cancelAllowanceReminder();
-                  }
-                },
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                title: const Text('주간 리포트 알림'),
-                subtitle: const Text('매주 일요일 저녁, 이번 주 요약 리마인더'),
-                value: settings.weeklyReportEnabled,
-                onChanged: (v) async {
-                  await ref
-                      .read(settingsProvider.notifier)
-                      .setWeeklyReportEnabled(v);
-                  if (v) {
-                    await NotificationService.instance.scheduleWeeklyReport();
-                  } else {
-                    await NotificationService.instance.cancelWeeklyReport();
-                  }
-                },
-              ),
-            ],
-          ),
-        ),
-
-        const SectionHeader('용돈 이력'),
-        Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.event_available),
-                title: const Text('정기 용돈 지급 이력'),
-                subtitle: const Text('지급일별 지급/미지급 + 기간별 합계'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AllowanceHistoryScreen(child: child),
-                  ),
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.trending_up),
-                title: const Text('기본 용돈 변경 이력'),
-                subtitle: const Text('기본 용돈 금액을 언제 얼마로 바꿨는지'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showRateHistory(context, ref),
-              ),
-            ],
-          ),
-        ),
-
-        const SectionHeader('앱 잠금'),
-        Card(
-          child: Column(
-            children: [
-              SwitchListTile(
-                title: const Text('PIN 잠금 사용'),
-                value: settings.lockEnabled,
-                onChanged: (v) async {
-                  if (v) {
-                    _showSetPinDialog(context, ref);
-                  } else {
-                    await ref.read(settingsProvider.notifier).disableLock();
-                  }
-                },
-              ),
-              if (settings.lockEnabled)
-                ListTile(
-                  title: const Text('PIN 변경'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => _showSetPinDialog(context, ref),
-                ),
-            ],
-          ),
-        ),
-
-        const SectionHeader('화면 테마'),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppGap.md),
-            child: SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  label: Text('시스템'),
-                  icon: Icon(Icons.brightness_auto),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.light,
-                  label: Text('밝게'),
-                  icon: Icon(Icons.light_mode),
-                ),
-                ButtonSegment(
-                  value: ThemeMode.dark,
-                  label: Text('어둡게'),
-                  icon: Icon(Icons.dark_mode),
-                ),
-              ],
-              selected: {settings.themeMode},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) =>
-                  ref.read(settingsProvider.notifier).setThemeMode(s.first),
-            ),
-          ),
-        ),
-
-        if (!settings.isChild) ...[
-          const SectionHeader('티어 / 칭호'),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.workspace_premium_outlined),
-              title: const Text('티어 / 칭호 설정'),
-              subtitle: const Text('칭호·도달 금액·아이콘·보상 수정 (동기화됨)'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const TierSettingsScreen()),
-                );
-                // 수정 후 즉시 가족 문서로 전파
-                final sync = ref.read(familySyncServiceProvider);
-                if (sync.isActive) await sync.pushNow();
-              },
-            ),
-          ),
-          const SectionHeader('부모 암호'),
-          Card(
-            // 암호가 없으면 아이가 설정에서 그냥 부모 모드로 바꿔 모든 제한을 우회할 수 있다.
-            color: settings.hasParentPasscode
-                ? null
-                : appPalette(context).expense.bg,
-            child: ListTile(
-              leading: Icon(
-                settings.hasParentPasscode
-                    ? Icons.shield_outlined
-                    : Icons.gpp_maybe_outlined,
-                color: settings.hasParentPasscode
-                    ? null
-                    : appPalette(context).expense.fg,
-              ),
-              title: Text(
-                settings.hasParentPasscode ? '부모 암호 변경' : '부모 암호를 설정해주세요',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: settings.hasParentPasscode
-                      ? null
-                      : appPalette(context).expense.fg,
-                ),
-              ),
-              subtitle: Text(
-                settings.hasParentPasscode
-                    ? '아이 폰에서 부모 모드로 못 들어가게 막아요'
-                    : '지금은 아이가 설정에서 부모 모드로 바꿔 모든 제한을 풀 수 있어요.',
-                style: TextStyle(
-                  color: settings.hasParentPasscode
-                      ? null
-                      : appPalette(context).expense.fg,
-                ),
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => _showSetParentPasscodeDialog(context, ref),
-            ),
-          ),
-        ],
-
-        const SectionHeader('현재 기기 사용자'),
-        Card(
-          child: ListTile(
-            title: Text(settings.deviceOwner ?? '미설정'),
-            subtitle: Text(
-              settings.isChild
-                  ? '자녀 모드예요. 부모 모드로 바꾸려면 부모 암호가 필요해요.'
-                  : '내역 기록 시 "누가 입력했는지" 표시에 사용돼요.',
-            ),
-            trailing: DropdownButton<String>(
-              value: settings.deviceOwner,
-              underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(value: '아빠', child: Text('아빠')),
-                DropdownMenuItem(value: '엄마', child: Text('엄마')),
-                DropdownMenuItem(value: '아들', child: Text('아들')),
-              ],
-              onChanged: (v) => _handleRoleChange(context, ref, settings, v),
-            ),
-          ),
-        ),
-
-        const SectionHeader('앱 정보'),
-        Card(
-          child: ListTile(
-            leading: const PixelIcon('wish_gift', size: PixelSize.sm),
-            title: const Text('새로운 소식'),
-            subtitle: const Text('업데이트되면서 뭐가 바뀌었는지 볼 수 있어요'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => showReleaseNotes(context),
-          ),
-        ),
-        const Card(child: _AppVersionTile()),
-      ],
+      children: switch (group) {
+        null => _main(context, ref, settings),
+        SettingsGroup.money => _money(context, ref),
+        SettingsGroup.learn => _learn(context, ref),
+        SettingsGroup.records => _records(context, ref, settings),
+        SettingsGroup.heart => _heart(context, ref),
+        SettingsGroup.family => _family(context, ref, settings),
+        SettingsGroup.display => _display(context, ref, settings),
+        SettingsGroup.safety => _safety(context, ref, settings),
+        SettingsGroup.about => _about(context),
+      },
     );
   }
+
+  void _open(BuildContext context, Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  List<Widget> _main(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) {
+    final parent = !settings.isChild;
+    final often = <Widget>[
+      if (parent)
+        ListTile(
+          leading: const Icon(Icons.payments_outlined),
+          title: const Text('기본 용돈과 주는 요일'),
+          subtitle: Text(
+            '${formatWon(child.weeklyAllowanceDefault)} · ${weekdayName(child.payDayOfWeek)}요일',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showEditChildDialog(context, ref),
+        ),
+      if (parent && child.heartEnabled) ...[
+        ListTile(
+          leading: const Icon(Icons.auto_awesome_outlined),
+          title: const Text('AI 영어 친구'),
+          subtitle: Text(
+            ref.watch(buddyKeyProvider).valueOrNull != null
+                ? '이 폰에서 켜져 있어요 · 나눈 대화 보기'
+                : '아이가 AI와 이야기하며 영어 일기를 써요 (꺼짐)',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => BuddySettingsPage(child: child)),
+          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.pets_outlined),
+          title: const Text('하트 친구들'),
+          subtitle: Text(switch (ref.watch(friendsOfProvider(child.id))) {
+            [] => '여우만 나와요',
+            final on => '여우와 ${on.map((f) => f.title).join(', ')}',
+          }),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => FriendsPage(child: child))),
+        ),
+      ],
+      ListTile(
+        leading: const Icon(Icons.palette_outlined),
+        title: const Text('스킨'),
+        subtitle: Text(
+          '${ref.watch(activeSkinProvider)?.info.name ?? '기본 그림'} · 캐릭터 그림 바꾸기',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => Navigator.of(
+          context,
+        ).push(MaterialPageRoute(builder: (_) => const SkinPage())),
+      ),
+      const _AppVersionTile(brief: true),
+    ];
+    return [
+      if (titled) const MoneyTitle('설정'),
+      // 프로필 헤더
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(AppGap.lg),
+          child: Row(
+            children: [
+              ChildAvatar(child: child, size: 60),
+              const SizedBox(width: AppGap.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      child.name,
+                      style: const TextStyle(
+                        fontSize: AppText.heading,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: AppGap.xxs),
+                    Text(
+                      '기본 용돈 ${formatWon(child.weeklyAllowanceDefault)} · ${weekdayName(child.payDayOfWeek)}요일',
+                      style: TextStyle(
+                        fontSize: AppText.label,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (!settings.isChild)
+                IconButton(
+                  onPressed: () => _showEditChildDialog(context, ref),
+                  icon: const Icon(Icons.edit_outlined),
+                ),
+            ],
+          ),
+        ),
+      ),
+      // 암호가 없으면 아이가 모든 제한을 풀 수 있으니, 정할 때까지 첫 화면에 둔다.
+      if (parent && !settings.hasParentPasscode)
+        _passcodeCard(context, ref, settings),
+      const SectionHeader('자주 쓰는 설정'),
+      _tiles(often),
+      const SectionHeader('모든 설정'),
+      _tiles([
+        for (final g in SettingsGroup.values)
+          if (parent || !g.parentOnly)
+            ListTile(
+              leading: Icon(g.icon),
+              title: Text(g.title),
+              subtitle: _groupNote(context, ref, g, settings),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _open(context, SettingsPage(child: child, group: g)),
+            ),
+      ]),
+    ];
+  }
+
+  Widget _tiles(List<Widget> tiles) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (final (i, t) in tiles.indexed) ...[
+          if (i > 0) const Divider(height: 1),
+          t,
+        ],
+      ],
+    ),
+  );
+
+  /// 묶음 안에 무엇이 있는지. 동기화가 안 될 때는 들어가지 않아도 보이게 한다.
+  Widget _groupNote(
+    BuildContext context,
+    WidgetRef ref,
+    SettingsGroup g,
+    AppSettings settings,
+  ) {
+    final parent = !settings.isChild;
+    if (g == SettingsGroup.family &&
+        !kDemo &&
+        settings.familyCode != null &&
+        ref.watch(syncStatusProvider).valueOrNull == SyncStatus.error) {
+      return Text(
+        '지금 동기화가 안 되고 있어요',
+        style: TextStyle(color: appPalette(context).expense.fg),
+      );
+    }
+    return Text(switch (g) {
+      SettingsGroup.money => '절약 보너스 · 저축 이자 · 약속 · 금리',
+      SettingsGroup.learn => '퀴즈 보상 · 투자 한도',
+      SettingsGroup.records =>
+        parent ? '용돈 이력 · 카테고리 · 저축 등급 · 예전 용돈' : '용돈 받은 기록',
+      SettingsGroup.heart => child.heartEnabled ? '켜져 있어요' : '꺼져 있어요',
+      SettingsGroup.family => parent ? '실시간 동기화 · 파일로 백업' : '실시간 동기화',
+      SettingsGroup.display => '알림 · 밝은 화면과 어두운 화면',
+      SettingsGroup.safety =>
+        parent ? 'PIN 잠금 · 부모 암호 · 이 폰 사용자' : 'PIN 잠금 · 이 폰 사용자',
+      SettingsGroup.about => '새로운 소식 · 앱 버전',
+    });
+  }
+
+  List<Widget> _money(BuildContext context, WidgetRef ref) => [
+    const SectionHeader('절약 보너스 규칙'),
+    Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('절약 보너스 사용'),
+            subtitle: const Text('정해진 요일까지 목표 금액 이상 남기면 보너스 지급'),
+            value: child.bonusEnabled,
+            onChanged: (v) => ref
+                .read(databaseProvider)
+                .updateChildPartial(
+                  child.id,
+                  ChildrenCompanion(
+                    bonusEnabled: Value(v),
+                    updatedAt: Value(DateTime.now()),
+                  ),
+                ),
+          ),
+          if (child.bonusEnabled)
+            ListTile(
+              leading: const Icon(Icons.emoji_events_outlined),
+              title: Text(
+                '매주 ${weekdayName(child.bonusDayOfWeek)}요일까지 ${formatWon(child.bonusThreshold)} 유지 시',
+              ),
+              subtitle: Text('${formatWon(child.bonusAmount)} 추가 지급'),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _showBonusDialog(context, ref),
+            ),
+        ],
+      ),
+    ),
+    const SectionHeader('저축 이자 규칙'),
+    Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('저축 이자 사용'),
+            subtitle: const Text('잔액에 주기적으로 이자를 붙여 저축을 장려해요'),
+            value: child.interestEnabled,
+            onChanged: (v) => ref
+                .read(databaseProvider)
+                .updateChildPartial(
+                  child.id,
+                  ChildrenCompanion(
+                    interestEnabled: Value(v),
+                    updatedAt: Value(DateTime.now()),
+                  ),
+                ),
+          ),
+          if (child.interestEnabled)
+            ListTile(
+              leading: const Icon(Icons.percent),
+              title: Text(
+                child.interestUseBankRate
+                    ? '${child.interestPeriod == 0 ? '매주' : '매월'} · 은행 예금금리의 ${formatPercent(child.interestMultiplier)}배'
+                    : '${child.interestPeriod == 0 ? '매주' : '매월'} 잔액의 ${formatPercent(child.interestPercent)}% 이자',
+              ),
+              subtitle: Text(
+                child.interestUseBankRate
+                    ? '진짜 금리가 오르내리면 이자도 같이 움직여요'
+                    : '고정 이율 · 홈에서 원버튼으로 지급',
+              ),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _showInterestDialog(context, ref),
+            ),
+        ],
+      ),
+    ),
+    if (child.interestEnabled) ...[
+      const SectionHeader('부모님과 약속'),
+      _buildPromises(context, ref),
+      const SectionHeader('금리 표시 (COFIX·기준금리·예금)'),
+      _buildCofixSettings(context, ref),
+    ],
+  ];
+
+  List<Widget> _learn(BuildContext context, WidgetRef ref) => [
+    const SectionHeader('경제왕 퀴즈'),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.emoji_events_outlined),
+        title: Text('정답 1문제당 ${formatWon(child.quizReward)}'),
+        subtitle: Text(
+          '주 $kQuizPerWeek문제 · 해설 보고 다시 맞히면 '
+          '${formatWon(quizHalfReward(child.quizReward))}',
+        ),
+        trailing: const Icon(Icons.edit_outlined),
+        onTap: () => _showQuizRewardDialog(context, ref),
+      ),
+    ),
+    const SectionHeader('모의 투자'),
+    Card(
+      child: ListTile(
+        leading: const Icon(Icons.public),
+        title: Text('투자 한도: 총 저축의 ${formatPercent(child.investLimitPercent)}%'),
+        subtitle: const Text('저축 포인트 중 이 비율까지만 투자 연습에 넣을 수 있어요'),
+        trailing: const Icon(Icons.edit_outlined),
+        onTap: () => _showInvestLimitDialog(context, ref),
+      ),
+    ),
+  ];
+
+  List<Widget> _records(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) => [
+    const SectionHeader('용돈 이력'),
+    Card(
+      child: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.event_available),
+            title: const Text('정기 용돈 지급 이력'),
+            subtitle: const Text('지급일별 지급/미지급 + 기간별 합계'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => AllowanceHistoryScreen(child: child),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            leading: const Icon(Icons.trending_up),
+            title: const Text('기본 용돈 변경 이력'),
+            subtitle: const Text('기본 용돈 금액을 언제 얼마로 바꿨는지'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showRateHistory(context, ref),
+          ),
+        ],
+      ),
+    ),
+    // 카테고리 관리는 부모만 (아이가 지출/수입 종류를 지우면 통계가 깨짐)
+    if (!settings.isChild) ...[
+      const SectionHeader('카테고리 관리'),
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            _CategoryExpansion(
+              title: '지출 카테고리',
+              subtitle: '간식, 문구 등 사용 내역 종류',
+              icon: Icons.shopping_bag_outlined,
+              kind: 'expense',
+              items: settings.expenseCategories,
+              ref: ref,
+            ),
+            const Divider(height: 1),
+            _CategoryExpansion(
+              title: '수입 종류',
+              subtitle: '설날, 생일 등 특별 용돈 종류',
+              icon: Icons.card_giftcard,
+              kind: 'income',
+              items: settings.incomeCategories,
+              ref: ref,
+            ),
+            const Divider(height: 1),
+            _CategoryExpansion(
+              title: '받은 사람',
+              subtitle: '용돈을 준 사람 (엄마, 할머니 등)',
+              icon: Icons.people_alt_outlined,
+              kind: 'giver',
+              items: settings.givers,
+              ref: ref,
+            ),
+          ],
+        ),
+      ),
+      const SectionHeader('티어 / 칭호'),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.workspace_premium_outlined),
+          title: const Text('티어 / 칭호 설정'),
+          subtitle: const Text('칭호·도달 금액·아이콘·보상 수정 (동기화됨)'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            await Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const TierSettingsScreen()),
+            );
+            // 수정 후 즉시 가족 문서로 전파
+            final sync = ref.read(familySyncServiceProvider);
+            if (sync.isActive) await sync.pushNow();
+          },
+        ),
+      ),
+      const SectionHeader('과거 용돈 설정'),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.savings_outlined),
+          title: const Text('시작 날짜 + 지금까지 모은 돈'),
+          subtitle: const Text('두 개만 넣으면 그동안 받은 용돈·쓴 돈을 자동 계산해 내역에 넣어요'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => showDialog(
+            context: context,
+            builder: (_) => _PastAllowanceDialog(child: child),
+          ),
+        ),
+      ),
+    ],
+  ];
+
+  List<Widget> _heart(BuildContext context, WidgetRef ref) => [
+    const SectionHeader('하트 모드 (Heartcraft)'),
+    Card(
+      child: SwitchListTile(
+        secondary: const Icon(Icons.favorite_border),
+        title: Text('${child.name}에게 하트 모드 켜기'),
+        subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 꺼도 기록은 남아요.'),
+        value: child.heartEnabled,
+        onChanged: (v) => ref
+            .read(databaseProvider)
+            .updateChildPartial(
+              child.id,
+              ChildrenCompanion(
+                heartEnabled: Value(v),
+                updatedAt: Value(DateTime.now()),
+              ),
+            ),
+      ),
+    ),
+  ];
+
+  List<Widget> _family(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) => [
+    const SectionHeader('실시간 자동 동기화'),
+    Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppGap.lg),
+        child: _buildSyncPanel(context, ref, settings),
+      ),
+    ),
+    // 백업/복원은 부모만. 특히 가져오기(Import)는 전체 데이터를 덮어쓴다.
+    if (!settings.isChild) ...[
+      const SectionHeader('수동 백업 (파일로 주고받기)'),
+      Card(
+        child: Column(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.upload_file),
+              title: const Text('내보내기 (Export)'),
+              subtitle: Text(
+                settings.lastExportedAt != null
+                    ? '마지막 내보내기: ${formatDate(settings.lastExportedAt!)}'
+                    : '아직 내보낸 적 없음',
+              ),
+              onTap: () => _handleExport(context, ref),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.download),
+              title: const Text('가져오기 (Import)'),
+              subtitle: Text(
+                settings.lastImportedAt != null
+                    ? '마지막 가져오기: ${formatDate(settings.lastImportedAt!)}'
+                    : '아직 가져온 적 없음',
+              ),
+              onTap: () => _handleImport(context, ref),
+            ),
+          ],
+        ),
+      ),
+    ],
+  ];
+
+  List<Widget> _display(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) => [
+    const SectionHeader('알림'),
+    Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('용돈 지급일 / 이체 권장 알림'),
+            value: settings.notificationsEnabled,
+            onChanged: (v) async {
+              await ref
+                  .read(settingsProvider.notifier)
+                  .setNotificationsEnabled(v);
+              if (v) {
+                await NotificationService.instance
+                    .scheduleWeeklyAllowanceReminder(
+                      childName: child.name,
+                      isoWeekday: child.payDayOfWeek,
+                    );
+              } else {
+                await NotificationService.instance.cancelAllowanceReminder();
+              }
+            },
+          ),
+          const Divider(height: 1),
+          SwitchListTile(
+            title: const Text('주간 리포트 알림'),
+            subtitle: const Text('매주 일요일 저녁, 이번 주 요약 리마인더'),
+            value: settings.weeklyReportEnabled,
+            onChanged: (v) async {
+              await ref
+                  .read(settingsProvider.notifier)
+                  .setWeeklyReportEnabled(v);
+              if (v) {
+                await NotificationService.instance.scheduleWeeklyReport();
+              } else {
+                await NotificationService.instance.cancelWeeklyReport();
+              }
+            },
+          ),
+        ],
+      ),
+    ),
+    const SectionHeader('화면 테마'),
+    Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppGap.md),
+        child: SegmentedButton<ThemeMode>(
+          segments: const [
+            ButtonSegment(
+              value: ThemeMode.system,
+              label: Text('시스템'),
+              icon: Icon(Icons.brightness_auto),
+            ),
+            ButtonSegment(
+              value: ThemeMode.light,
+              label: Text('밝게'),
+              icon: Icon(Icons.light_mode),
+            ),
+            ButtonSegment(
+              value: ThemeMode.dark,
+              label: Text('어둡게'),
+              icon: Icon(Icons.dark_mode),
+            ),
+          ],
+          selected: {settings.themeMode},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) =>
+              ref.read(settingsProvider.notifier).setThemeMode(s.first),
+        ),
+      ),
+    ),
+  ];
+
+  List<Widget> _safety(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) => [
+    const SectionHeader('앱 잠금'),
+    Card(
+      child: Column(
+        children: [
+          SwitchListTile(
+            title: const Text('PIN 잠금 사용'),
+            value: settings.lockEnabled,
+            onChanged: (v) async {
+              if (v) {
+                _showSetPinDialog(context, ref);
+              } else {
+                await ref.read(settingsProvider.notifier).disableLock();
+              }
+            },
+          ),
+          if (settings.lockEnabled)
+            ListTile(
+              title: const Text('PIN 변경'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => _showSetPinDialog(context, ref),
+            ),
+        ],
+      ),
+    ),
+    if (!settings.isChild) ...[
+      const SectionHeader('부모 암호'),
+      _passcodeCard(context, ref, settings),
+    ],
+    const SectionHeader('현재 기기 사용자'),
+    Card(
+      child: ListTile(
+        title: Text(settings.deviceOwner ?? '미설정'),
+        subtitle: Text(
+          settings.isChild
+              ? '자녀 모드예요. 부모 모드로 바꾸려면 부모 암호가 필요해요.'
+              : '내역 기록 시 "누가 입력했는지" 표시에 사용돼요.',
+        ),
+        trailing: DropdownButton<String>(
+          value: settings.deviceOwner,
+          underline: const SizedBox.shrink(),
+          items: const [
+            DropdownMenuItem(value: '아빠', child: Text('아빠')),
+            DropdownMenuItem(value: '엄마', child: Text('엄마')),
+            DropdownMenuItem(value: '아들', child: Text('아들')),
+          ],
+          onChanged: (v) => _handleRoleChange(context, ref, settings, v),
+        ),
+      ),
+    ),
+  ];
+
+  List<Widget> _about(BuildContext context) => [
+    Card(
+      child: ListTile(
+        leading: const PixelIcon('wish_gift', size: PixelSize.sm),
+        title: const Text('새로운 소식'),
+        subtitle: const Text('업데이트되면서 뭐가 바뀌었는지 볼 수 있어요'),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showReleaseNotes(context),
+      ),
+    ),
+    const Card(child: _AppVersionTile()),
+  ];
+
+  Widget _passcodeCard(
+    BuildContext context,
+    WidgetRef ref,
+    AppSettings settings,
+  ) => Card(
+    // 암호가 없으면 아이가 설정에서 그냥 부모 모드로 바꿔 모든 제한을 우회할 수 있다.
+    color: settings.hasParentPasscode ? null : appPalette(context).expense.bg,
+    child: ListTile(
+      leading: Icon(
+        settings.hasParentPasscode
+            ? Icons.shield_outlined
+            : Icons.gpp_maybe_outlined,
+        color: settings.hasParentPasscode
+            ? null
+            : appPalette(context).expense.fg,
+      ),
+      title: Text(
+        settings.hasParentPasscode ? '부모 암호 변경' : '부모 암호를 설정해주세요',
+        style: TextStyle(
+          fontWeight: FontWeight.w700,
+          color: settings.hasParentPasscode
+              ? null
+              : appPalette(context).expense.fg,
+        ),
+      ),
+      subtitle: Text(
+        settings.hasParentPasscode
+            ? '아이 폰에서 부모 모드로 못 들어가게 막아요'
+            : '지금은 아이가 설정에서 부모 모드로 바꿔 모든 제한을 풀 수 있어요.',
+        style: TextStyle(
+          color: settings.hasParentPasscode
+              ? null
+              : appPalette(context).expense.fg,
+        ),
+      ),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _showSetParentPasscodeDialog(context, ref),
+    ),
+  );
 
   /// 역할 전환. 자녀→부모(아빠/엄마)로 갈 때만 부모 암호를 요구한다.
   /// 암호가 설정돼 있지 않으면(초기) 부모가 아직 안 정한 것이므로 통과시키되 안내한다.
@@ -884,7 +1041,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: AppGap.cozy),
             Text(
               '모의 투자에 한 번에 넣어둘 수 있는 저축 포인트의 최대 비율이에요.\n'
-              '지수가 내리면 저축 포인트가 실제로 줄어드니, 너무 높게 잡지 않는 걸 권해요.',
+              '가격이 내리면 저축 포인트가 실제로 줄어드니, 너무 높게 잡지 않는 걸 권해요.',
               style: TextStyle(
                 fontSize: AppText.label,
                 height: 1.4,
@@ -1628,7 +1785,10 @@ class SettingsScreen extends ConsumerWidget {
     final statusText = statusAsync.when(
       data: (s) => switch (s) {
         SyncStatus.syncing => '동기화 중...',
-        SyncStatus.error => '동기화 오류 (인터넷 연결을 확인해주세요)',
+        SyncStatus.error =>
+          service.heartFailed
+              ? '하트 기록만 동기화가 안 돼요 (Firebase 보안 규칙을 확인해 주세요)'
+              : '동기화 오류 (인터넷 연결을 확인해주세요)',
         SyncStatus.idle =>
           service.lastSyncedAt != null
               ? '마지막 동기화: ${formatDate(service.lastSyncedAt!)}'
@@ -1673,7 +1833,7 @@ class SettingsScreen extends ConsumerWidget {
                 icon: const Icon(Icons.share_outlined),
                 tooltip: '코드 공유',
                 onPressed: () => Share.share(
-                  '용돈관리 앱 동기화 코드: $code\n앱 설정 > 실시간 자동 동기화 > "상대방 코드로 참여하기"에 입력해주세요.',
+                  '용돈관리 앱 동기화 코드: $code\n앱 설정 > 가족 연결과 백업 > "상대방 코드로 참여하기"에 입력해주세요.',
                 ),
               ),
           ],
@@ -1720,7 +1880,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppGap.cozy),
               const Text(
-                '이 코드를 상대방에게 알려주고, 상대방 폰의 설정 > 실시간 자동 동기화 > '
+                '이 코드를 상대방에게 알려주고, 상대방 폰의 설정 > 가족 연결과 백업 > '
                 '"상대방 코드로 참여하기"에 입력하면 자동으로 연결돼요.',
               ),
             ],
@@ -2075,7 +2235,10 @@ class _PastAllowanceDialogState extends ConsumerState<_PastAllowanceDialog> {
 
 /// 앱 버전 + 업데이트 확인. GitHub 최신 릴리즈와 비교해 새 버전이 있으면 안내.
 class _AppVersionTile extends ConsumerStatefulWidget {
-  const _AppVersionTile();
+  const _AppVersionTile({this.brief = false});
+
+  /// 설정 첫 화면에서는 업데이트 확인 한 줄만
+  final bool brief;
   @override
   ConsumerState<_AppVersionTile> createState() => _AppVersionTileState();
 }
@@ -2137,6 +2300,19 @@ class _AppVersionTileState extends ConsumerState<_AppVersionTile> {
 
   @override
   Widget build(BuildContext context) {
+    final update = ListTile(
+      leading: _checking
+          ? const SizedBox(
+              width: 22,
+              height: 22,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.system_update),
+      title: const Text('업데이트 확인'),
+      subtitle: Text(widget.brief ? '지금 $_version' : '새 버전이 있으면 받을 수 있어요'),
+      onTap: _checking ? null : _checkUpdate,
+    );
+    if (widget.brief) return update;
     return Column(
       children: [
         ListTile(
@@ -2145,18 +2321,7 @@ class _AppVersionTileState extends ConsumerState<_AppVersionTile> {
           subtitle: Text(_version),
         ),
         const Divider(height: 1),
-        ListTile(
-          leading: _checking
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.system_update),
-          title: const Text('업데이트 확인'),
-          subtitle: const Text('새 버전이 있으면 받을 수 있어요'),
-          onTap: _checking ? null : _checkUpdate,
-        ),
+        update,
         const Divider(height: 1),
         ListTile(
           leading: const Icon(Icons.open_in_new),

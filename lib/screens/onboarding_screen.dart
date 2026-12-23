@@ -63,7 +63,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 const Text('가족 연결',
                     style: TextStyle(fontSize: AppText.heading, fontWeight: FontWeight.w700)),
                 const SizedBox(height: AppGap.sm),
-                Text('부모님 앱의 설정 > 실시간 자동 동기화에서 발급한 6자리 코드를 입력하면 '
+                Text('부모님 앱의 설정 > 가족 연결과 백업에서 발급한 6자리 코드를 입력하면 '
                     '용돈 정보를 함께 볼 수 있어요.',
                     style: TextStyle(
                         fontSize: AppText.body,
