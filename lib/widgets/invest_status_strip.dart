@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../providers/database_provider.dart';
+import '../providers/etf_provider.dart';
 import '../providers/market_provider.dart';
-import '../screens/invest_screen.dart' show holdingValue, investUp, investDown;
+import '../screens/invest_screen.dart' show investUp, investDown;
 import '../screens/main_shell.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -21,17 +21,11 @@ class InvestStatusStrip extends ConsumerWidget {
     final border = theme.dividerColor;
     final textSecondary = theme.colorScheme.onSurfaceVariant;
 
-    final holdings = ref.watch(holdingsProvider(childId));
-    final indicesAsync = ref.watch(investIndicesProvider);
-    final indices = indicesAsync.valueOrNull ?? const [];
-    final bySymbol = {for (final i in indices) i.symbol: i};
-
-    // 주수가 0인 지수(다 판 것)는 보유가 아니다.
-    final open = holdings.where((h) => !h.isEmpty).toList();
+    final open = ref.watch(openHoldingsProvider(childId));
     // 원금 = 산 값(매수 수수료 포함). 평가손익이 곧 "수수료까지 뺀 진짜 손익".
-    final principal = open.fold<int>(0, (s, h) => s + h.costBasis);
-    final value =
-        open.fold<int>(0, (s, h) => s + holdingValue(h, bySymbol[h.symbol]?.value));
+    final principal = open.fold<int>(0, (s, h) => s + h.holding.costBasis);
+    final known = open.every((h) => h.value != null);
+    final value = open.fold<int>(0, (s, h) => s + (h.value ?? 0));
     final gain = value - principal;
     final rate = principal == 0 ? 0.0 : gain / principal * 100;
     final gainColor =
@@ -65,7 +59,10 @@ class InvestStatusStrip extends ConsumerWidget {
                     iconSize: 18,
                     color: textSecondary,
                     tooltip: '새로고침',
-                    onPressed: () => ref.invalidate(investIndicesProvider),
+                    onPressed: () {
+                      ref.invalidate(etfPricesProvider);
+                      ref.invalidate(investIndicesProvider);
+                    },
                     icon: const Icon(Icons.refresh),
                   ),
                 ],
@@ -84,7 +81,7 @@ class InvestStatusStrip extends ConsumerWidget {
                     ],
                   ),
                 )
-              else if (indicesAsync.isLoading && indices.isEmpty)
+              else if (!known && ref.watch(etfPricesProvider).isLoading)
                 const SizedBox(
                   height: 44,
                   child: Center(
@@ -102,16 +99,16 @@ class InvestStatusStrip extends ConsumerWidget {
                       Expanded(
                         child: _Cell(
                           label: '평가손익',
-                          value: '${gain >= 0 ? '+' : ''}${formatWon(gain)}',
-                          color: gainColor,
+                          value: known ? '${gain >= 0 ? '+' : ''}${formatWon(gain)}' : '—',
+                          color: known ? gainColor : null,
                         ),
                       ),
                       VerticalDivider(width: 1, thickness: 1, color: border),
                       Expanded(
                         child: _Cell(
                           label: '수익률',
-                          value: '${gain >= 0 ? '+' : ''}${rate.toStringAsFixed(1)}%',
-                          color: gainColor,
+                          value: known ? '${gain >= 0 ? '+' : ''}${rate.toStringAsFixed(1)}%' : '—',
+                          color: known ? gainColor : null,
                         ),
                       ),
                     ],

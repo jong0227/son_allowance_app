@@ -84,6 +84,46 @@ int maxBuyableShares(int budget, int pricePerShare) {
   return n;
 }
 
+// ─────────────────────────── 진짜 ETF ───────────────────────────
+
+/// v1.36부터는 지수로 만든 가짜 1주 대신 **진짜 ETF**를 진짜 가격으로 산다.
+///
+/// 1주가 몇만 원이라 증권사의 소수점 거래처럼 **1000분의 1주(조각)**로 나눠 산다.
+/// 거래 기록에는 `shares` = 조각 수, `indexValue` = 1주의 진짜 가격이 들어간다.
+/// `pricePerShare`는 한 조각 값을 반올림한 것이라 계산에 쓰지 않는다. 아직 업데이트하지 않은
+/// 폰이 옛 방식(주수 × 1주 가격)으로 읽어도 비슷한 금액이 나오게 하려고 남긴다.
+const int kPieces = 1000;
+
+bool isEtfKey(String key) => key.startsWith('etf_');
+
+/// ETF를 사고팔 때 증권사 수수료 0.015%. 1원이 안 되면 1원.
+/// ETF는 팔 때 증권거래세가 없어서 사고파는 수수료가 같다.
+int etfFeeOf(int amount) => amount <= 0 ? 0 : max(1, (amount * kBuyFeeRate).round());
+
+/// 거래 한 건의 값(수수료 빼고).
+int tradeAmount(String key, int shares, int pricePerShare, double indexValue) =>
+    isEtfKey(key) && indexValue > 0
+        ? (shares * indexValue / kPieces).round()
+        : shares * pricePerShare;
+
+/// [budget]원으로 살 수 있는 조각 수. 수수료까지 감안한다.
+int piecesFor(int budget, double price) {
+  if (budget <= 0 || price <= 0) return 0;
+  var n = (budget * kPieces / price).floor();
+  while (n > 0) {
+    final amount = (n * price / kPieces).round();
+    if (amount > 0 && amount + etfFeeOf(amount) <= budget) return n;
+    n--;
+  }
+  return 0;
+}
+
+/// 45조각 → '0.045주'
+String piecesLabel(int pieces) {
+  final s = (pieces / kPieces).toStringAsFixed(3);
+  return '${s.replaceFirst(RegExp(r'\.?0+$'), '')}주';
+}
+
 // ─────────────────────────── 거래 · 보유 ───────────────────────────
 
 /// 보유 계산에 필요한 거래 한 건. DB 타입에 묶이지 않게 최소 정보만 받는다.
@@ -95,6 +135,7 @@ typedef InvestTradeInput = ({
   int shares,
   int pricePerShare,
   int fee,
+  double indexValue,
   DateTime at,
 });
 
@@ -127,7 +168,16 @@ class Holding {
   });
 
   /// 평균 산 가격(원/주). 매수 수수료가 포함돼 있어 "이 값을 넘어야 이득"이 된다.
-  int get avgPrice => shares <= 0 ? 0 : (costBasis / shares).round();
+  int get avgPrice => shares <= 0
+      ? 0
+      : (costBasis * (isEtfKey(indexKey) ? kPieces : 1) / shares).round();
+
+  /// 지금 값. [now]는 ETF면 1주 가격, 옛 거래면 지수.
+  int valueAt(double now) => isEtfKey(indexKey)
+      ? (shares * now / kPieces).round()
+      : shares * sharePriceOf(indexKey, now);
+
+  String get amountLabel => isEtfKey(indexKey) ? piecesLabel(shares) : '$shares주';
 
   bool get isEmpty => shares <= 0;
 
@@ -173,7 +223,9 @@ List<Holding> computeHoldings(List<InvestTradeInput> trades) {
 
     if (t.isBuy) {
       shares[k] = shares[k]! + t.shares;
-      cost[k] = cost[k]! + t.shares * t.pricePerShare + t.fee;
+      cost[k] = cost[k]! +
+          tradeAmount(k, t.shares, t.pricePerShare, t.indexValue) +
+          t.fee;
     } else {
       final held = shares[k]!;
       if (held <= 0) continue; // 보유보다 많이 판 기록은 무시(방어)
@@ -181,7 +233,8 @@ List<Holding> computeHoldings(List<InvestTradeInput> trades) {
       // 전량이면 원가를 통째로 털어 0으로 맞춘다.
       final soldCost =
           sell == held ? cost[k]! : (cost[k]! * sell / held).round();
-      final proceeds = sell * t.pricePerShare - t.fee;
+      final proceeds =
+          tradeAmount(k, sell, t.pricePerShare, t.indexValue) - t.fee;
       realized[k] = realized[k]! + (proceeds - soldCost);
       shares[k] = held - sell;
       cost[k] = cost[k]! - soldCost;
@@ -238,9 +291,10 @@ SellQuote quoteSell({
   required Holding holding,
   required int sellShares,
   required int pricePerShare,
+  double indexValue = 0,
 }) {
   final n = sellShares.clamp(0, holding.shares);
-  final gross = n * pricePerShare;
+  final gross = tradeAmount(holding.indexKey, n, pricePerShare, indexValue);
   final soldCost = holding.shares <= 0
       ? 0
       : (n == holding.shares
@@ -250,7 +304,7 @@ SellQuote quoteSell({
     shares: n,
     pricePerShare: pricePerShare,
     gross: gross,
-    fee: sellFeeOf(gross),
+    fee: isEtfKey(holding.indexKey) ? etfFeeOf(gross) : sellFeeOf(gross),
     soldCost: soldCost,
   );
 }

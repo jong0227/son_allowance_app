@@ -229,7 +229,16 @@ void main() {
 
   test('스킨 폴더가 없어졌으면 기본 그림으로 돌아간다', () async {
     await open().read(skinProvider.notifier).apply(SkinPackage.read(_zip()));
-    await Directory('${tmp.path}/skins').delete(recursive: true);
+    // 윈도우 백신 등이 방금 쓴 파일을 잠깐 쥐고 있을 수 있다.
+    final skins = Directory('${tmp.path}/skins');
+    for (var i = 0; skins.existsSync(); i++) {
+      try {
+        await skins.delete(recursive: true);
+      } on FileSystemException {
+        if (i == 20) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
     expect(await open().read(skinProvider.future), null);
   });
 

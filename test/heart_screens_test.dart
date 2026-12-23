@@ -683,7 +683,7 @@ void main() {
       await tester.tap(find.text('하트 5개로 $go'));
       await settle(tester);
       expect(find.text('두근두근…'), findsOneWidget);
-      for (var i = 0; i < 45 && find.byType(Dialog).evaluate().isEmpty; i++) {
+      for (var i = 0; i < 60 && find.byType(Dialog).evaluate().isEmpty; i++) {
         await settle(tester);
         if (const {1, 2, 3, 6, 12}.contains(i)) await shot(tester, '${title}_run$i');
       }

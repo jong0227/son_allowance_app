@@ -9,6 +9,7 @@ import '../providers/settings_provider.dart';
 import '../services/invest_calc.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
+import '../widgets/money/etf_tiles.dart' show MoneyNote;
 import '../widgets/ui_kit.dart';
 import 'invest_screen.dart';
 
@@ -42,7 +43,6 @@ class _InvestDetailScreenState extends ConsumerState<InvestDetailScreen> {
   Widget build(BuildContext context) {
     final palette = appPalette(context);
     final theme = Theme.of(context);
-    final summary = ref.watch(summaryProvider(widget.child.id)).valueOrNull;
     final indices = ref.watch(investIndicesProvider).valueOrNull ?? const [];
     final holdings = ref.watch(holdingsProvider(widget.child.id));
     final seriesAsync = ref.watch(
@@ -55,12 +55,6 @@ class _InvestDetailScreenState extends ConsumerState<InvestDetailScreen> {
     final nowPrice = nowValue == null
         ? 0
         : sharePriceOf(widget.indexKey, nowValue);
-
-    final balance = summary?['balance'] ?? 0;
-    final invested = summary?['invested'] ?? 0;
-    final cap = ((balance + invested) * widget.child.investLimitPercent / 100)
-        .floor();
-    final canInvest = (cap - invested).clamp(0, balance);
 
     // 이 지수의 보유. 다 팔았으면 주수 0이라 카드가 안 보인다.
     final mine = holdings
@@ -324,19 +318,7 @@ class _InvestDetailScreenState extends ConsumerState<InvestDetailScreen> {
                 indexValue: nowValue,
                 sharePrice: nowPrice,
               ),
-            // 사기
-            FilledButton.icon(
-              onPressed:
-                  (nowValue == null || nowPrice <= 0 || canInvest < nowPrice)
-                  ? null
-                  : () => _showBuySheet(context, nowValue, nowPrice, canInvest),
-              icon: const Icon(Icons.add),
-              label: Text(
-                canInvest < nowPrice
-                    ? '살 수 있는 돈이 모자라요'
-                    : '사기 (최대 ${maxBuyableShares(canInvest, nowPrice)}주)',
-              ),
-            ),
+            const MoneyNote('예전 방식으로 산 거예요. 이제 팔 수만 있고, 새로 사는 건 진짜 ETF로 해요.'),
             if (mine != null) ...[
               SectionHeader('내가 가진 ${etfName(widget.label)}'),
               _MyHoldingCard(
@@ -355,160 +337,6 @@ class _InvestDetailScreenState extends ConsumerState<InvestDetailScreen> {
 
   String _rangeLabel(String r) =>
       _ranges.firstWhere((e) => e.$1 == r, orElse: () => (r, r)).$2;
-
-  /// 몇 주 살지 정하는 시트. 수수료를 포함한 실제 지출을 항목별로 보여준다.
-  Future<void> _showBuySheet(
-    BuildContext context,
-    double indexValue,
-    int pricePerShare,
-    int budget,
-  ) async {
-    final controller = TextEditingController();
-    final maxShares = maxBuyableShares(budget, pricePerShare);
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: StatefulBuilder(
-          builder: (ctx, setSheet) {
-            final shares = int.tryParse(controller.text.trim()) ?? 0;
-            final amount = shares * pricePerShare;
-            final fee = buyFeeOf(amount);
-            final total = amount + fee;
-            final tooMany = shares > maxShares;
-            final muted = Theme.of(ctx).colorScheme.onSurfaceVariant;
-
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '${etfName(widget.label)} 사기',
-                    style: const TextStyle(
-                      fontSize: AppText.heading,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                  const SizedBox(height: AppGap.xs),
-                  Text(
-                    '1주 ${formatWon(pricePerShare)} · '
-                    '최대 $maxShares주까지 살 수 있어요',
-                    style: TextStyle(fontSize: AppText.label, color: muted),
-                  ),
-                  const SizedBox(height: AppGap.md),
-                  TextField(
-                    controller: controller,
-                    keyboardType: TextInputType.number,
-                    // 정수 주만 다루므로 숫자 외 입력을 아예 막는다.
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    autofocus: true,
-                    style: const TextStyle(
-                      fontSize: AppText.numLg,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.8,
-                    ),
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      hintText: '0',
-                      suffixText: '주',
-                    ),
-                    onChanged: (_) => setSheet(() {}),
-                  ),
-                  const SizedBox(height: AppGap.cozy),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (final f in const [0.25, 0.5, 1.0])
-                        ActionChip(
-                          visualDensity: VisualDensity.compact,
-                          label: Text(
-                            f == 1.0 ? '최대' : '${(f * 100).round()}%',
-                          ),
-                          onPressed: () {
-                            final n = (maxShares * f).floor();
-                            controller.text = '${n < 1 ? 1 : n}';
-                            setSheet(() {});
-                          },
-                        ),
-                      ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        avatar: const Icon(Icons.backspace_outlined, size: 15),
-                        label: const Text('지우기'),
-                        onPressed: () {
-                          controller.clear();
-                          setSheet(() {});
-                        },
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppGap.md),
-                  if (shares > 0)
-                    _Receipt(
-                      rows: [
-                        (
-                          '$shares주 × ${formatWon(pricePerShare)}',
-                          formatWon(amount),
-                          null,
-                        ),
-                        ('수수료', '+${formatWon(fee)}', investDown),
-                      ],
-                      totalLabel: '낼 돈',
-                      totalValue: formatWon(total),
-                      note: tooMany
-                          ? '지금 넣을 수 있는 돈(${formatWon(budget)})을 넘었어요.'
-                          : null,
-                      noteIsWarning: tooMany,
-                    ),
-                  const SizedBox(height: AppGap.lg),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: (shares <= 0 || tooMany)
-                          ? null
-                          : () async {
-                              final err = await ref
-                                  .read(databaseProvider)
-                                  .buySharesInvest(
-                                    child: widget.child,
-                                    indexKey: widget.indexKey,
-                                    label: widget.label,
-                                    symbol: widget.symbol,
-                                    shares: shares,
-                                    indexValue: indexValue,
-                                  );
-                              if (!ctx.mounted) return;
-                              Navigator.pop(ctx);
-                              if (!context.mounted) return;
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                    err ??
-                                        '${etfName(widget.label)} $shares주를 샀어요! '
-                                            '(수수료 ${formatWon(fee)} 포함 ${formatWon(total)})',
-                                  ),
-                                ),
-                              );
-                            },
-                      child: Text(
-                        shares <= 0 ? '몇 주 살지 입력해주세요' : '$shares주 사기',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
 
   /// 몇 주 팔지 정하는 시트. 수수료를 빼고 실제로 받을 돈을 보여준다.
   Future<void> _showSellSheet(
