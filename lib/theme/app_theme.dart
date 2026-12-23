@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../providers/classic_provider.dart';
 
 /// ─────────────────────────────────────────────────────────────
 /// 디자인 토큰
@@ -615,12 +617,14 @@ ThemeData _buildTheme({required Brightness brightness}) {
 }
 
 /// 용돈 화면과 별도 경로로 열리는 상세 화면에만 적용한다.
-class MoneySurface extends StatelessWidget {
+class MoneySurface extends ConsumerWidget {
   const MoneySurface({super.key, required this.child});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // 구버전 디자인은 앱의 기본 테마를 그대로 쓴다.
+    if (ref.watch(classicMoneyProvider)) return child;
     final base = Theme.of(context);
     final dark = base.brightness == Brightness.dark;
     final ink = dark ? const Color(0xfff4f6ff) : LifeColors.ink;

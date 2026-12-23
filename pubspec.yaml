@@ -81,6 +81,7 @@ dependencies:
   flutter_svg: 2.5.0
   # 구슬 게임 물리(Box2D). 0.15부터는 C 컴파일이 필요해 순수 다트인 0.14로 고정
   forge2d: ">=0.14.0 <0.15.0"
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:
@@ -112,6 +113,7 @@ flutter:
     - assets/heart/fox/
     - assets/heart/friends/
     - assets/heart/stickers/
+    - assets/maps/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

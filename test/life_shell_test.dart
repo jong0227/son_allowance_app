@@ -101,9 +101,7 @@ void main() {
                 : ResponsiveScaffold(
                     selectedIndex: 0,
                     onSelect: (_) {},
-                    titleWidget: const ModeSwitch(),
-                    leading: ProfileButton(child: child, onPressed: () {}),
-                    actions: [SettingsButton(onPressed: () {})],
+                    appBar: LifeTopBar(child: child, onSettings: () {}),
                     pages: [title],
                     destinations: const [
                       NavigationDestination(icon: Icon(Icons.home), label: '홈'),
@@ -123,7 +121,8 @@ void main() {
       // 프로필은 왼쪽, 설정은 오른쪽
       expect(spots[1].right, lessThan(spots[0].left));
       expect(spots[2].left, greaterThan(spots[0].right));
-      expect(spots[0].height, lessThan(40));
+      expect(spots[0].height, lessThanOrEqualTo(LifeTopBar.height));
+      expect(tester.takeException(), isNull);
       spots.clear();
     }
   });

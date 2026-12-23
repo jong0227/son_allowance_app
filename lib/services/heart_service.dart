@@ -465,6 +465,13 @@ class HeartService {
       _putNote(friendsId(childId), childId, 'friends', on.map((f) => f.name).join(','),
           DateTime(2026), by, now);
 
+  static String mapId(String childId, String subject) => 'hm_${childId}_$subject';
+
+  /// 수학·과학 지도에서 배운 만큼([state]는 지도가 만든 JSON). 과목마다 한 줄을 덮어쓴다.
+  Future<void> saveMap(String childId, String subject, String state,
+          {required String by, DateTime? now}) =>
+      _putNote(mapId(childId, subject), childId, 'map', state, DateTime(2026), by, now);
+
   static String ddayPrefix(String childId) => 'hy_${childId}_';
 
   /// 기다리는 날. 지울 때도 '숨김'으로 덮어쓴다(처음부터 있는 날도 지울 수 있게).

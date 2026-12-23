@@ -8,13 +8,7 @@ class ResponsiveScaffold extends StatelessWidget {
   final ValueChanged<int> onSelect;
   final List<Widget> pages;
   final List<NavigationDestination> destinations;
-  final Widget titleWidget;
-
-  /// 제목줄 왼쪽 끝
-  final Widget? leading;
-
-  /// 제목줄 오른쪽 끝
-  final List<Widget> actions;
+  final PreferredSizeWidget appBar;
 
   const ResponsiveScaffold({
     super.key,
@@ -22,9 +16,7 @@ class ResponsiveScaffold extends StatelessWidget {
     required this.onSelect,
     required this.pages,
     required this.destinations,
-    required this.titleWidget,
-    this.leading,
-    this.actions = const [],
+    required this.appBar,
   });
 
   @override
@@ -35,12 +27,6 @@ class ResponsiveScaffold extends StatelessWidget {
   Widget _layout(BuildContext context) {
     final width = MediaQuery.of(context).size.width;
     final isWide = width >= 600;
-    final appBar = AppBar(
-      centerTitle: true,
-      leading: leading,
-      title: titleWidget,
-      actions: actions,
-    );
     final body = IndexedStack(index: selectedIndex, children: pages);
 
     if (isWide) {
