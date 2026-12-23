@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.35.1+58**(출시 전, 정식 배포는 v1.35.0) (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.35.1+58** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
   APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
