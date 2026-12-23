@@ -1,13 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../data/app_database.dart';
 import '../providers/heart_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/heart_service.dart';
 import 'life_shell.dart';
 import 'settings_screen.dart';
 
@@ -66,13 +64,10 @@ class _MapScreenState extends ConsumerState<MapScreen> {
 
   Future<void> _load() async {
     final id = widget.child.id;
-    final html = await rootBundle.loadString('assets/maps/$_subject.html');
-    final notes = await ref.read(heartNotesProvider(id).future);
+    final bundle = DefaultAssetBundle.of(context);
+    final saved = await ref.read(heartServiceProvider).mapState(id, _subject);
+    final html = await bundle.loadString('assets/maps/$_subject.html');
     if (!mounted) return;
-    final saved = notes
-        .where((n) => n.id == HeartService.mapId(id, _subject))
-        .firstOrNull
-        ?.message;
     final web = WebViewController();
     await web.setJavaScriptMode(JavaScriptMode.unrestricted);
     await web.setBackgroundColor(Colors.transparent);

@@ -472,6 +472,13 @@ class HeartService {
           {required String by, DateTime? now}) =>
       _putNote(mapId(childId, subject), childId, 'map', state, DateTime(2026), by, now);
 
+  /// 지도를 열 때 한 번 읽는다. 아직 없으면 null.
+  Future<String?> mapState(String childId, String subject) async {
+    final id = mapId(childId, subject);
+    final row = await (db.select(db.heartNotes)..where((n) => n.id.equals(id))).getSingleOrNull();
+    return row?.message;
+  }
+
   static String ddayPrefix(String childId) => 'hy_${childId}_';
 
   /// 기다리는 날. 지울 때도 '숨김'으로 덮어쓴다(처음부터 있는 날도 지울 수 있게).

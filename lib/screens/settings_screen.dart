@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
 import '../demo.dart';
 import '../providers/cofix_provider.dart';
+import '../providers/classic_provider.dart';
 import '../providers/database_provider.dart';
 import '../providers/heart_provider.dart' show friendsOfProvider;
 import '../providers/quiz_provider.dart';
@@ -272,7 +273,7 @@ class SettingsScreen extends ConsumerWidget {
         parent ? '용돈 이력 · 카테고리 · 저축 등급 · 예전 용돈' : '용돈 받은 기록',
       SettingsGroup.heart => child.heartEnabled ? '켜져 있어요' : '꺼져 있어요',
       SettingsGroup.family => parent ? '실시간 동기화 · 파일로 백업' : '실시간 동기화',
-      SettingsGroup.display => '알림 · 밝은 화면과 어두운 화면',
+      SettingsGroup.display => '알림 · 밝은 화면과 어두운 화면 · 용돈 구버전',
       SettingsGroup.safety =>
         parent ? 'PIN 잠금 · 부모 암호 · 이 폰 사용자' : 'PIN 잠금 · 이 폰 사용자',
       SettingsGroup.about => '새로운 소식 · 앱 버전',
@@ -488,7 +489,7 @@ class SettingsScreen extends ConsumerWidget {
       child: SwitchListTile(
         secondary: const Icon(Icons.favorite_border),
         title: Text('${child.name}에게 하트 모드 켜기'),
-        subtitle: const Text('켜면 맨 위에 [하트 | 용돈] 스위치가 생겨요. 꺼도 기록은 남아요.'),
+        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science 단추가 생겨요. 꺼도 기록은 남아요.'),
         value: child.heartEnabled,
         onChanged: (v) => ref
             .read(databaseProvider)
@@ -592,6 +593,15 @@ class SettingsScreen extends ConsumerWidget {
             },
           ),
         ],
+      ),
+    ),
+    const SectionHeader('용돈 화면'),
+    Card(
+      child: SwitchListTile(
+        title: const Text('구버전 디자인으로 보기'),
+        subtitle: const Text('기록과 기능은 그대로이고 모양만 바뀌어요. 이 폰에만 적용돼요.'),
+        value: ref.watch(classicMoneyProvider),
+        onChanged: (v) => ref.read(classicMoneyProvider.notifier).set(v),
       ),
     ),
     const SectionHeader('화면 테마'),

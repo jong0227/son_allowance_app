@@ -29,6 +29,17 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '1.39.0',
+    date: '2026년 12월 24일',
+    headline: '수학 지도와 과학 지도가 생겼어요!',
+    changes: [
+      '맨 위 단추가 네 개가 됐어요. Heart, Money, Math, Science를 눌러서 오가요.',
+      'Math에서는 수학 지도를 돌아다니며 실험하고 문제를 풀 수 있어요. Science는 과학 지도예요.',
+      '수학 놀이터에서 "몇 명이 모이면 생일이 겹칠까?"를 직접 만지며 알아봐요.',
+      '용돈 화면에서 "구버전으로 가기"를 누르면 예전 디자인으로 볼 수 있어요. 언제든 다시 새 버전으로 돌아올 수 있어요.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.38.0',
     date: '2026년 12월 24일',
     headline: '친구들이 크게 튀어나와요!',

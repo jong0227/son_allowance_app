@@ -25,7 +25,15 @@ void main() {
         .whereType<File>()
         .map((f) => f.path)
         .where((p) => !p.endsWith('.svg') && !p.endsWith('.md'));
-    expect(others, isEmpty);
+    // 수학·과학 지도는 글과 선 그림뿐이어야 한다. 사진이나 글꼴을 몰래 품고 있으면 안 된다.
+    final maps = others.where((p) => p.endsWith('.html')).toList();
+    for (final p in maps) {
+      final html = File(p).readAsStringSync();
+      expect(html, isNot(contains('data:image')), reason: p);
+      expect(html, isNot(contains('data:font')), reason: p);
+      expect(html, contains('<!--LIFE-->'), reason: p);
+    }
+    expect(others.where((p) => !maps.contains(p)), isEmpty);
   });
 
   for (final path in files) {
