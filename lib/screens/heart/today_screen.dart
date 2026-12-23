@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/dday.dart';
 import '../../data/heart_prompts.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
@@ -9,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
 import '../life_shell.dart';
+import 'dday_screen.dart';
 import 'did_sheet.dart';
 import 'heart_shell.dart';
 import 'heart_widgets.dart';
@@ -48,7 +50,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
   /// 본문 높이가 이만큼 되면 더 자세히 보여 준다.
   static const _storyRoom = 676.0;
-  static const _powersRoom = 740.0;
+  static const _powersRoom = 730.0;
+  static const _moreRoom = 676.0;
+  static const _taskRow = 62.0;
 
   String get _id => widget.child.id;
 
@@ -69,6 +73,12 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final tight = box.maxHeight < 600;
+        // 기본 할 일이 다섯 개부터는 한 줄을 더 쓴다. 그만큼 다른 칸은 더 긴 폰에서만 펼친다.
+        final more = (day?.basics.length ?? 0) > 4 && box.maxHeight >= _moreRoom;
+        final height = box.maxHeight - (more ? _taskRow : 0);
+        final powers = height >= _powersRoom;
+        // 할 일이 세 줄이고 여섯 힘도 펼쳤으면, 이야기 카드는 자리가 더 남을 때만 펼친다.
+        final story = height >= (more && powers ? _powersRoom + 50 : _storyRoom);
         return HeartBody(
           gap: tight ? AppGap.snug : AppGap.cozy,
           fillHeight: box.maxHeight,
@@ -76,13 +86,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             _header(date, date == today),
             _week(today, date),
             _praise(small: tight),
-            _story(today, roomy: box.maxHeight >= _storyRoom),
-            if (day != null) _basics(day, date, date == today, small: tight),
+            _story(today, roomy: story),
+            if (day != null) _basics(day, date, date == today, small: tight, most: more ? 6 : 4),
             if (date == today) _challenge(today),
-            if (day != null)
-              _powers(day, date, roomy: box.maxHeight >= _powersRoom)
-            else
-              const SizedBox.shrink(),
+            if (day != null) _powers(day, date, roomy: powers) else const SizedBox.shrink(),
           ],
         );
       },
@@ -101,10 +108,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
         ),
         const SizedBox(width: AppGap.sm),
         Expanded(
-          child: Text(
-            '${date.month}월 ${date.day}일',
-            maxLines: 1,
-            style: lifeText(AppText.body, color: LifeColors.sub),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${date.month}월 ${date.day}일',
+                maxLines: 1,
+                style: lifeText(AppText.body, color: LifeColors.sub),
+              ),
+              _dday(),
+            ],
           ),
         ),
         Column(
@@ -130,6 +143,31 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 가장 가까운 기다리는 날. 누르면 모두 보고 새로 넣는다.
+  Widget _dday() {
+    final today = ref.watch(todayProvider);
+    final day = ref.watch(ddaysProvider(_id)).firstOrNull;
+    final style = lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav);
+    return InkWell(
+      borderRadius: BorderRadius.circular(AppRadius.sm),
+      onTap: () => openHeartPage(context, DDayPage(childId: _id)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              day?.title ?? '기다리는 날',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+          Text(day == null ? ' ›' : ' ${ddayLabel(day.left(today))}', maxLines: 1, style: style),
+        ],
+      ),
     );
   }
 
@@ -193,18 +231,49 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     if (granted != null) return GrantedWishCard(granted);
     final fresh = ref.watch(newCardsProvider(_id));
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
+    // 기다리던 날이 오면 읽은 카드 대신 축하한다. 새 칭찬 카드가 있으면 그것이 먼저다.
+    final today = ref.watch(todayProvider);
+    final party = [
+      for (final d in ref.watch(ddaysProvider(_id)))
+        if (d.left(today) == 0) d.title,
+    ];
+    if (fresh.isEmpty && party.isNotEmpty) {
+      return _greeting(
+        FoxFace.cheer,
+        '드디어 오늘!',
+        '${party.join(', ')}!',
+        small: small,
+        onTap: () => openHeartPage(context, DDayPage(childId: _id)),
+      );
+    }
     final (top, bottom) = latest == null
         ? ('안녕!', '칭찬 카드가 오면 여기서 알려 줄게')
         : fresh.isNotEmpty
         ? ('새 칭찬 카드 ${fresh.length}장', '눌러서 펼쳐 봐!')
         : ('${latest.author}의 칭찬 카드', latest.message);
+    return _greeting(
+      fresh.isNotEmpty ? FoxFace.cheer : FoxFace.normal,
+      top,
+      bottom,
+      small: small,
+      onTap: latest == null ? _goStory : () => openPraiseCard(context, ref, latest),
+    );
+  }
+
+  Widget _greeting(
+    FoxFace face,
+    String top,
+    String bottom, {
+    required bool small,
+    required VoidCallback onTap,
+  }) {
     return LifeCard(
       color: LifeColors.warm,
       padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
-      onTap: latest == null ? _goStory : () => openPraiseCard(context, ref, latest),
+      onTap: onTap,
       child: Row(
         children: [
-          Fox(fresh.isNotEmpty ? FoxFace.cheer : FoxFace.normal, size: small ? 40 : 48),
+          Fox(face, size: small ? 40 : 48),
           const SizedBox(width: AppGap.sm),
           Expanded(
             child: Column(
@@ -229,13 +298,19 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     );
   }
 
-  Widget _basics(DayView day, DateTime date, bool isToday, {required bool small}) {
+  Widget _basics(
+    DayView day,
+    DateTime date,
+    bool isToday, {
+    required bool small,
+    required int most,
+  }) {
     final list = day.basics;
     final done = day.doneIn(list);
-    // 네 칸만 보인다. 점검표에서 누르고 온 할 일이 뒤에 있으면 마지막 칸에 보여 준다.
-    final shown = list.take(4).toList();
+    // 네 칸(긴 폰은 여섯 칸)만 보인다. 점검표에서 누르고 온 할 일이 뒤에 있으면 마지막 칸에 보여 준다.
+    final shown = list.take(most).toList();
     final focus = list.indexWhere((t) => t.id == _focusId);
-    if (focus >= 4) shown[3] = list[focus];
+    if (focus >= most) shown[most - 1] = list[focus];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -7,6 +7,7 @@ import 'providers/settings_provider.dart';
 import 'screens/lock_screen.dart';
 import 'screens/life_shell.dart';
 import 'screens/onboarding_screen.dart';
+import 'screens/skin_screen.dart';
 import 'theme/app_theme.dart';
 
 final _demoNavigator = GlobalKey<NavigatorState>();
@@ -60,13 +61,13 @@ class _RootGate extends ConsumerWidget {
         if (settings.isChild) {
           final mine = settings.deviceChildId;
           final owned = children.where((c) => c.id == mine).toList();
-          if (owned.isNotEmpty) return LifeShell(child: owned.first);
+          if (owned.isNotEmpty) return SkinInbox(child: LifeShell(child: owned.first));
           if (children.length == 1) {
             // 아이가 하나뿐이면 묻지 않고 정한다(업데이트 전부터 쓰던 아이 폰도 여기서 자동 지정).
             WidgetsBinding.instance.addPostFrameCallback((_) {
               ref.read(settingsProvider.notifier).setDeviceChildId(children.first.id);
             });
-            return LifeShell(child: children.first);
+            return SkinInbox(child: LifeShell(child: children.first));
           }
           return _PickDeviceChild(children: children);
         }
@@ -82,7 +83,7 @@ class _RootGate extends ConsumerWidget {
           });
         }
 
-        return LifeShell(child: child);
+        return SkinInbox(child: LifeShell(child: child));
       },
     );
   }

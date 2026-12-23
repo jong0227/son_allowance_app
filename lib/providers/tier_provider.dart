@@ -143,45 +143,6 @@ const Map<String, String> _tierEnglish = {
 
 String? tierEnglishName(String id) => _tierEnglish[id];
 
-/// 티어별 이미지 파일명(assets/tiers/*.png). 파일이 있으면 이미지, 없으면 이모지 표시.
-const Map<String, String> _tierAssetName = {
-  'sav_01': 'dirt',
-  'sav_02': 'wood',
-  'sav_03': 'wheat_seeds',
-  'sav_04': 'wheat',
-  'sav_05': 'glass',
-  'sav_06': 'coal',
-  'sav_07': 'water',
-  'sav_08': 'diorite',
-  'sav_09': 'stone',
-  'sav_10': 'copper',
-  'sav_11': 'iron',
-  'sav_12': 'gold',
-  'sav_13': 'lapis',
-  'sav_14': 'redstone',
-  'sav_15': 'emerald',
-  'sav_16': 'diamond',
-  'sav_17': 'netherite',
-  'sav_18': 'obsidian',
-  'sav_19': 'nether_portal',
-  'sav_20': 'beacon',
-  'sav_21': 'ender_ruins',
-  'sav_22': 'ender_portal',
-  'sav_23': 'ender_dragon',
-  'sav_24': 'nether_star',
-  'sav_25': 'end_crystal',
-  'sav_26': 'herobrine',
-  'sav_27': 'mojang',
-  'sav_28': 'torch',
-  // sav_29~31(스웨덴/대애애바아악부우우자아아/어떻게 여기까지)은 마인크래프트 밖 등급이라
-  // 커스텀 이미지가 없다 — 이모지로 자동 폴백된다.
-};
-
-String? tierAssetPath(String id) {
-  final n = _tierAssetName[id];
-  return n == null ? null : 'assets/tiers/$n.png';
-}
-
 TierPosition tierFor(List<Tier> tiers, int value) {
   // 기준값 순으로 정렬해서 본다. 목록은 sortOrder 순으로 오는데, 부모가 설정 화면에서
   // 기준을 순서가 뒤바뀌게 고치면(예: 40% → 15%) 둘이 어긋나고, 그러면 아래 break에서

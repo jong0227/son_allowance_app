@@ -6,6 +6,7 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'dday_screen.dart';
 import 'heart_widgets.dart';
 import 'praise_screen.dart';
 import 'shop_screen.dart';
@@ -37,11 +38,15 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
       children: [
         HeartParentHeader(title: '할 일·소원', child: child),
         HeartTabs(
-          labels: const ['할 일', '소원'],
+          labels: const ['할 일', '소원', '디데이'],
           value: _tab,
           onChanged: (i) => setState(() => _tab = i),
         ),
-        if (_tab == 1) WishManage(child: child) else ..._tasks(child, all, live, graduated, ready),
+        ...switch (_tab) {
+          1 => [WishManage(child: child)],
+          2 => [DDayList(childId: child.id)],
+          _ => _tasks(child, all, live, graduated, ready),
+        },
       ],
     );
   }
@@ -85,6 +90,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
             ],
           ),
         ),
+      for (final i in ref.watch(newStartersProvider(child.id)).valueOrNull ?? const <int>[])
+        _NewStarter(childId: child.id, index: i),
       for (final t in ready) _Graduate(task: t),
       if (live.isNotEmpty) ...[
         _group(context, '기본 할 일', live.where((t) => t.taskGroup != 'power').toList(), edit),
@@ -166,6 +173,44 @@ String weekdaysLabel(int bits) => switch (bits & 127) {
       if (b & (1 << i) != 0) weekdayNames[i],
   ].join(' '),
 };
+
+/// 앱이 새로 권하는 기본 할 일. 넣거나 거절하면 사라진다.
+class _NewStarter extends ConsumerWidget {
+  const _NewStarter({required this.childId, required this.index});
+  final String childId;
+  final int index;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (title, power, _) = HeartService.starters[index];
+    void answer(bool add) =>
+        ref.read(heartServiceProvider).answerStarter(childId, index, add: add, by: editorName(ref));
+    return LifeCard(
+      color: LifeColors.warm,
+      child: Row(
+        children: [
+          PixelIcon(taskIcon(title, power: power), size: PixelSize.lg),
+          const SizedBox(width: AppGap.cozy),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('새 기본 할 일', style: lifeText(AppText.label, color: warmInk)),
+                Text(title, style: lifeText(AppText.bodyLg, weight: FontWeight.w800)),
+              ],
+            ),
+          ),
+          PillButton('넣기', small: true, onPressed: () => answer(true)),
+          IconButton(
+            tooltip: '안 넣기',
+            onPressed: () => answer(false),
+            icon: const Icon(Icons.close, size: 18, color: LifeColors.sub),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// 오래 잘 해 온 할 일을 졸업시킬지 묻는다.
 class _Graduate extends ConsumerWidget {

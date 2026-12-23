@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../data/dday.dart';
 import '../data/friends.dart';
 import '../data/stickers.dart';
 import '../services/heart_calc.dart';
@@ -63,6 +64,19 @@ final heartTasksProvider = StreamProvider.family<List<HeartTask>, String>((ref, 
         ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull())
         ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.startedAt)]))
       .watch();
+});
+
+/// 나중에 생긴 기본 할 일 가운데 아직 넣지도, 싫다고 하지도 않은 것의 번호
+final newStartersProvider = StreamProvider.family<List<int>, String>((ref, childId) {
+  final db = ref.watch(databaseProvider);
+  return (db.select(db.heartTasks)..where((t) => t.childId.equals(childId))).watch().map((rows) {
+    if (rows.every((t) => t.deletedAt != null)) return const []; // 처음이면 '한 번에 넣기'가 있다
+    final ids = {for (final t in rows) t.id};
+    return [
+      for (var i = HeartService.laterStarters; i < HeartService.starters.length; i++)
+        if (!ids.contains(HeartService.starterId(childId, i))) i,
+    ];
+  });
 });
 
 /// 졸업을 물어볼 할 일
@@ -150,6 +164,16 @@ final friendsOfProvider = Provider.family<List<HeartFriend>, String>((ref, child
       .where((n) => n.id == id)
       .firstOrNull
       ?.message);
+});
+
+/// 기다리는 날(생일·크리스마스). 가까운 날부터.
+final ddaysProvider = Provider.family<List<DDay>, String>((ref, childId) {
+  final prefix = HeartService.ddayPrefix(childId);
+  return DDay.upcoming([
+    for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+      if (n.kind == 'dday' && n.id.startsWith(prefix))
+        ?DDay.decode(n.id.substring(prefix.length), n.message),
+  ], ref.watch(todayProvider));
 });
 
 /// 지금 보고 있는 아이의 친구들

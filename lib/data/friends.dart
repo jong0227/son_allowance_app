@@ -1,20 +1,22 @@
 import 'dart:math';
 
-/// 하트 화면의 기본 친구들. 부모 설정과 별개로 기기에서만 순서를 정한다.
-enum HeartCompanion { bear, cat, bunny, squirrel, pudding, lion, scarf, hood }
+/// 기본 친구(여우)를 가리키는 이름. 스킨 친구는 자기 폴더 이름을 쓴다.
+const foxKey = '';
 
-class CompanionRotation {
+/// 친구들을 섞어 한 번씩 뽑는다. 부모 설정과 별개로 기기에서만 순서를 정한다.
+class CastRotation {
   final _random = Random();
-  final _remaining = <HeartCompanion>[];
-  HeartCompanion? _last;
+  final _remaining = <String>[];
+  String? _last;
 
-  HeartCompanion next() {
+  String next(List<String> cast) {
+    _remaining.removeWhere((k) => !cast.contains(k)); // 스킨이 바뀌었을 때
     if (_remaining.isEmpty) {
-      _remaining.addAll(HeartCompanion.values);
+      _remaining.addAll(cast);
       // 한 바퀴가 끝나는 지점에서도 같은 친구가 연달아 나오지 않게 한다.
       do {
         _remaining.shuffle(_random);
-      } while (_remaining.last == _last);
+      } while (cast.length > 1 && _remaining.last == _last);
     }
     return _last = _remaining.removeLast();
   }
