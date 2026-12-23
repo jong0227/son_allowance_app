@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../data/app_database.dart';
 import '../../data/friends.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/skin_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
@@ -16,36 +17,25 @@ class FriendsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on = ref.watch(friendsOfProvider(child.id));
+    final skin = ref.watch(activeSkinProvider);
     return HeartSubPage(
       title: '하트 친구들',
       child: HeartBody(
         gap: AppGap.cozy,
         children: [
-          Text(
-            '여덟 친구가 매번 순서를 섞어 한 명씩 나와요.',
-            style: lifeText(AppText.bodyLg, height: 1.5),
-          ),
           LifeCard(
-            child: Column(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
-                for (final start in [0, 4])
-                  Row(
-                    children: [
-                      for (final friend in HeartCompanion.values.skip(start).take(4))
-                        Expanded(
-                          child: Image.asset(
-                            Fox.companionPath(friend, FoxFace.normal),
-                            height: 68,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
-                    ],
-                  ),
+                for (final face in FoxFace.values)
+                  SvgPicture.asset(Fox.path(face), height: 56, excludeFromSemantics: true),
               ],
             ),
           ),
           Text(
-            '아래에서 켠 동물 친구도 가끔 나와요. 모두 끄면 위의 여덟 친구만 나와요.',
+            skin != null && skin.info.friends.isNotEmpty && skin.info.replace
+                ? '지금은 이 폰에 적용한 스킨의 친구들만 나와요. 아래 설정은 기본 그림으로 바꾸면 다시 쓰여요.'
+                : '기본 친구는 여우예요. 아래에서 켠 동물 친구도 가끔 나와요.',
             style: lifeText(AppText.bodyLg, height: 1.5),
           ),
           for (final f in HeartFriend.values)

@@ -15,6 +15,7 @@ import '../providers/heart_provider.dart' show friendsOfProvider;
 import '../providers/quiz_provider.dart';
 import '../providers/rates_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/skin_provider.dart';
 import '../providers/sync_provider.dart';
 import '../services/export_import_service.dart';
 import '../services/interest_calc.dart';
@@ -24,9 +25,11 @@ import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/child_avatar.dart';
+import '../widgets/parent_passcode_dialog.dart';
 import '../widgets/release_notes_sheet.dart';
 import '../widgets/ui_kit.dart';
 import 'allowance_history_screen.dart';
+import 'skin_screen.dart';
 import 'tier_settings_screen.dart';
 import '../providers/buddy_provider.dart';
 import 'heart/buddy_screen.dart';
@@ -281,8 +284,8 @@ class SettingsScreen extends ConsumerWidget {
               leading: const Icon(Icons.pets_outlined),
               title: const Text('하트 친구들'),
               subtitle: Text(switch (ref.watch(friendsOfProvider(child.id))) {
-                [] => '기본 친구 8명만 나와요',
-                final on => '기본 친구 8명과 ${on.map((f) => f.title).join(', ')}',
+                [] => '여우만 나와요',
+                final on => '여우와 ${on.map((f) => f.title).join(', ')}',
               }),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(
@@ -290,6 +293,19 @@ class SettingsScreen extends ConsumerWidget {
               ).push(MaterialPageRoute(builder: (_) => FriendsPage(child: child))),
             ),
           ),
+
+        const SectionHeader('스킨'),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.palette_outlined),
+            title: Text(ref.watch(activeSkinProvider)?.info.name ?? '기본 그림'),
+            subtitle: const Text('이 폰의 친구, 용돈 캐릭터, 저축 등급 그림을 바꿔요'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const SkinPage())),
+          ),
+        ),
 
         const SectionHeader('실시간 자동 동기화'),
         Card(
@@ -561,54 +577,8 @@ class SettingsScreen extends ConsumerWidget {
   ) async {
     if (v == null || v == settings.deviceOwner) return;
     final toParent = v == '아빠' || v == '엄마';
-    if (toParent && settings.isChild && settings.hasParentPasscode) {
-      final ok = await _promptParentPasscode(context, ref);
-      if (!ok) return;
-    }
+    if (toParent && !await askParentPasscode(context, ref)) return;
     await ref.read(settingsProvider.notifier).setDeviceOwner(v);
-  }
-
-  /// 부모 암호 입력을 받아 검증. 맞으면 true.
-  Future<bool> _promptParentPasscode(
-    BuildContext context,
-    WidgetRef ref,
-  ) async {
-    final controller = TextEditingController();
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('부모 암호 입력'),
-        content: TextField(
-          controller: controller,
-          obscureText: true,
-          keyboardType: TextInputType.number,
-          autofocus: true,
-          maxLength: 6,
-          decoration: const InputDecoration(labelText: '부모 암호'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('취소'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final ok = ref
-                  .read(settingsProvider.notifier)
-                  .verifyParentPasscode(controller.text);
-              Navigator.pop(context, ok);
-              if (!ok && context.mounted) {
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('암호가 맞지 않아요.')));
-              }
-            },
-            child: const Text('확인'),
-          ),
-        ],
-      ),
-    );
-    return result ?? false;
   }
 
   void _showSetParentPasscodeDialog(BuildContext context, WidgetRef ref) {

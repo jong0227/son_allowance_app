@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.34.1+56** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.35.0+57**(출시 전, 정식 배포는 v1.34.1) (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18). v1.34.0은 **시험판(pre-release)**으로만 올렸다.
   시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식 v1.34.1은 시험판 폰에서도 업데이트를 확인할 수 있다.
@@ -33,10 +33,14 @@
     AI가 말마다 `topic`(diary/off/worry)을 고르고, diary가 아니면 **앱이 AI의 말을 버리고 정해 둔 말만** 보여 준다(`buddyOffLine`·`buddyWorryLine`).
     한도는 부모가 정하고(하루 횟수·한 달 토큰, `BuddyUse`), 아이는 그 안에서 오늘 횟수를 정한다. 이 폰의 SharedPreferences에만 센다.
     토큰은 응답의 usage로 세며 나온 토큰은 5배로 친다. 계정에 남은 요금은 인증키로 볼 수 없다.
-  - **하트 친구들**(`data/friends.dart`, `widgets/life_art.dart`): `Fox`는 `assets/heart/companions/`의 기본 친구 8명을 한 번씩 섞어 보여 준다.
-    각 친구는 표정 5개가 있다. 영어 일기에는 기본 친구만, 다른 자리에는 켜 둔 동물 친구(`assets/heart/friends/*.svg`)도 40% 확률로 나온다.
-    부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다. enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것.
-    머니크래프트 마스코트(`widgets/money_mascot.dart`)는 주인이 제공한 `assets/mascot/{자세}.png` 10장이다. 쿵쿵은 하트 동물 친구이자 PNG가 없을 때의 대체 그림이다.
+  - **하트 친구들**(`data/friends.dart`, `widgets/life_art.dart`): `Fox`의 기본은 여우이고, 켜 둔 동물 친구(`assets/heart/friends/*.svg`)가 40% 확률로 나온다.
+    영어 일기에는 동물 친구가 끼어들지 않는다. 부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다.
+    enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것. 용돈 마스코트(`widgets/money_mascot.dart`)는 블록 탐험가 SVG 10장(`assets/mascot/`).
+  - **스킨**(`services/skin_package.dart`, `providers/skin_provider.dart`, `screens/skin_screen.dart`): 주인이 넣고 싶은 그림은 앱이 아니라 스킨 zip으로 각 폰에 넣는다.
+    zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀌고, 없는 등급은 이모지다.
+    이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰은 부모 암호가 있어야 바꾸거나 보낼 수 있다.
+    카톡 등에서 zip을 열면 `SkinOpenActivity.kt`가 캐시에 복사하고 앱을 부르며, `SkinInbox`가 미리보기를 연다.
+    ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).
   - **또 한 일**(`did_sheet.dart`): 정해 둔 할 일 말고 한 일은 `HeartNotes` kind `'did'`로 남긴다(새 표 없음).
     최근 두 달 것이 목록에 나와 한 번 누르면 다시 적힌다. 하트·스티커로 세지 않는다(누르기만 하면 되는 일이라서).
   - **내 기록 그래프**(`growth_card.dart`): 할 일 해낸 비율 + 힘마다 쓴 횟수(`tallyPowers`). 견주는 상대는 지난번의 나뿐이다.
@@ -156,7 +160,7 @@ Set-Location "C:\dev\son_allowance_app"
   → `gh release create v1.x.x Lifecraft-v1.x.x.apk --title "Lifecraft v1.x.x" --notes-file <노트>`
 
 ## 작업 규칙 (1인 개발)
-- 주인이 제공한 그림과 참고 그림을 바탕으로 새로 그린 캐릭터를 사용할 수 있다. 주인이 허용한 앱 그림은 시험·협업을 위해 공개 저장소에 임시로 올려도 된다.
+- 공개 저장소와 APK에는 새로 그린 캐릭터만 올린다. 주인이 제공한 그림과 다른 회사 캐릭터는 올리지 않고 스킨으로만 쓴다.
   삭제 후에도 이력·복사본에 남을 수 있다. 개인정보·인증정보는 제외한다. `main` 병합과 정식 릴리스는 별도 지시가 필요하다.
 - 저장소 https://github.com/jong0227/son_allowance_app — 주인 jong0227이 **혼자 개발**한다.
   다른 사람의 검토나 승인을 기다리지 않는다.

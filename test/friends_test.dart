@@ -5,15 +5,24 @@ import 'package:son_allowance_app/data/friends.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 
 void main() {
-  test('기본 친구 8명은 매번 한 번씩 나오고 다음 바퀴 첫 친구도 달라진다', () {
-    final rotation = CompanionRotation();
-    HeartCompanion? last;
+  test('친구들은 매번 한 번씩 나오고, 바퀴가 바뀌어도 연달아 나오지 않는다', () {
+    const cast = [foxKey, 'a', 'b', 'c'];
+    final rotation = CastRotation();
+    String? last;
     for (var i = 0; i < 20; i++) {
-      final cycle = List.generate(8, (_) => rotation.next());
+      final cycle = List.generate(cast.length, (_) => rotation.next(cast));
       expect(cycle.first, isNot(last));
-      expect(cycle, unorderedEquals(HeartCompanion.values));
+      expect(cycle, unorderedEquals(cast));
       last = cycle.last;
     }
+    // 스킨이 바뀌면 전 스킨 친구는 나오지 않고, 한 명뿐이어도 멈추지 않는다.
+    rotation.next(cast);
+    expect(
+      [
+        for (var i = 0; i < 3; i++) rotation.next(const ['z']),
+      ],
+      ['z', 'z', 'z'],
+    );
   });
 
   test('친구 뽑기: 정해진 만큼만 나오고, 켜 둔 친구가 골고루 나온다', () {

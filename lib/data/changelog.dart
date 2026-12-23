@@ -29,6 +29,16 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '1.35.0',
+    date: '2026년 12월 23일',
+    headline: '스킨으로 친구들 그림을 바꿀 수 있어요!',
+    changes: [
+      '기본 친구가 여우와 블록 탐험가로 바뀌었어요.',
+      '스킨 파일을 열면 하트 친구, 용돈 친구, 저축 등급 그림이 한꺼번에 바뀌어요. 엄마 아빠와 같이 해 봐요.',
+      '그림만 바뀌고 하트와 용돈, 이야기 기록은 그대로예요.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.34.1',
     date: '2026년 12월 22일',
     headline: '하트 친구 여덟 명과 용돈 친구를 만나 봐요!',

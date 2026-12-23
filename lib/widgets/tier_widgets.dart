@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
 import '../providers/database_provider.dart';
+import '../providers/skin_provider.dart';
 import '../providers/tier_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -241,7 +242,7 @@ class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMi
   }
 }
 
-/// 티어 아이콘. 우선순위: 내가 넣은 이미지 → 기본 번들 이미지 → 이모지.
+/// 티어 아이콘. 우선순위: 내가 넣은 이미지 → 스킨 그림 → 이모지.
 class TierIcon extends ConsumerWidget {
   final Tier tier;
   final double size;
@@ -251,15 +252,16 @@ class TierIcon extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final custom = ref.watch(tierIconPathsProvider)[tier.id];
     final dim = size * 1.15;
+    final skin = ref.watch(activeSkinProvider);
+    final path = skin?.info.tierFile(tier.id);
     Widget emoji() => Text(tier.icon, style: TextStyle(fontSize: size));
-    Widget bundled() {
-      final path = tierAssetPath(tier.id);
+    Widget skinned() {
       if (path == null) return emoji();
-      return Image.asset(path,
+      return Image.file(skin!.file(path),
           width: dim,
           height: dim,
           fit: BoxFit.contain,
-          filterQuality: FilterQuality.none,
+          filterQuality: FilterQuality.medium,
           errorBuilder: (_, __, ___) => emoji());
     }
 
@@ -269,9 +271,9 @@ class TierIcon extends ConsumerWidget {
           height: dim,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.none,
-          errorBuilder: (_, __, ___) => bundled());
+          errorBuilder: (_, __, ___) => skinned());
     }
-    return bundled();
+    return skinned();
   }
 }
 

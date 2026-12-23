@@ -2,47 +2,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
-import '../data/friends.dart';
 import '../providers/heart_provider.dart' show todayProvider;
 import '../providers/settings_provider.dart';
+import '../providers/skin_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import 'life_art.dart';
 import 'ui_kit.dart';
 
-/// 머니크래프트 마스코트. 자세 이름은 assets/mascot/의 PNG 파일 이름과 같다.
+/// 머니크래프트 마스코트(블록 탐험가). 자세 이름은 assets/mascot/과 스킨 money 폴더의 파일 이름과 같다.
 /// 인사·축하·빈 화면에만, 한 화면에 많아야 하나.
 enum MascotPose { normal, hello, cheer, think, point, save, bill, study, oops, sleep }
 
-class MoneyMascot extends StatelessWidget {
+class MoneyMascot extends ConsumerWidget {
   const MoneyMascot(this.pose, {super.key, this.height = 96});
   final MascotPose pose;
   final double height;
 
-  static String path(MascotPose pose) => 'assets/mascot/${pose.name}.png';
+  static String path(MascotPose pose) => 'assets/mascot/${pose.name}.svg';
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    path(pose),
-    width: height,
-    height: height,
-    fit: BoxFit.contain,
-    excludeFromSemantics: true,
-    // 가족용 PNG를 복사하지 않은 환경에서는 기존 공룡을 보여 준다.
-    errorBuilder: (context, error, stackTrace) => _dino(),
-  );
-
-  Widget _dino() => SvgPicture.asset(
-    Fox.friendPath(HeartFriend.dino, switch (pose) {
-      MascotPose.normal || MascotPose.save => FoxFace.normal,
-      MascotPose.hello || MascotPose.cheer || MascotPose.bill => FoxFace.cheer,
-      MascotPose.point || MascotPose.study => FoxFace.encourage,
-      MascotPose.think || MascotPose.oops => FoxFace.thinking,
-      MascotPose.sleep => FoxFace.sleepy,
-    }),
-    height: height,
-    excludeFromSemantics: true,
-  );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final drawn = SvgPicture.asset(
+      path(pose),
+      width: height,
+      height: height,
+      excludeFromSemantics: true,
+    );
+    final skin = ref.watch(activeSkinProvider);
+    final file = skin?.info.moneyFile(pose.name);
+    return file == null ? drawn : SkinImage(skin!.file(file), size: height, fallback: drawn);
+  }
 }
 
 typedef MascotLine = ({MascotPose pose, String text});
