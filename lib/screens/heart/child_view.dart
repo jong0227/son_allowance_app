@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../practice.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import 'heart_shell.dart';
@@ -40,6 +41,7 @@ class ChildViewScreen extends ConsumerWidget {
               children: [
                 HeartParentHeader(title: '아이 기록', child: child, note: '보기만 할 수 있어요'),
                 const SizedBox(height: AppGap.sm),
+                PracticeCard(childTab: tab),
                 HeartTabs(
                   labels: const ['오늘', '내 기록', '이야기', '하트 가게'],
                   value: tab,

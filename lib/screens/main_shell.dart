@@ -9,6 +9,7 @@ import '../classic/screens/overview_screen.dart' as old_home;
 import '../classic/screens/stock_transfer_screen.dart' as old_stock;
 import '../data/app_database.dart';
 import '../data/changelog.dart';
+import '../practice.dart';
 import '../providers/classic_provider.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
@@ -55,6 +56,7 @@ class _MainShellState extends ConsumerState<MainShell> {
     final now = DateTime.now();
     final last = _lastBackAt;
     if (last != null && now.difference(last) < const Duration(seconds: 2)) {
+      if (ref.read(practiceProvider) case final end?) return end();
       // 두 번째 뒤로가기 → 실제로 종료
       Navigator.of(context).maybePop();
       SystemNavigator.pop();
@@ -64,9 +66,11 @@ class _MainShellState extends ConsumerState<MainShell> {
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('한 번 더 누르면 앱이 꺼져요'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            ref.read(practiceProvider) == null ? '한 번 더 누르면 앱이 꺼져요' : '한 번 더 누르면 체험이 끝나요',
+          ),
+          duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -106,7 +110,10 @@ class _MainShellState extends ConsumerState<MainShell> {
           !await db.isChildAlive(widget.child.id)) {
         ref.read(selectedChildIdProvider.notifier).state = primary;
       }
-      const BackupService().autoBackupIfNeeded(db, editedBy: owner);
+      // 체험 기록이 진짜 백업을 덮으면 안 된다.
+      if (ref.read(practiceProvider) == null) {
+        const BackupService().autoBackupIfNeeded(db, editedBy: owner);
+      }
       // 가족 동기화가 이미 설정되어 있으면 앱을 켤 때마다 조용히 재연결
       final code = ref.read(settingsProvider).familyCode;
       if (code != null) {

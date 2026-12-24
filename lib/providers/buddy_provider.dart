@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import '../data/app_database.dart';
 import '../demo.dart';
+import '../practice.dart';
 import '../services/english_buddy.dart';
 import '../services/heart_calc.dart';
 import 'heart_provider.dart';
@@ -47,14 +48,17 @@ final buddyKeyProvider = AsyncNotifierProvider<BuddyKeyNotifier, String?>(BuddyK
 
 /// AI 영어 친구를 쓸 수 있는지. 시험용 앱은 인증키 없이 정해진 대답으로 보여 준다.
 final buddyOnProvider = Provider<bool>(
-  (ref) => kDemo || ref.watch(buddyKeyProvider).valueOrNull != null,
+  (ref) => kDemo || ref.watch(practiceProvider) != null || ref.watch(buddyKeyProvider).valueOrNull != null,
 );
 
 typedef BuddyMaker =
     Buddy Function({required int level, required String opening, required List<String> learned});
 
 final buddyMakerProvider = Provider<BuddyMaker>((ref) {
-  final key = ref.watch(buddyKeyProvider).valueOrNull;
+  // 부모 체험에서는 인증키를 쓰지 않는다(요금이 들지 않게).
+  final key = ref.watch(practiceProvider) != null
+      ? null
+      : ref.watch(buddyKeyProvider).valueOrNull;
   void use(int tokens, {bool turn = true}) =>
       ref.read(buddyUseProvider.notifier).add(tokens, turn: turn);
   return ({required level, required opening, required learned}) => key == null

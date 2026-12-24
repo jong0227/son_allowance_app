@@ -118,6 +118,9 @@ void main() {
       );
       await settle();
       expect(web.pages, isEmpty); // 누르기 전에는 만들지 않는다
+      await tester.tap(find.byType(ModeSwitch));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.bySemanticsLabel('Math'));
       await settle();
       expect(find.text('지도'), findsOneWidget);
@@ -144,6 +147,9 @@ void main() {
       await settle();
       expect(c.read(appModeProvider), AppMode.heart);
 
+      await tester.tap(find.byType(ModeSwitch));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.bySemanticsLabel('Math'));
       await settle();
       expect(web.pages.length, 1); // 다시 와도 보던 자리 그대로

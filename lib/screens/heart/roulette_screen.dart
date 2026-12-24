@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'game_stages.dart';
 import 'heart_widgets.dart';
+import '../../practice.dart';
 
 /// 룰렛 원판
 class WheelStage extends GameStage {
@@ -224,11 +225,12 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
               LifeCard(
                 color: LifeColors.warm,
                 child: Text(
-                  '아이가 하트 ${HeartRules.spinCost}개를 내고 일주일에 ${HeartRules.spinsPerWeek}번까지 해요. '
+                  '하트 없이 일주일에 ${HeartRules.spinsPerWeek}번까지 해요. '
                   '구슬·사다리·낚시·상자·룰렛 가운데 골라요. 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 선물이 나오면 소원처럼 ‘칭찬하기’ 화면에 와요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),
               ),
+              PracticeCard(childTab: 3, title: '게임을 직접 해 볼까요?'),
               if (gifts.isEmpty)
                 PillButton(
                   '기본 선물 ${HeartService.spinStarters.length}개로 켜기',
@@ -284,7 +286,7 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
                     ],
                   ),
                 Text(
-                  '여기에 하트 할인권 ${HeartRules.spinCoupons.join('·')}개짜리가 하나씩 함께 들어가요. '
+                  '여기에 하트 할인권 ${HeartRules.spinCoupons.join('·')}개짜리가 하나씩 함께 들어가요. 하트 가게에서 소원을 신청할 때 써요. '
                   '돈이 드는 선물보다 같이 하는 일이 좋아요.',
                   style: sub,
                 ),

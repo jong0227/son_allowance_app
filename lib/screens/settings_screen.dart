@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
 import '../demo.dart';
+import '../practice.dart';
 import '../providers/cofix_provider.dart';
 import '../providers/classic_provider.dart';
 import '../providers/database_provider.dart';
@@ -98,6 +99,18 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // 체험은 복사본이다. 가족 연결·백업·스킨·인증키는 파일과 인터넷에 닿으므로 아예 열지 않는다.
+    if (ref.watch(practiceProvider) != null) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(AppGap.xxl),
+          child: Text(
+            '체험하는 동안에는 설정을 열 수 없어요.\n맨 위 ‘끝내기’를 누르면 원래 화면으로 돌아가요.',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
     final settings = ref.watch(settingsProvider);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -489,7 +502,7 @@ class SettingsScreen extends ConsumerWidget {
       child: SwitchListTile(
         secondary: const Icon(Icons.favorite_border),
         title: Text('${child.name}에게 하트 모드 켜기'),
-        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science 단추가 생겨요. 꺼도 기록은 남아요.'),
+        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science 단추가 생겨요. 아이 폰에서는 늘 켜져 있어요.'),
         value: child.heartEnabled,
         onChanged: (v) => ref
             .read(databaseProvider)

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/heart_prompts.dart';
+import '../../data/praise_lines.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
@@ -126,7 +127,7 @@ class PraiseScreen extends ConsumerWidget {
             children: [
               HeartCount(hearts, size: AppText.titleLg),
               Text(
-                '보통 ${HeartRules.weeklyGuide}개쯤',
+                '한 주 하트 ${HeartRules.weeklyGuide}개쯤',
                 style: lifeText(AppText.caption, color: LifeColors.sub),
               ),
             ],
@@ -153,8 +154,10 @@ class _WishRequest extends ConsumerWidget {
         : await heartConfirm(
             context,
             '다음에 할까요?',
-            '하트 ${order.priceAtOrder}개가 아이에게 돌아가요. 왜 어려운지 직접 이야기해 주세요.',
-            '하트 돌려주기',
+            order.priceAtOrder == 0
+                ? '이 선물은 사라지고, 나온 주 안이면 아이가 게임을 한 번 더 할 수 있어요. 왜 어려운지 직접 이야기해 주세요.'
+                : '하트 ${order.priceAtOrder}개가 아이에게 돌아가요. 왜 어려운지 직접 이야기해 주세요.',
+            order.priceAtOrder == 0 ? '다음에 할게요' : '하트 돌려주기',
           );
     if (!yes || !context.mounted) return;
     final service = ref.read(heartServiceProvider);
@@ -543,6 +546,27 @@ class _PraisePageState extends ConsumerState<PraisePage> {
     super.dispose();
   }
 
+  /// 예시 문구를 골라 그대로 넣는다. 직접 쓴 글이 있으면 지우지 않고 이어 붙인다.
+  Future<void> _pick() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    (HeartPower?, String)? chosen;
+    await showHeartSheet(
+      context,
+      _PraiseLines(
+        childId: widget.childId,
+        power: HeartPower.of(_power),
+        onPick: (power, line) => chosen = (power, line),
+      ),
+    );
+    if (!mounted) return;
+    final (power, line) = chosen ?? (null, null);
+    if (line == null) return;
+    final now = _message.text;
+    if (now.trim().isEmpty || isBareStarter(now) || isPraiseLine(now)) _message.clear();
+    insertText(_message, line);
+    if (power != null) setState(() => _power = power.no);
+  }
+
   Future<void> _send() async {
     setState(() => _busy = true);
     final ok = await heartTry(
@@ -589,7 +613,7 @@ class _PraisePageState extends ConsumerState<PraisePage> {
         maxLength: 300,
         style: lifeText(AppText.titleLg, height: 1.5),
         decoration: const InputDecoration(
-          hintText: '눈으로 본 것을 그대로 적어 주세요.\n아래 첫마디를 눌러도 돼요.',
+          hintText: '눈으로 본 것을 그대로 적어 주세요.\n아래에서 골라 넣어도 돼요.',
           counterText: '',
         ),
       ),
@@ -597,6 +621,14 @@ class _PraisePageState extends ConsumerState<PraisePage> {
         praiseStarters(HeartPower.of(_power)),
         controller: _message,
         color: LifeColors.heartBgTop,
+        leading: ActionChip(
+          label: Text('예시 ${praiseLines(HeartPower.of(_power)).length}개'),
+          labelStyle: lifeText(AppText.body, weight: FontWeight.w800, color: Colors.white),
+          backgroundColor: LifeColors.ink,
+          visualDensity: VisualDensity.compact,
+          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          onPressed: _pick,
+        ),
       ),
       Text('어떤 힘인가요? (안 골라도 돼요)', style: lifeText(AppText.title, weight: FontWeight.w800)),
       PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
@@ -642,4 +674,59 @@ class _PraisePageState extends ConsumerState<PraisePage> {
       ],
     ],
   );
+}
+
+/// 예시 문구 고르기. 힘을 고르면 그 힘의 문구가 나온다. 이미 보낸 문구는 맨 아래로 간다.
+class _PraiseLines extends ConsumerStatefulWidget {
+  const _PraiseLines({required this.childId, required this.power, required this.onPick});
+  final String childId;
+  final HeartPower? power;
+  final void Function(HeartPower? power, String line) onPick;
+
+  @override
+  ConsumerState<_PraiseLines> createState() => _PraiseLinesState();
+}
+
+class _PraiseLinesState extends ConsumerState<_PraiseLines> {
+  late HeartPower? _power = widget.power;
+
+  @override
+  Widget build(BuildContext context) {
+    final sent = {for (final c in ref.watch(praiseCardsProvider(widget.childId))) c.message};
+    final all = praiseLines(_power);
+    final lines = [...all.where((l) => !sent.contains(l)), ...all.where(sent.contains)];
+    final sub = lifeText(AppText.label, color: LifeColors.sub);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('예시 문구', style: lifeText(AppText.heading, weight: FontWeight.w800)),
+        const SizedBox(height: AppGap.sm),
+        PowerPicker(
+          value: _power?.no,
+          onChanged: (v) => setState(() => _power = HeartPower.of(v)),
+        ),
+        const SizedBox(height: AppGap.sm),
+        Text(
+          _power == null ? '어디에나 어울리는 문구예요. 누르면 카드에 들어가요.' : '‘${_power!.title}’ 문구예요. 누르면 카드에 들어가요.',
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+        for (final l in lines)
+          InkWell(
+            onTap: () {
+              widget.onPick(_power, l);
+              Navigator.pop(context);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l, style: lifeText(AppText.titleLg, height: 1.35))),
+                  if (sent.contains(l)) Text('보냈어요', style: sub),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

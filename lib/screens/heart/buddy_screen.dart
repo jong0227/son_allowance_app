@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/heart_prompts.dart';
 import '../../demo.dart';
+import '../../practice.dart';
 import '../../providers/buddy_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/english_buddy.dart';
@@ -193,7 +194,7 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
                       child: Text(
                         '나는 사람이 아니라 AI야. 틀려도 괜찮아!\n'
                         '이름, 학교, 주소, 전화번호는 쓰지 말자. 이 대화는 엄마 아빠도 볼 수 있어.'
-                        '${kDemo ? '\n(시험용 앱이라 정해진 대답만 해.)' : ''}',
+                        '${kDemo || ref.watch(practiceProvider) != null ? '\n(체험이라 정해진 대답만 해.)' : ''}',
                         style: lifeText(AppText.body, height: 1.5, color: warmInk),
                       ),
                     ),

@@ -33,7 +33,10 @@ class HeartRefused implements Exception {
 /// - 룰렛       spin_{아이}_{그 주 월요일}_{몇 번째}
 class HeartService {
   final AppDatabase db;
-  const HeartService(this.db);
+
+  /// 일주일에 할 수 있는 게임 횟수. 부모 체험(`practice.dart`)에서만 늘린다.
+  final int spinsPerWeek;
+  const HeartService(this.db, {this.spinsPerWeek = HeartRules.spinsPerWeek});
 
   static String dayId(String childId, DateTime date) => 'hd_${childId}_${ymd(date)}';
   static String checkId(String childId, DateTime date, String taskId) =>
@@ -91,12 +94,14 @@ class HeartService {
     ('양치 스스로 하기', 1, null),
     ('샤워 스스로 하기', 1, null),
     ('숙제 먼저 하기', 2, null),
-    ('브릴리언트 1레슨', 2, null),
+    ('Brilliant 즐기기', 4, null),
     ('골고루 먹기', 5, null),
     // 번호가 id라 새 할 일은 뒤에만 붙인다.
     ('내가 먹은 그릇 정리하기', 1, null),
     ('집에 오면 편한 옷 갈아입기', null, null),
+    (_schoolMeal, 4, null),
   ];
+  static const _schoolMeal = '학교에서 잡곡밥 잘 먹기';
 
   /// 이 번호부터는 앱을 쓰던 중에 더해졌다. 이미 쓰던 가족에게는 부모 화면에서 넣을지 묻는다.
   static const laterStarters = 10;
@@ -122,7 +127,7 @@ class HeartService {
       power: Value(power),
       title: title,
       timeLabel: Value(time),
-      weekdays: const Value(127),
+      weekdays: Value(title == _schoolMeal ? 31 : 127), // 급식은 월~금
       sortOrder: Value(i),
       startedAt: Value(dayOf(at)),
       graduatedAt: const Value(null),
@@ -135,16 +140,37 @@ class HeartService {
   /// 할 일이 한 번도 없던 아이에게 기본 할 일을 저절로 넣는다. 지운 줄이라도 있으면 넣지 않는다.
   /// 고친 시각을 옛날로 적어, 다른 폰에서 고치거나 지운 것이 동기화되면 언제나 그쪽이 이긴다.
   Future<void> seedStarters(String childId, {DateTime? now}) => db.transaction(() async {
-        final any = await (db.select(db.heartTasks)
-              ..where((t) => t.childId.equals(childId))
-              ..limit(1))
+        await _renewSpinStarters();
+        final rows = await (db.select(db.heartTasks)..where((t) => t.childId.equals(childId)))
             .get();
-        if (any.isNotEmpty) return;
+        if (rows.isNotEmpty) return _renewStarters(childId, rows, now ?? DateTime.now());
         for (var i = 0; i < starters.length; i++) {
           await db.into(db.heartTasks).insert(
               _starter(childId, i, '', now ?? DateTime.now(), updatedAt: DateTime(2020)));
         }
       });
+
+  /// 이미 쓰던 가족의 할 일에 v2.1.0에서 바뀐 두 가지를 맞춘다. 부모가 고치거나 지운 것은 건드리지 않는다.
+  Future<void> _renewStarters(String childId, List<HeartTask> rows, DateTime at) async {
+    for (final t in rows) {
+      // 레슨 수를 적어 두니 숙제처럼 느껴졌다. '먼저 하기'에서 '도전하기'로 옮긴다.
+      if (t.title != '브릴리언트 1레슨' || t.power != 2 || t.deletedAt != null) continue;
+      final (title, power, _) = starters[8];
+      await (db.update(db.heartTasks)..where((x) => x.id.equals(t.id))).write(HeartTasksCompanion(
+          title: Value(title),
+          power: Value(power),
+          // 1초만 뒤로 적어, 다른 폰에서 그 뒤에 고친 것이 이긴다.
+          updatedAt: Value(t.updatedAt.add(const Duration(seconds: 1)))));
+    }
+    final meal = starters.indexWhere((s) => s.$1 == _schoolMeal);
+    final usesStarters = rows.any(
+        (t) => t.deletedAt == null && t.id.startsWith('ht_${childId}_s'));
+    if (usesStarters && rows.every((t) => t.id != starterId(childId, meal))) {
+      await db
+          .into(db.heartTasks)
+          .insert(_starter(childId, meal, '', at, updatedAt: DateTime(2020)));
+    }
+  }
 
   /// id가 고정이라 두 부모가 각자 눌러도 같은 할 일이 두 벌 생기지 않는다.
   Future<void> addStarters(String childId, {required String by, DateTime? now}) {
@@ -705,7 +731,7 @@ class HeartService {
   // ---------------- 하트 게임(룰렛·구슬·사다리·낚시·상자) ----------------
   //
   // 다섯 게임이 모두 [spin] 하나를 쓴다. 선물·확률·횟수가 같고 보여 주는 방법만 다르다.
-  // 하트를 **쓰는** 재미다. 룰렛으로 하트가 생기지는 않는다(하트는 칭찬 카드로만).
+  // 하트 없이 하는 게임이다. 게임으로 하트가 생기지는 않고(하트는 칭찬 카드로만), 할인권이 나온다.
   // 꽝이 없고, 모든 칸의 확률이 같고, 일주일 횟수가 정해져 있다.
   // 새 표를 만들지 않는다:
   // - 선물 목록 = 소원 표의 꺼 둔(enabled=false) 가격 0 줄. 가게에는 나오지 않는다.
@@ -715,19 +741,55 @@ class HeartService {
   static const spinGift = 'spin_gift';
   static const spinCoupon = 'spin_coupon';
 
-  static const spinStarters = <(String, String)>[
-    ('저녁 메뉴 고르기', 'task_meal'),
-    ('보드게임 한 판 같이 하기', 'act_made'),
-    ('15분 늦게 자기', 'day_rest'),
-    ('간식 하나 고르기', 'wish_gift'),
-    ('엄마 아빠와 둘이 산책', 'power_5_health'),
+  /// (id 번호, 이름, 그림). 번호는 다른 폰의 줄과 맞춰지므로 바꾸거나 다시 쓰지 말 것(0·1은 뺀 선물).
+  static const spinStarters = <(int, String, String)>[
+    (2, '잠자는 시간 10분 연장권', 'day_rest'),
+    (3, '간식 하나 고르기', 'wish_gift'),
+    (4, '부모님과 간식 사러 산책 가기', 'power_5_health'),
+    (5, '아빠 코스터 1회권', 'power_4_challenge'),
+    (6, '차에서 들을 노래 정하기', 'music'),
+    (7, '모험 놀이 아빠 이용권', 'tier_grass'),
+    (8, '댄스타임 10분', 'power_1_self'),
   ];
+
+  /// v2.0까지의 기본 선물. 이미 켜 둔 가족의 것을 새 목록에 맞출 때만 쓴다.
+  static const _oldSpinStarters = {
+    0: '저녁 메뉴 고르기',
+    1: '보드게임 한 판 같이 하기',
+    2: '15분 늦게 자기',
+    4: '엄마 아빠와 둘이 산책',
+  };
+
+  /// 이미 켜 둔 기본 선물을 새 목록에 맞춘다. 부모가 뺀 것은 되살리지 않고, 직접 넣은 것은 그대로 둔다.
+  Future<void> _renewSpinStarters() async {
+    final rows = {for (final w in await _spinGifts()) w.id: w};
+    for (final MapEntry(key: i, value: old) in _oldSpinStarters.entries) {
+      final w = rows['sg_s$i'];
+      if (w == null || w.title != old) continue;
+      final title = spinStarters.where((s) => s.$1 == i).firstOrNull?.$2;
+      // 1초만 뒤로 적어, 다른 폰에서 그 뒤에 고친 것이 이긴다.
+      final at = w.updatedAt.add(const Duration(seconds: 1));
+      await (db.update(db.wishes)..where((x) => x.id.equals(w.id))).write(WishesCompanion(
+          title: Value(title ?? old),
+          deletedAt: Value(title == null ? at : null),
+          updatedAt: Value(at)));
+    }
+    // 새로 생긴 기본 선물(5번부터)은 기본 선물로 게임을 켜 둔 가족에게만, 자리가 남는 만큼 넣는다.
+    if (!rows.keys.any((id) => id.startsWith('sg_s'))) return;
+    final all = {for (final w in await db.select(db.wishes).get()) w.id}; // 뺀 것도 든다
+    var room = HeartRules.spinMaxGifts - (await _spinGifts()).length;
+    for (final (i, title, icon) in spinStarters) {
+      if (i < 5 || room <= 0 || all.contains('sg_s$i')) continue;
+      await _putSpinGift('sg_s$i', title, icon, i, '', DateTime(2020));
+      room--;
+    }
+  }
 
   static bool isSpinGift(Wish w) => !w.enabled && w.price == 0 && w.deletedAt == null;
 
   /// 룰렛 켜기: 기본 선물을 넣는다. 부모가 고치고 지울 수 있다.
   Future<void> addSpinStarters({required String by, DateTime? now}) => db.transaction(() async {
-        for (final (i, (title, icon)) in spinStarters.indexed) {
+        for (final (i, title, icon) in spinStarters) {
           await _putSpinGift('sg_s$i', title, icon, i, by, now ?? DateTime.now());
         }
       });
@@ -766,6 +828,10 @@ class HeartService {
   static String spinPrefix(String childId, DateTime now) =>
       'spin_${childId}_${ymd(mondayOf(now))}_';
 
+  /// 이번 주 횟수로 세는 줄인가. 부모가 미룬 무료 선물은 세지 않아 한 번 더 할 수 있다(꽝이 되지 않게).
+  static bool usesSpin(WishOrder o) =>
+      !(o.wishId == spinGift && o.status == 'rejected' && o.priceAtOrder == 0);
+
   /// 룰렛 한 번. 결과를 먼저 저장하고 돌려주므로 도는 중에 앱을 꺼도 잃지 않는다.
   /// 반환: 나온 칸([spinSlots] 순서)
   Future<int> spin(String childId, {required String by, Random? random, DateTime? now}) =>
@@ -776,41 +842,24 @@ class HeartService {
           throw HeartRefused('지금은 게임을 할 수 없어요.');
         }
         final prefix = spinPrefix(childId, at);
-        final used = (await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId)))
+        final played = (await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId)))
                 .get())
-            .where((o) => o.id.startsWith(prefix))
-            .length;
-        if (used >= HeartRules.spinsPerWeek) {
+            .where((o) => o.id.startsWith(prefix));
+        if (played.where(usesSpin).length >= spinsPerWeek) {
           throw HeartRefused('이번 주에는 다 했어요. 월요일에 다시 열려요.');
-        }
-        final have = await balance(childId);
-        if (have < HeartRules.spinCost) {
-          throw HeartRefused('하트가 ${HeartRules.spinCost - have}개 더 필요해요.');
         }
         final slots = spinSlots(gifts);
         final index = (random ?? Random()).nextInt(slots.length);
         final slot = slots[index];
-        final id = '$prefix$used';
+        final id = '$prefix${played.length}';
         await db.into(db.wishOrders).insert(WishOrdersCompanion.insert(
               id: id,
               childId: childId,
               wishId: slot.discount > 0 ? spinCoupon : spinGift,
               titleAtOrder: slot.title,
-              priceAtOrder: slot.discount > 0 ? slot.discount : HeartRules.spinCost,
+              priceAtOrder: slot.discount,
               status: Value(slot.discount > 0 ? 'coupon' : 'requested'),
               requestedAt: Value(at),
-              editedBy: Value(by),
-              updatedAt: Value(at),
-            ));
-        await db.into(db.heartLedger).insert(HeartLedgerCompanion.insert(
-              id: 'hp_$id',
-              childId: childId,
-              date: at,
-              kind: 'spend',
-              source: 'spin',
-              amount: -HeartRules.spinCost,
-              refId: Value(id),
-              reason: Value(slot.title),
               editedBy: Value(by),
               updatedAt: Value(at),
             ));
