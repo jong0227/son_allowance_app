@@ -5,12 +5,13 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.1.0+65** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.2.0+66** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
 - **맨 위 줄**(`LifeTopBar`): 왼쪽 Lifecraft 글씨, **정가운데** 지금 모드 단추(누르면 Heart·Money / Math·Science가 2×2로 펼쳐짐), 오른쪽 얼굴과 톱니바퀴. 폰 카메라에 가리지 않게 단추를 키우지 말 것. 네 모드에서 자리가 같다(테스트 있음).
 - **수학·과학 지도**(`map_screen.dart`, `assets/maps/`): 웹 화면으로 띄우는 HTML 한 파일. 소스는 저장소 밖 `C:\dev\lifecraft-maps`. 약속과 '놀이터'는 `docs/MAPS.md`.
+  유튜브 영상은 앱 안의 `video_screen.dart`에서 그 영상 하나만 연다(아이 폰은 유튜브가 막혀 있다).
 - **구버전 용돈 디자인**(`lib/classic/`, `classic_provider.dart`): v1.33.1 화면을 옮겨 둔 것. 용돈 홈 맨 위 단추나 설정에서 오가고 이 폰에만 기억한다.
   용돈 화면에 새 기능을 넣으면 **구버전에도 같이** 넣을 것. 계산과 저장은 두 디자인이 같은 코드를 쓴다.
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
@@ -25,7 +26,7 @@
     칭찬하기의 오늘·어제 카드에는 한 일과 아직 안 한 일이 모두 나온다. Heart|Money 단추와 얼굴은 두 모드에서 같은 자리다.
   - **스티커 도감**(`data/stickers.dart`, `sticker_screen.dart`): 이야기를 남길 때마다 정해진 순서로 하나씩 열린다.
     저장하지 않고 이야기 수에서 센다(하루 3개까지). 하트와 이어 주지 않고, '연속 ○일'도 세지 않는다.
-    순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것.
+    순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것. 모은 스티커는 눌러서 갤러리에 저장한다(`Gallery.kt`, 체험에서는 막음).
     맨 아래 '저축 등급' 판은 용돈 모드 등급(Tiers 'savings')이다. 역대 최고 저축 점수(`TierScoreBreakdown.peakScore`)로 열려
     돈을 써도 사라지지 않는다. 주간 저축률 등급은 월요일마다 100%로 시작해 스티커로 쓰지 않는다.
   - **하트 게임 5가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
@@ -35,7 +36,8 @@
     **하트 없이** 한다. 게임으로 하트가 생기지는 않고 할인권(3·5개)이 나와 가게에서 쓴다. 부모가 선물을 미루면 그 횟수를 돌려준다.
     부모가 켜야 나온다. 꽝 없음·같은 확률·일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
-  - **가족회의 준비**(`week_pitch.dart`): 아이가 한 주 기록에서 자랑 3개와 하고 싶은 말을 골라 발표한다. `HeartNotes` kind `'week'`,
+  - **칭찬 카드 하트 고치기**(`HeartService.setPraiseHearts`): 보낸 카드의 하트를 부모가 나중에 준다. 장부 id가 `hl_{카드 id}`로 정해져 두 폰에서 해도 한 번만 센다.
+  - **가족회의 준비**(`week_pitch.dart`): 아이가 한 주 기록에서 자랑을 최대 7개까지 여섯 가지 힘과 '기타 자랑하기'로 나눠 고르고 하고 싶은 말을 적어 발표한다. 칭찬 카드에서 바로 고를 수도 있다. `HeartNotes` kind `'week'`,
     id `hw_{아이}_{월요일}`. 빠뜨린 일은 아이에게 보여 주지 않고, 하트나 보상을 약속하지 않는다.
   - **AI 영어 친구**(`buddy_screen.dart`, `buddy_provider.dart`, `services/english_buddy.dart`): Claude API와 이야기하며 영어 일기를 쓴다.
     인증키는 **아이 폰의 파일(`ai_key.txt`)에만** 둔다. 코드·동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 말 것.

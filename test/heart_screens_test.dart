@@ -22,6 +22,7 @@ import 'package:son_allowance_app/screens/heart/buddy_screen.dart';
 import 'package:son_allowance_app/screens/heart/heart_shell.dart';
 import 'package:son_allowance_app/screens/heart/heart_widgets.dart';
 import 'package:son_allowance_app/screens/heart/shop_screen.dart';
+import 'package:son_allowance_app/screens/heart/sticker_screen.dart';
 import 'package:son_allowance_app/screens/heart/story_screen.dart';
 import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
@@ -66,6 +67,9 @@ void main() {
       }
       await font.load();
     }
+    final logo = FontLoader('LifeLogo')
+      ..addFont(rootBundle.load('assets/fonts/LifeLogo-Black.ttf'));
+    await logo.load();
     final icons = FontLoader('MaterialIcons');
     icons.addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -819,7 +823,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('가족회의 준비: 자랑을 세 개까지 골라 발표하고, 부모 회의 화면에 나온다', (tester) async {
+  testWidgets('가족회의 준비: 분류별로 골라 발표하고, 부모 회의 화면에 나온다', (tester) async {
     final monday = mondayOf(DateTime.now());
     final s = await open(
       tester,
@@ -832,6 +836,7 @@ void main() {
           await s.check('k', day, t.id, by: '아들', isParent: true);
         }
         await s.addDid('k', day, message: '동생 숙제를 도와줬어', power: 6, by: '아들');
+        await s.praise('k', message: '끝까지 해냈구나', power: 4, by: '아빠');
       },
     );
     await tab(tester, '내 기록');
@@ -839,20 +844,38 @@ void main() {
     await tester.tap(find.text('가족회의 준비하기'));
     await settle(tester);
     await shot(tester, 'p_pick');
-    await tester.tap(find.text('동생 숙제를 도와줬어'));
+    expect(find.text('포기하지 않고 도전하기'), findsOneWidget);
+    expect(find.text('받은 칭찬 카드'), findsWidgets);
+    Future<void> pick(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await settle(tester);
+      await tester.tap(find.text(text));
+      await settle(tester);
+    }
+
+    await pick('동생 숙제를 도와줬어');
+    await pick('끝까지 해냈구나');
+    await tester.ensureVisible(find.byKey(const Key('ownProof')));
+    await tester.enterText(find.byKey(const Key('ownProof')), '줄넘기를 백 번 했어');
     await settle(tester);
-    expect(find.text('1/3'), findsOneWidget);
-    await tester.ensureVisible(find.byType(TextField));
-    await tester.enterText(find.byType(TextField), '제일 뿌듯했던 건 도와준 거예요');
+    await pick('넣기');
+    expect(find.text('3/7'), findsOneWidget);
+    expect(find.text('줄넘기를 백 번 했어'), findsOneWidget);
+    await shot(tester, 'p_picked');
+    await tester.ensureVisible(find.byType(TextField).last);
+    await tester.enterText(find.byType(TextField).last, '제일 뿌듯했던 건 도와준 거예요');
     await settle(tester);
     await tester.tap(find.text('발표 화면 보기'));
     await settle(tester);
     expect(find.text('나, 이만큼 했어!'), findsOneWidget);
-    expect(find.textContaining('첫 번째 자랑은 “동생 숙제를 도와줬어”입니다.'), findsOneWidget);
+    expect(find.textContaining('첫 번째, ‘도전하기’ 자랑은 “끝까지 해냈구나”입니다.'), findsOneWidget);
+    expect(find.textContaining('세 번째, 자랑은 “줄넘기를 백 번 했어”입니다.'), findsOneWidget);
     await shot(tester, 'p_show');
     final note = (await s.db.select(s.db.heartNotes).get()).singleWhere((n) => n.kind == 'week');
     expect(note.id, HeartService.pitchId('k', monday));
-    expect(WeekPitch.decode(note.message).picks, ['동생 숙제를 도와줬어']);
+    final saved = WeekPitch.decode(note.message);
+    expect(saved.picks, ['동생 숙제를 도와줬어', '끝까지 해냈구나', '줄넘기를 백 번 했어']);
+    expect(saved.powers, {'동생 숙제를 도와줬어': 6, '끝까지 해냈구나': 4});
     await finish(tester);
 
     await open(
@@ -1037,6 +1060,104 @@ void main() {
     await tester.tap(find.text('밥 잘 먹기'));
     await settle(tester);
     expect(find.text('4 / 5'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('스티커: 모은 것을 눌러 갤러리에 저장한다', (tester) async {
+    final saved = <Map<Object?, Object?>>[];
+    const channel = MethodChannel('lifecraft/gallery');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      saved.add(call.arguments as Map<Object?, Object?>);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null),
+    );
+    await open(
+      tester,
+      AppSettings.childRole,
+      size: const Size(411, 960),
+      seed: (s) => s.saveNote('k', kind: 'brag', message: '줄넘기를 했어', by: '아들'),
+    );
+    await tab(tester, '이야기');
+    await tester.ensureVisible(find.text('스티커 도감'));
+    await settle(tester);
+    await tester.tap(find.text('스티커 도감'));
+    await settle(tester);
+    await tester.tap(find.text('?').first);
+    await settle(tester);
+    expect(find.text('사진으로 저장하기'), findsNothing);
+    await tester.tap(find.text('도토리'));
+    await settle(tester);
+    await shot(tester, 'sticker_big');
+    final real = stickerPng;
+    addTearDown(() => stickerPng = real);
+    stickerPng = (box) async {
+      expect(box.size.width, box.size.height);
+      return Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
+    };
+    await tester.tap(find.text('사진으로 저장하기'));
+    await settle(tester);
+    expect(saved.single['name'], 'Lifecraft 도토리');
+    expect((saved.single['png']! as Uint8List).take(4), [0x89, 0x50, 0x4E, 0x47]);
+    expect(find.text('갤러리에 저장했어!'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('부모: 하트를 깜빡한 칭찬 카드에 나중에 하트를 준다', (tester) async {
+    final s = await open(
+      tester,
+      '아빠',
+      size: const Size(411, 960),
+      seed: (s) => s.praise('k', message: '끝까지 해냈구나', power: 4, by: '아빠'),
+    );
+    await tab(tester, '가족회의');
+    await tester.ensureVisible(find.text('끝까지 해냈구나'));
+    await settle(tester);
+    expect(find.text('하트 없음'), findsOneWidget);
+    await tester.tap(find.text('끝까지 해냈구나'));
+    await settle(tester);
+    await shot(tester, 'fix_card');
+    await tester.ensureVisible(find.text('하트 주기'));
+    await tester.tap(find.text('하트 주기'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('하트 하나 더하기'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('하트 하나 더하기'));
+    await settle(tester);
+    await shot(tester, 'fix_sheet');
+    await tester.tap(find.text('이대로 고치기'));
+    await settle(tester);
+    expect(await s.balance('k'), 2);
+    expect(find.text('하트 고치기'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('아이: 받은 칭찬 카드를 가족회의에서 말할 것으로 골라 둔다', (tester) async {
+    final monday = mondayOf(DateTime.now());
+    final s = await open(
+      tester,
+      AppSettings.childRole,
+      size: const Size(411, 960),
+      seed: (s) => s.praise('k', message: '끝까지 해냈구나', power: 4, by: '아빠'),
+    );
+    final note = (await s.db.select(s.db.heartNotes).get()).single;
+    final at = tester.element(find.byType(HeartShell));
+    final ref = ProviderScope.containerOf(at);
+    ref.read(openedCardsProvider.notifier).open(note.id);
+    await tab(tester, '내 기록');
+    await tester.ensureVisible(find.text('끝까지 해냈구나').first);
+    await settle(tester);
+    await tester.tap(find.text('끝까지 해냈구나').first);
+    await settle(tester);
+    expect(find.text('하트 주기'), findsNothing);
+    await tester.ensureVisible(find.text('가족회의에서 말하기'));
+    await tester.tap(find.text('가족회의에서 말하기'));
+    await settle(tester);
+    expect(find.text('가족회의에서 말할 카드 ✓'), findsOneWidget);
+    final week = (await s.db.select(s.db.heartNotes).get()).singleWhere((n) => n.kind == 'week');
+    expect(week.id, HeartService.pitchId('k', monday));
+    expect(WeekPitch.decode(week.message).powers, {'끝까지 해냈구나': 4});
     await finish(tester);
   });
 

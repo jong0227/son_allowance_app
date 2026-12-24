@@ -8,6 +8,44 @@ import 'package:son_allowance_app/services/heart_service.dart';
 
 /// 하트: 할 일은 기록만, 하트는 칭찬 카드로만. 소원·정정·백업.
 void main() {
+  test('보낸 칭찬 카드의 하트를 나중에 고친다', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    await db.upsertChild(ChildrenCompanion.insert(id: 'z', name: '첫째'));
+    final s = HeartService(db);
+    final day = DateTime(2026, 3, 4, 20);
+    final id = await s.praise('z', message: '끝까지 했구나', by: '아빠', now: day);
+    // 두 부모가 각자 주어도 한 번만 들어간다.
+    await s.setPraiseHearts(id, 3, by: '아빠');
+    await s.setPraiseHearts(id, 3, by: '엄마');
+    expect(await s.balance('z'), 3);
+    final row = (await s.ledger('z')).single;
+    expect((row.id, row.date, row.refId), ('hl_$id', day, id)); // 카드를 준 주에 센다
+    await s.setPraiseHearts(id, 1, by: '엄마');
+    expect(await s.balance('z'), 1);
+    await s.setPraiseHearts(id, 0, by: '엄마');
+    expect(await s.ledger('z'), isEmpty);
+    await s.setPraiseHearts(id, 5, by: '엄마');
+    await s.fix('z', -4, reason: '씀', by: '아빠');
+    await expectLater(s.setPraiseHearts(id, 2, by: '아빠'), throwsA(isA<HeartRefused>()));
+    expect(await s.balance('z'), 1);
+  });
+
+  test('가족회의 고르기: 예전 기록도 읽고, 힘 순서로 말한다', () {
+    final old = WeekPitch.decode('{"say":"안녕","picks":["가"]}');
+    expect(old.picks, ['가']);
+    expect(old.powerOf('가'), isNull);
+    final p = old.toggle('나', 4)!.toggle('다', 1)!;
+    expect(p.ordered, ['다', '나', '가']);
+    expect(WeekPitch.decode(p.encode()), p);
+    expect(p.toggle('나', 4)!.powers, {'다': 1});
+    var full = const WeekPitch();
+    for (var i = 0; i < WeekPitch.most; i++) {
+      full = full.toggle('$i', null)!;
+    }
+    expect(full.toggle('더', null), isNull);
+  });
+
   const io = ExportImportService();
   final mon = DateTime(2026, 12, 14);
   final monNight = DateTime(2026, 12, 14, 21);

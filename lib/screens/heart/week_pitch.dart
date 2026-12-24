@@ -10,7 +10,11 @@ import 'heart_widgets.dart';
 // 빠뜨린 일은 보여 주지 않는다(부모 가족회의 화면에서만). 여기서 하트를 약속하지도 않는다.
 
 /// 자랑으로 고를 수 있는 것 하나
-typedef Proof = ({String text, String icon, String group});
+/// [praise]는 받은 칭찬 카드
+typedef Proof = ({String text, String icon, HeartPower? power, bool praise});
+
+/// 여섯 힘에 들지 않는 자랑을 모으는 칸
+const otherProofs = '기타 자랑하기';
 
 /// 한 주를 숫자와 자랑거리로 모은 것
 class WeekFacts {
@@ -54,25 +58,30 @@ class WeekFacts {
     final praises = week.where((n) => n.kind == 'praise').toList();
     String icon(int? power, String other) => HeartPower.of(power)?.icon ?? other;
     String times(String text, int n) => n > 1 ? '$text $n번' : text;
+    // 칭찬 카드를 맨 앞에 둔다. 같은 말은 한 번만.
+    final proofs = <String, Proof>{};
+    void add(String text, String icon, int? power, {bool praise = false}) => proofs.putIfAbsent(
+      text,
+      () => (text: text, icon: icon, power: HeartPower.of(power), praise: praise),
+    );
+    for (final n in praises) {
+      add(n.message, icon(n.power, 'praise_card'), n.power, praise: true);
+    }
+    for (final MapEntry(:key, :value) in dids.entries) {
+      add(times(key, value.n), icon(value.power, 'day_record'), value.power);
+    }
+    for (final e in tasks) {
+      add('${e.key} ${e.value.n}번', taskIcon(e.key, power: e.value.power), e.value.power);
+    }
+    for (final s in stories) {
+      add(_storyProof(s), icon(s.power, s.kind.icon), s.power);
+    }
     return WeekFacts._(
       tasks.fold(0, (a, e) => a + e.value.n),
       dids.values.fold(0, (a, e) => a + e.n),
       stories.length,
       praises.length,
-      [
-        for (final MapEntry(:key, :value) in dids.entries)
-          (text: times(key, value.n), icon: icon(value.power, 'day_record'), group: '스스로 찾아서 한 일'),
-        for (final e in tasks)
-          (
-            text: '${e.key} ${e.value.n}번',
-            icon: taskIcon(e.key, power: e.value.power),
-            group: '꾸준히 한 일',
-          ),
-        for (final s in stories)
-          (text: _storyProof(s), icon: icon(s.power, s.kind.icon), group: '남긴 이야기'),
-        for (final n in praises)
-          (text: n.message, icon: icon(n.power, 'praise_card'), group: '받은 칭찬'),
-      ],
+      proofs.values.toList(),
       tallyPowers(days, week),
     );
   }
@@ -89,12 +98,14 @@ class WeekFacts {
 String pitchScript(WeekFacts now, WeekFacts? before, WeekPitch pitch) {
   final more = now.done - (before?.done ?? now.done);
   final top = now.topPower;
+  const nth = ['첫', '두', '세', '네', '다섯', '여섯', '일곱'];
   return [
     '이번 회의에서 제 한 주를 발표할게요.',
     if (now.done > 0) '할 일을 ${now.done}번 했어요.',
     if (more > 0 && before!.done > 0) '지난번보다 $more번 더 했어요!',
     if (top != null) '가장 많이 쓴 힘은 ‘${top.power.label}’이고, ${top.count}번 썼어요.',
-    for (final (i, p) in pitch.picks.indexed) '${const ['첫 번째', '두 번째', '세 번째'][i]} 자랑은 “$p”입니다.',
+    for (final (i, p) in pitch.ordered.indexed)
+      '${nth[i]} 번째, ${pitch.powerOf(p) == null ? '' : '‘${pitch.powerOf(p)!.label}’ '}자랑은 “$p”입니다.',
     if (pitch.say.isNotEmpty) pitch.say,
     '들어 주셔서 고맙습니다!',
   ].join('\n');
@@ -123,7 +134,7 @@ class PitchEntry extends ConsumerWidget {
               children: [
                 Text('가족회의 준비하기', style: lifeText(AppText.titleLg, weight: FontWeight.w900)),
                 Text(
-                  n == 0 ? '이번 주에 한 일을 모아서 발표해 봐' : '자랑 $n개를 골라 뒀어',
+                  n == 0 ? '회의에서 말할 칭찬과 자랑을 골라 봐' : '말할 것 $n개를 골라 뒀어',
                   style: lifeText(AppText.body, weight: FontWeight.w700, color: warmInk),
                 ),
               ],
@@ -147,7 +158,8 @@ class PitchPage extends ConsumerStatefulWidget {
 
 class _PitchPageState extends ConsumerState<PitchPage> {
   final _say = TextEditingController();
-  List<String> _picks = const [];
+  final _own = TextEditingController();
+  WeekPitch _pitch = const WeekPitch();
   WeekPitch _saved = const WeekPitch();
   bool _lastWeek = false;
   final _open = <String>{};
@@ -162,22 +174,25 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     super.initState();
     _load();
     _say.addListener(() => setState(() {}));
+    _own.addListener(() => setState(() {}));
   }
 
   void _load() {
     _saved =
         ref.read(pitchProvider((childId: widget.childId, monday: _monday))) ?? const WeekPitch();
-    _picks = _saved.picks;
+    _pitch = _saved;
     _say.text = _saved.say;
   }
 
   @override
   void dispose() {
     _say.dispose();
+    _own.dispose();
     super.dispose();
   }
 
-  WeekPitch get _now => WeekPitch(say: _say.text.trim(), picks: _picks);
+  WeekPitch get _now =>
+      WeekPitch(say: _say.text.trim(), picks: _pitch.picks, powers: _pitch.powers);
 
   Future<void> _save() async {
     final pitch = _now;
@@ -187,14 +202,20 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     if (mounted) setState(() => _saved = pitch);
   }
 
-  void _toggle(String text) {
-    if (_picks.contains(text)) {
-      setState(() => _picks = [..._picks]..remove(text));
-    } else if (_picks.length >= WeekPitch.most) {
-      heartToast(context, '세 개까지 고를 수 있어. 하나를 빼고 골라 줘.');
-    } else {
-      setState(() => _picks = [..._picks, text]);
+  bool _toggle(String text, int? power) {
+    final next = _pitch.toggle(text, power);
+    if (next == null) {
+      heartToast(context, pitchFull);
+      return false;
     }
+    setState(() => _pitch = next);
+    return true;
+  }
+
+  void _addOwn() {
+    final text = _own.text.trim();
+    if (text.isEmpty || _pitch.picks.contains(text)) return;
+    if (_toggle(text, null)) _own.clear();
   }
 
   @override
@@ -202,10 +223,16 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     ref.watch(todayProvider);
     final monday = _monday;
     final facts = WeekFacts.watch(ref, widget.childId, monday);
-    final groups = <String, List<Proof>>{};
-    for (final p in facts?.proofs ?? const <Proof>[]) {
-      groups.putIfAbsent(p.group, () => []).add(p);
-    }
+    final proofs = facts?.proofs ?? const <Proof>[];
+    final known = {for (final p in proofs) p.text};
+    List<Proof> of(HeartPower? power) => [
+      for (final p in proofs)
+        if (p.power == power) p,
+      // 직접 적었거나, 고른 뒤 기록이 바뀐 자랑도 다시 뺄 수 있게 남긴다.
+      for (final t in facts == null ? const <String>[] : _pitch.picks)
+        if (!known.contains(t) && _pitch.powerOf(t) == power)
+          (text: t, icon: power?.icon ?? 'day_record', power: power, praise: false),
+    ];
     final head = lifeText(AppText.titleLg, weight: FontWeight.w800);
     return HeartFormPage(
       title: '가족회의 준비',
@@ -238,9 +265,9 @@ class _PitchPageState extends ConsumerState<PitchPage> {
         if (facts != null) PitchNumbers(facts),
         Row(
           children: [
-            Expanded(child: Text('자랑할 것을 골라 봐', style: head)),
+            Expanded(child: Text('회의에서 말할 것을 골라 봐', style: head)),
             Text(
-              '${_picks.length}/${WeekPitch.most}',
+              '${_pitch.picks.length}/${WeekPitch.most}',
               style: lifeText(AppText.titleLg, weight: FontWeight.w900, color: LifeColors.lav),
             ),
           ],
@@ -250,7 +277,9 @@ class _PitchPageState extends ConsumerState<PitchPage> {
             '아직 기록이 없어. ‘오늘’ 화면에서 한 일을 적으면 여기에 모여.',
             style: lifeText(AppText.body, color: LifeColors.sub),
           ),
-        for (final MapEntry(key: name, value: list) in groups.entries) _group(name, list),
+        for (final p in HeartPower.values)
+          if (of(p) case final list when list.isNotEmpty) _group(p, list),
+        _group(null, of(null)),
         Text('하고 싶은 말', style: head),
         TextField(
           controller: _say,
@@ -269,38 +298,67 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     );
   }
 
-  Widget _group(String name, List<Proof> list) {
+  Widget _group(HeartPower? power, List<Proof> list) {
+    final name = power?.title ?? otherProofs;
+    final (tint, ink) = powerColors(power);
     final all = _open.contains(name) || list.length <= 5;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          name,
-          style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+        LifeCard(
+          color: tint,
+          radius: AppRadius.md,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          child: Row(
+            children: [
+              PixelIcon(power?.icon ?? 'praise_card', size: PixelSize.sm),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: Text(
+                  name,
+                  style: lifeText(AppText.bodyLg, weight: FontWeight.w900, color: ink),
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: AppGap.xs),
         for (final p in all ? list : list.take(4))
           Semantics(
-            checked: _picks.contains(p.text),
+            checked: _pitch.picks.contains(p.text),
             child: InkWell(
               borderRadius: BorderRadius.circular(AppRadius.md),
-              onTap: () => _toggle(p.text),
+              onTap: () => _toggle(p.text, p.power?.no),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 child: Row(
                   children: [
-                    PixelIcon(p.icon, size: PixelSize.sm),
+                    PixelIcon(p.praise ? 'praise_card' : p.icon, size: PixelSize.sm),
                     const SizedBox(width: AppGap.cozy),
                     Expanded(
-                      child: Text(
-                        p.text,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: lifeText(AppText.title, weight: FontWeight.w700),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (p.praise)
+                            Text(
+                              '받은 칭찬 카드',
+                              style: lifeText(
+                                AppText.caption,
+                                weight: FontWeight.w800,
+                                color: LifeColors.lav,
+                              ),
+                            ),
+                          Text(
+                            p.text,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: lifeText(AppText.title, weight: FontWeight.w700),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: AppGap.sm),
-                    TickMark(_picks.contains(p.text)),
+                    TickMark(_pitch.picks.contains(p.text)),
                   ],
                 ),
               ),
@@ -312,6 +370,26 @@ class _PitchPageState extends ConsumerState<PitchPage> {
             small: true,
             dark: false,
             onPressed: () => setState(() => _open.add(name)),
+          ),
+        if (power == null)
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('ownProof'),
+                  controller: _own,
+                  maxLength: 60,
+                  onSubmitted: (_) => _addOwn(),
+                  style: lifeText(AppText.title),
+                  decoration: const InputDecoration(
+                    hintText: '여기 없는 자랑을 적어 봐',
+                    counterText: '',
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppGap.sm),
+              PillButton('넣기', small: true, onPressed: _own.text.trim().isEmpty ? null : _addOwn),
+            ],
           ),
       ],
     );
@@ -426,19 +504,32 @@ class PitchPicks extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      for (final (i, p) in pitch.picks.indexed) ...[
+      for (final (i, p) in pitch.ordered.indexed) ...[
         if (i > 0) const SizedBox(height: AppGap.sm),
         LifeCard(
-          color: LifeColors.warm,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          color: powerColors(pitch.powerOf(p)).$1,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              const PixelIcon('praise_card', size: PixelSize.lg),
+              PixelIcon(pitch.powerOf(p)?.icon ?? 'praise_card', size: PixelSize.lg),
               const SizedBox(width: AppGap.md),
               Expanded(
-                child: Text(
-                  p,
-                  style: lifeText(AppText.heading, weight: FontWeight.w800, height: 1.4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pitch.powerOf(p)?.title ?? otherProofs,
+                      style: lifeText(
+                        AppText.body,
+                        weight: FontWeight.w800,
+                        color: powerColors(pitch.powerOf(p)).$2,
+                      ),
+                    ),
+                    Text(
+                      p,
+                      style: lifeText(AppText.heading, weight: FontWeight.w800, height: 1.4),
+                    ),
+                  ],
                 ),
               ),
             ],

@@ -298,6 +298,31 @@ class HeartCount extends StatelessWidget {
   );
 }
 
+/// 여섯 힘 가운데 어디에 드는지 알려 주는 작은 이름표
+class PowerTag extends StatelessWidget {
+  const PowerTag(this.power, {super.key, this.other = '기타'});
+  final int? power;
+
+  /// 힘이 없을 때의 이름
+  final String other;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HeartPower.of(power);
+    final (tint, ink) = p == null ? (const Color(0xFFE6E7EF), LifeColors.sub) : powerColors(p);
+    return DecoratedBox(
+      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(AppRadius.xs)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        child: Text(
+          p?.short ?? other,
+          style: lifeText(AppText.caption, weight: FontWeight.w800, color: ink),
+        ),
+      ),
+    );
+  }
+}
+
 /// 동그란 체크 표시
 class TickMark extends StatelessWidget {
   const TickMark(this.on, {super.key});
@@ -796,11 +821,40 @@ class _PraiseCardState extends ConsumerState<_PraiseCard> {
     PillButton('열어 보기', onPressed: _open),
   ];
 
+  /// 아이: 이번 주와 지난주 카드는 가족회의에서 말할 것으로 바로 골라 둔다.
+  List<Widget> _talk(HeartNote note) {
+    final now = mondayOf(ref.watch(todayProvider));
+    final monday = mondayOf(note.date);
+    if (monday.isBefore(DateTime(now.year, now.month, now.day - 7))) return const [];
+    final pitch =
+        ref.watch(pitchProvider((childId: note.childId, monday: monday))) ?? const WeekPitch();
+    final on = pitch.picks.contains(note.message);
+    return [
+      PillButton(
+        on ? '가족회의에서 말할 카드 ✓' : '가족회의에서 말하기',
+        dark: false,
+        onPressed: () async {
+          final next = pitch.toggle(note.message, note.power);
+          if (next == null) return heartToast(context, pitchFull);
+          await ref
+              .read(heartServiceProvider)
+              .savePitch(note.childId, monday, next, by: editorName(ref));
+        },
+      ),
+      const SizedBox(height: AppGap.sm),
+    ];
+  }
+
   List<Widget> _card(HeartPower? power) {
-    final note = widget.note;
+    // 하트를 고치면 카드의 ledgerId도 바뀌므로, 열 때 받은 것이 아니라 지금 것을 본다.
+    final note = ref
+        .watch(praiseCardsProvider(widget.note.childId))
+        .firstWhere((n) => n.id == widget.note.id, orElse: () => widget.note);
     final (_, ink) = powerColors(power);
     // 하트 수는 늦게 읽힐 수 있어 지켜본다(한 번만 읽으면 0으로 보여 하트가 사라진다).
-    final hearts = ref.watch(heartAmountsProvider(note.childId)).valueOrNull?[note.ledgerId] ?? 0;
+    final amounts = ref.watch(heartAmountsProvider(note.childId)).valueOrNull;
+    final hearts = amounts?[note.ledgerId] ?? 0;
+    final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     return [
       Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -850,10 +904,23 @@ class _PraiseCardState extends ConsumerState<_PraiseCard> {
         style: lifeText(AppText.body, weight: FontWeight.w700, color: ink),
       ),
       const SizedBox(height: AppGap.md),
+      if (isChild)
+        ..._talk(note)
+      else if (amounts != null) ...[
+        PillButton(
+          hearts == 0 ? '하트 주기' : '하트 고치기',
+          dark: false,
+          onPressed: () => showHeartSheet(context, _HeartFixSheet(note, hearts)),
+        ),
+        const SizedBox(height: AppGap.sm),
+      ],
       PillButton('닫기', onPressed: () => Navigator.pop(context)),
     ];
   }
 }
+
+/// 가족회의에서 말할 것이 꽉 찼을 때
+const pitchFull = '${WeekPitch.most}개까지 고를 수 있어. 하나를 빼고 골라 줘.';
 
 /// 칭찬 카드를 [주별 | 월별 | 전체]로 골라 본다. 처음에는 이번 주.
 class PraiseByPeriod extends ConsumerStatefulWidget {
@@ -1019,8 +1086,11 @@ class PraiseAlbum extends ConsumerWidget {
 
 /// 칭찬 카드 한 줄
 class PraiseLine extends ConsumerWidget {
-  const PraiseLine(this.note, {super.key});
+  const PraiseLine(this.note, {super.key, this.picked = false});
   final HeartNote note;
+
+  /// 아이가 가족회의에서 말하려고 골라 둔 카드
+  final bool picked;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -1038,6 +1108,15 @@ class PraiseLine extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (picked)
+                    Text(
+                      '아이가 골라 둔 카드',
+                      style: lifeText(
+                        AppText.caption,
+                        weight: FontWeight.w800,
+                        color: LifeColors.lav,
+                      ),
+                    ),
                   Text(
                     note.message,
                     maxLines: 2,
@@ -1051,12 +1130,78 @@ class PraiseLine extends ConsumerWidget {
                 ],
               ),
             ),
-            if (hearts > 0) HeartCount(hearts),
+            if (hearts > 0)
+              HeartCount(hearts)
+            else if (!ref.watch(settingsProvider.select((s) => s.isChild)))
+              Text('하트 없음', style: lifeText(AppText.label, color: LifeColors.sub)),
           ],
         ),
       ),
     );
   }
+}
+
+/// 이미 보낸 칭찬 카드의 하트를 고치는 창(부모만)
+class _HeartFixSheet extends ConsumerStatefulWidget {
+  const _HeartFixSheet(this.note, this.hearts);
+  final HeartNote note;
+  final int hearts;
+
+  @override
+  ConsumerState<_HeartFixSheet> createState() => _HeartFixSheetState();
+}
+
+class _HeartFixSheetState extends ConsumerState<_HeartFixSheet> {
+  late int _n = widget.hearts;
+  bool _busy = false;
+
+  Future<void> _save() async {
+    setState(() => _busy = true);
+    final ok = await heartTry(
+      context,
+      () => ref
+          .read(heartServiceProvider)
+          .setPraiseHearts(widget.note.id, _n, by: editorName(ref)),
+    );
+    if (!mounted) return;
+    if (!ok) return setState(() => _busy = false);
+    heartToast(context, '하트를 $_n개로 고쳤어요');
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text('이 카드의 하트', style: lifeText(AppText.heading, weight: FontWeight.w800)),
+      const SizedBox(height: AppGap.xs),
+      Text(
+        '지금 ${widget.hearts}개예요. 고치면 아이의 하트 수도 같이 바뀌어요.',
+        style: lifeText(AppText.body, color: LifeColors.sub),
+      ),
+      const SizedBox(height: AppGap.md),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton.filledTonal(
+            tooltip: '하트 하나 빼기',
+            onPressed: _n == 0 ? null : () => setState(() => _n--),
+            icon: const Icon(Icons.remove),
+          ),
+          const SizedBox(width: AppGap.lg),
+          HeartCount(_n, size: AppText.numLg, icon: PixelSize.md),
+          const SizedBox(width: AppGap.lg),
+          IconButton.filledTonal(
+            tooltip: '하트 하나 더하기',
+            onPressed: () => setState(() => _n++),
+            icon: const Icon(Icons.add),
+          ),
+        ],
+      ),
+      const SizedBox(height: AppGap.lg),
+      PillButton('이대로 고치기', onPressed: _busy || _n == widget.hearts ? null : _save),
+    ],
+  );
 }
 
 /// 하트 친구 한 명과 짧은 말(빈 화면)
@@ -1192,6 +1337,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   PixelIcon(HeartPower.of(n.power)?.icon ?? 'day_record', size: PixelSize.sm),
                   const SizedBox(width: AppGap.cozy),
                   Expanded(child: Text(n.message, style: lifeText(AppText.title))),
+                  const SizedBox(width: AppGap.sm),
+                  PowerTag(n.power),
                 ],
               ),
             ),

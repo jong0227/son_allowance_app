@@ -602,6 +602,46 @@ class HeartService {
     return noteId;
   }
 
+  /// 이미 보낸 칭찬 카드의 하트 수를 고친다(깜빡하고 안 줬거나 잘못 준 경우).
+  /// 날짜는 카드를 준 날 그대로라 그 주의 하트로 센다.
+  Future<void> setPraiseHearts(String noteId, int hearts, {required String by, DateTime? now}) =>
+      db.transaction(() async {
+        if (hearts < 0) throw HeartRefused('하트는 0개부터 줄 수 있어요.');
+        final note = await (db.select(db.heartNotes)
+              ..where((t) => t.id.equals(noteId) & t.kind.equals('praise') & t.deletedAt.isNull()))
+            .getSingleOrNull();
+        if (note == null) throw HeartRefused('칭찬 카드를 찾지 못했어요.');
+        // 두 부모가 각자 고쳐도 하트가 두 번 들어가지 않게, 새 줄의 id는 카드에서 정해진다.
+        final id = note.ledgerId ?? 'hl_$noteId';
+        final row =
+            await (db.select(db.heartLedger)..where((t) => t.id.equals(id))).getSingleOrNull();
+        final old = row == null || row.deletedAt != null ? 0 : row.amount;
+        if (hearts == old) return;
+        if (hearts < old && await balance(note.childId) + hearts - old < 0) {
+          throw HeartRefused('이미 쓴 하트가 있어서 그만큼 줄일 수 없어요.');
+        }
+        // 다른 폰의 시계가 조금 빨라도 지금 고친 것이 이긴다.
+        var at = now ?? DateTime.now();
+        for (final u in [note.updatedAt, row?.updatedAt]) {
+          if (u != null && !at.isAfter(u)) at = u.add(const Duration(seconds: 1));
+        }
+        await db.into(db.heartLedger).insertOnConflictUpdate(HeartLedgerCompanion.insert(
+              id: id,
+              childId: note.childId,
+              date: note.date,
+              kind: 'earn',
+              source: 'praise',
+              amount: hearts,
+              refId: Value(noteId),
+              reason: Value(note.message),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+              deletedAt: Value(hearts == 0 ? at : null),
+            ));
+        await (db.update(db.heartNotes)..where((t) => t.id.equals(noteId)))
+            .write(HeartNotesCompanion(ledgerId: Value(id), updatedAt: Value(at)));
+      });
+
   /// 이번 주 칭찬으로 준 하트(부모 화면의 '보통 ○○개' 안내용. 막지는 않는다)
   Future<int> praiseHeartsThisWeek(String childId, {DateTime? now}) async {
     final monday = mondayOf(now ?? DateTime.now());
