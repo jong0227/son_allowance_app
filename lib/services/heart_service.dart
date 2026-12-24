@@ -746,6 +746,9 @@ class HeartService {
     (2, '잠자는 시간 10분 연장권', 'day_rest'),
     (3, '간식 하나 고르기', 'wish_gift'),
     (4, '부모님과 간식 사러 산책 가기', 'power_5_health'),
+    (5, '아빠 코스터 1회권', 'power_4_challenge'),
+    (6, '차에서 들을 노래 정하기', 'music'),
+    (7, '모험 놀이 아빠 이용권', 'tier_grass'),
   ];
 
   /// v2.0까지의 기본 선물. 이미 켜 둔 가족의 것을 새 목록에 맞출 때만 쓴다.
@@ -769,6 +772,15 @@ class HeartService {
           title: Value(title ?? old),
           deletedAt: Value(title == null ? at : null),
           updatedAt: Value(at)));
+    }
+    // 새로 생긴 기본 선물(5번부터)은 기본 선물로 게임을 켜 둔 가족에게만, 자리가 남는 만큼 넣는다.
+    if (!rows.keys.any((id) => id.startsWith('sg_s'))) return;
+    final all = {for (final w in await db.select(db.wishes).get()) w.id}; // 뺀 것도 든다
+    var room = HeartRules.spinMaxGifts - (await _spinGifts()).length;
+    for (final (i, title, icon) in spinStarters) {
+      if (i < 5 || room <= 0 || all.contains('sg_s$i')) continue;
+      await _putSpinGift('sg_s$i', title, icon, i, '', DateTime(2020));
+      room--;
     }
   }
 

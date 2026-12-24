@@ -697,11 +697,11 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('하트 게임'));
     await settle(tester);
-    await tester.tap(find.text('기본 선물 3개로 켜기'));
+    await tester.tap(find.text('기본 선물 6개로 켜기'));
     await settle(tester);
-    expect(find.text('선물 3개'), findsOneWidget);
+    expect(find.text('선물 6개'), findsOneWidget);
     await shot(tester, 'r_manage');
-    expect(await s.db.select(s.db.wishes).get(), hasLength(3));
+    expect(await s.db.select(s.db.wishes).get(), hasLength(6));
     await finish(tester);
 
     final c = await open(
@@ -1895,12 +1895,24 @@ void main() {
       final rows = await s.db.select(s.db.wishes).get();
       expect(
         {for (final w in rows.where(HeartService.isSpinGift)) w.id: w.title},
-        {'sg_s2': '잠자는 시간 10분 연장권', 'sg_s3': '간식 하나 고르기', 'mine': '저녁 메뉴 고르기'},
+        {
+          'sg_s2': '잠자는 시간 10분 연장권',
+          'sg_s3': '간식 하나 고르기',
+          'sg_s5': '아빠 코스터 1회권',
+          'sg_s6': '차에서 들을 노래 정하기',
+          'sg_s7': '모험 놀이 아빠 이용권',
+          'mine': '저녁 메뉴 고르기',
+        },
       );
       expect(
         rows.singleWhere((w) => w.id == 'sg_s2').updatedAt,
         now.add(const Duration(seconds: 1)),
       );
+      // 새 선물을 빼면 다시 생기지 않는다
+      await s.deleteWish('sg_s5', by: '엄마');
+      await s.seedStarters('k', now: now);
+      expect((await s.db.select(s.db.wishes).get()).singleWhere((w) => w.id == 'sg_s5').deletedAt,
+          isNotNull);
     });
 
     test('할인권: 한 번만 쓰고, 신청을 취소하면 하트와 함께 돌아온다', () async {

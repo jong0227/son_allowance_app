@@ -22,7 +22,7 @@ class HeartRules {
 
   /// 부모가 넣은 선물이 이만큼은 있어야 룰렛이 열린다.
   static const spinMinGifts = 2;
-  static const spinMaxGifts = 7;
+  static const spinMaxGifts = 8;
 
   /// 아이는 그날 체크를 다음 날 이 시각까지 고칠 수 있다(자기 전에 깜빡한 것).
   /// 그 뒤로는 부모만 고친다.
