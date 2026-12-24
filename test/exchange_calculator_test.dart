@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/providers/market_provider.dart';
+import 'package:son_allowance_app/providers/settings_provider.dart';
 import 'package:son_allowance_app/screens/exchange_calculator_screen.dart';
 import 'package:son_allowance_app/theme/app_theme.dart';
 
 /// 환율 계산기 화면 테스트. 네트워크를 타지 않도록 fxRatesProvider를 고정값으로 덮어쓴다.
 void main() {
   Future<void> pump(WidgetTester tester, Map<String, double> rates) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
     await tester.pumpWidget(ProviderScope(
       overrides: [
         fxRatesProvider.overrideWith((ref) async => rates),
+        sharedPreferencesProvider.overrideWithValue(prefs),
       ],
       // appPalette가 앱 테마 확장을 요구하므로 실제 테마를 써야 한다.
       child: MaterialApp(

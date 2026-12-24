@@ -5,10 +5,14 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.38.0+63** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.0.0+64** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
-  두 모드 모두 제목줄 왼쪽은 얼굴, 오른쪽은 톱니바퀴다. Heart에서는 `SettingsPage`가 열린다.
+  Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
+- **맨 위 줄**(`LifeTopBar`): 왼쪽 Lifecraft 글씨, **정가운데** 2×2 단추(Heart·Money / Math·Science), 오른쪽 얼굴과 톱니바퀴. 네 모드에서 자리가 같다(테스트 있음).
+- **수학·과학 지도**(`map_screen.dart`, `assets/maps/`): 웹 화면으로 띄우는 HTML 한 파일. 소스는 저장소 밖 `C:\dev\lifecraft-maps`. 약속과 '놀이터'는 `docs/MAPS.md`.
+- **구버전 용돈 디자인**(`lib/classic/`, `classic_provider.dart`): v1.33.1 화면을 옮겨 둔 것. 용돈 홈 맨 위 단추나 설정에서 오가고 이 폰에만 기억한다.
+  용돈 화면에 새 기능을 넣으면 **구버전에도 같이** 넣을 것. 계산과 저장은 두 디자인이 같은 코드를 쓴다.
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
   APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
   릴리스에는 진짜 앱 APK를 **하나만** 올릴 것(첫 번째 .apk를 받는다). 시험용 앱과 디버그 빌드에서는 저절로 확인하지 않는다.

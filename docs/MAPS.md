@@ -1,0 +1,21 @@
+# 수학·과학 지도 (Mathcraft / Sciencecraft)
+
+맨 위 2×2 단추의 아래 줄. 앱에 든 HTML 한 파일(`assets/maps/math.html`, `science.html`)을 웹 화면에 띄운다. 인터넷이 없어도 열린다.
+지도 소스와 만드는 도구는 이 저장소 밖 `C:\dev\lifecraft-maps`에 있다(지도는 GPT가 만들고 Claude가 검토해 넣는다).
+고칠 때는 그 폴더에서 고치고 `node build.cjs` → `node check-app.cjs`를 지난 뒤 `dist/`의 파일을 복사한다. 여기 있는 HTML을 직접 고치지 말 것.
+
+## 앱과 지도의 약속
+| 방향 | 무엇 | 뜻 |
+|---|---|---|
+| 앱 → 지도 | `<!--LIFE-->` 자리에 `window.LIFE={"dark":bool,"state":{…}}` | 처음 밝기와 배운 만큼 |
+| 앱 → 지도 | `lifeDark(bool)` | 켜 둔 채로 밝기가 바뀔 때 |
+| 앱 → 지도 | `lifeBack()` | 뒤로가기. 지도 안에서 닫을 것이 있었으면 `true`, 없으면 `false`(그러면 Heart로 간다) |
+| 지도 → 앱 | `LifeSave.postMessage(JSON)` | 배운 만큼 저장(`v`, `level`, `done`, `play`) |
+
+- 배운 만큼은 `HeartNotes` kind `'map'`, id `hm_{아이}_{math|science}` 한 줄에 덮어쓴다. 가족 동기화로 부모도 본다. **부모 폰에서는 저장하지 않는다.**
+- 지도가 여는 바깥 링크(https)는 앱이 아니라 폰의 브라우저·유튜브에서 열린다. 다른 주소는 막는다.
+- 파일에 아이 이름, 글꼴, 인터넷에서 받아 오는 것을 넣지 않는다.
+
+## 놀이터
+아이가 좋아하는 유튜브 채널 '뇌정지 수학'의 주제를 직접 만지는 도구로 만든다. 영상의 글·그림은 옮기지 않고 개념만 새로 만들며 끝에 영상 링크를 단다.
+한 편씩 더하는 목록은 `C:\dev\lifecraft-maps\PLAYGROUND.md`.

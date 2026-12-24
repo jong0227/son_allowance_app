@@ -21,6 +21,7 @@ import '../widgets/money_mascot.dart';
 import '../widgets/rates_strip.dart';
 import '../widgets/tier_widgets.dart';
 import '../widgets/ui_kit.dart';
+import 'classic_switch.dart';
 import 'main_shell.dart';
 import 'quiz_screen.dart';
 import '../providers/quiz_provider.dart';
@@ -31,7 +32,7 @@ import '../widgets/money/home_tiles.dart';
 final _showDetailsProvider = StateProvider<bool>((ref) => false);
 
 /// 자동 지급된 이자 축하 연출을 이번 실행에서 이미 보여줬는지(중복 방지).
-final _autoInterestCelebratedProvider = StateProvider<bool>((ref) => false);
+final autoInterestCelebratedProvider = StateProvider<bool>((ref) => false);
 
 /// 홈 카드 하나를 감싸 아래쪽에 일정한 간격(12)을 준다.
 ///
@@ -91,10 +92,10 @@ class _OverviewState extends ConsumerState<OverviewScreen> {
 
     // 못 받고 넘어간 이자가 자동 지급됐으면, 앱을 열 때 한 번 축하 연출을 띄운다.
     final autoGranted = ref.watch(autoInterestProvider(child.id)).valueOrNull;
-    if (autoGranted != null && !ref.watch(_autoInterestCelebratedProvider)) {
+    if (autoGranted != null && !ref.watch(autoInterestCelebratedProvider)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!context.mounted) return;
-        ref.read(_autoInterestCelebratedProvider.notifier).state = true;
+        ref.read(autoInterestCelebratedProvider.notifier).state = true;
         showInterestCelebration(context, breakdown: autoGranted, auto: true);
       });
     }
@@ -107,6 +108,7 @@ class _OverviewState extends ConsumerState<OverviewScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const ClassicSwitch(),
               MoneyBalance(
                 key: _top,
                 today: ref.watch(todayProvider),

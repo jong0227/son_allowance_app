@@ -110,16 +110,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
           decoration: const BoxDecoration(gradient: LifeColors.heartBackground),
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              backgroundColor: Colors.transparent,
-              surfaceTintColor: Colors.transparent,
-              // 바탕이 투명이라 자동 판단하면 상태바 글자가 흰색이 된다.
-              systemOverlayStyle: SystemUiOverlayStyle.dark,
-              centerTitle: true,
-              title: const ModeSwitch(),
-              leading: ProfileButton(child: child, onPressed: settings),
-              actions: [SettingsButton(onPressed: settings)],
-            ),
+            appBar: LifeTopBar(child: child, onSettings: settings),
             body: SafeArea(
               top: false,
               // 아이를 바꾸면 고른 날짜 같은 화면 상태도 새로 시작한다.

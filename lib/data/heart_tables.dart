@@ -164,6 +164,7 @@ class HeartNotes extends Table {
   /// | 'friends'(추가로 나올 동물 친구. 부모 설정. id = hf_{아이})
   /// | 'dday'(기다리는 날. DDay 한 개. id = hy_{아이}_{key})
   /// | 'invest'(모의 투자에서 살 때 고른 까닭. id = iv_{거래 id})
+  /// | 'map'(수학·과학 지도에서 배운 만큼. id = hm_{아이}_{과목})
   /// | 'seen'(부모의 '봤어요'. id = hs_{대상 id}, message = 답장 글, 없으면 빈 글)
   TextColumn get kind => text()();
   IntColumn get power => integer().nullable()();

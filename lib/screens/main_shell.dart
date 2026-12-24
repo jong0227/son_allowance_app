@@ -3,8 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../classic/screens/economy_screen.dart' as old_economy;
+import '../classic/screens/ledger_screen.dart' as old_ledger;
+import '../classic/screens/overview_screen.dart' as old_home;
+import '../classic/screens/stock_transfer_screen.dart' as old_stock;
 import '../data/app_database.dart';
 import '../data/changelog.dart';
+import '../providers/classic_provider.dart';
 import '../providers/database_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sync_provider.dart';
@@ -157,6 +162,7 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   Widget build(BuildContext context) {
     final index = ref.watch(mainTabIndexProvider);
+    final classic = ref.watch(classicMoneyProvider);
     final child = widget.child;
     void settings() => ref.read(mainTabIndexProvider.notifier).state = 4;
     return PopScope(
@@ -166,32 +172,27 @@ class _MainShellState extends ConsumerState<MainShell> {
         if (!didPop) _handleBack();
       },
       child: ResponsiveScaffold(
-        // 하트가 켜진 아이는 이름 자리에 [Heart | Money] 스위치가 온다. 하트 모드와 같은 자리다.
-        // 등급은 홈의 '나의 저축'에서 본다.
-        titleWidget: child.heartEnabled
-            ? const ModeSwitch()
-            : Text(
-                '${child.name}의 용돈',
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.4,
-                ),
-              ),
-        leading: ProfileButton(child: child, onPressed: settings),
-        actions: [SettingsButton(onPressed: settings)],
+        appBar: LifeTopBar(child: child, onSettings: settings),
         selectedIndex: index,
         onSelect: (i) => ref.read(mainTabIndexProvider.notifier).state = i,
-        pages: [
-          OverviewScreen(
-            child: child,
-            onEntry: () => _ledger.currentState?.openEntry(),
-          ),
-          LedgerScreen(key: _ledger, child: child),
-          StockTransferScreen(child: child),
-          EconomyScreen(child: child),
-          SettingsScreen(child: child),
-        ],
+        pages: classic
+            ? [
+                old_home.OverviewScreen(child: child),
+                old_ledger.LedgerScreen(child: child),
+                old_stock.StockTransferScreen(child: child),
+                old_economy.EconomyScreen(child: child),
+                SettingsScreen(child: child),
+              ]
+            : [
+                OverviewScreen(
+                  child: child,
+                  onEntry: () => _ledger.currentState?.openEntry(),
+                ),
+                LedgerScreen(key: _ledger, child: child),
+                StockTransferScreen(child: child),
+                EconomyScreen(child: child),
+                SettingsScreen(child: child),
+              ],
         // 탭이 5개라 라벨을 짧게 유지한다(폴드/플립에서 잘리지 않도록).
         destinations: const [
           NavigationDestination(
