@@ -335,9 +335,141 @@ pre{white-space:pre-wrap}
 @media(max-width:820px){.experiment .heading .moods{display:none}.experiment .tag{display:none}.experiment .pad h1{font-size:23px}.experiment .pad h2{font-size:19px;margin:10px 0}.experiment .subtitle{font-size:15px;margin:5px 0}.experiment .steps{margin:0}.experiment .slider{margin-top:2px}.experiment #picture svg{max-height:175px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+@media(max-width:760px){header nav i{display:none}nav button{flex:auto!important}}
+.playing .tools{display:none}
+#play{position:absolute;inset:0;overflow:auto;padding:10px;font-size:16px;text-align:center;--peach:#ec8151;--blue:#498be6}
+#play article,#play .poster{margin:auto;width:min(100%,540px);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:23px;padding:10px}
+#play .poster{display:grid;grid-template-columns:30% 1fr;gap:5px;padding:12px 6px;margin-top:2vh;background:linear-gradient(155deg,var(--tint),var(--paper))}
+#play .poster svg{grid-row:1/4;width:100%;height:auto;justify-self:center;pointer-events:none}
+#play .poster strong{font-size:clamp(17px,5vw,24px)}
+#play .poster b{justify-self:center}
+#toy.nine{word-break:keep-all}
+#toy.nine button{min-width:44px;padding:6px}
+#toy.nine button:disabled{opacity:.55}
+.nine .layers{display:flex;gap:3px;padding:5px;border:2px solid var(--sub);border-radius:10px}
+.nine .layers i{flex:1;height:38px;background:var(--soft);border:1px dashed var(--sub);border-radius:4px}
+.nine .layers i.full{background:var(--main);border:0}
+.nine .rail{display:flex;gap:6px;justify-content:center;border-bottom:4px double var(--sub);padding-bottom:7px}
+.nine .rail b{position:relative;flex:1;background:var(--tint);border:2px solid var(--main);border-radius:12px;font-size:28px}
+.nine .rail b:after{content:"";position:absolute;bottom:-8px;left:15%;height:12px;width:12px;border-radius:50%;background:var(--sub);box-shadow:38px 0 var(--sub)}
+.nine .axis{margin:34px 35px 30px;border-top:3px solid var(--sub);position:relative}
+.nine .axis b{position:absolute;transform:translate(-50%,-55%);white-space:nowrap;color:var(--main)}
+.nine .axis span{position:absolute;left:50%;transform:translateX(-50%);top:20px}
+.nine .axis span.up{top:-22px}
+.nine .deck{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#toy.nine .deck button{font-size:14px;padding:2px}
+#toy.nine .deck button:disabled{opacity:1;color:var(--main);background:var(--tint);box-shadow:inset 0 0 0 1px var(--main)}
+.nine summary{cursor:pointer;line-height:44px}
+.nine .digits{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+ .nine .pop{animation:nineZoom .22s ease-out}
+ @keyframes nineZoom{from{transform:scale(.65);opacity:.4}}
+}
+#play .poster b,#play .hot,#play button[aria-pressed=true]{background:var(--main);color:var(--op)}
+#play .poster b{padding:11px 25px;border-radius:18px}
+#play .row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#play .row strong{font-size:clamp(16px,4.9vw,22px)}
+#play .row b{font-size:14px;color:var(--sub);min-width:55px}
+#play button,#play a{background:var(--soft);border-radius:14px;padding:6px 10px;font-size:15px;min-height:44px}
+#play button:active{box-shadow:inset 0 0 0 2px var(--focus)}
+#play a{display:inline-flex;align-items:center;color:var(--main);font-weight:bold}
+#play progress{width:40%;height:9px;margin:0;accent-color:var(--main)}
+#toy{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:clamp(330px,58dvh,470px);margin:8px auto;line-height:1.45}
+#toy small{font-size:14px;color:var(--sub)}
+#toy output{font-size:19px;font-weight:bold;color:var(--main)}
+#toy input{width:100%;min-height:44px;accent-color:var(--main);margin:0}
+#toy input[type=text]{border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:8px}
+#toy .buttons{display:flex;justify-content:center;gap:5px;align-items:center;flex-wrap:wrap}
+#toy .box{background:var(--tint);border-radius:15px;padding:10px}
+#toy svg{display:block;margin:auto;max-width:100%}
+#months{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#months>div{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;background:color-mix(in srgb,var(--month) 13%,var(--paper));padding:3px;border-radius:7px;grid-auto-rows:7px}
+#months b{grid-column:1/-1;line-height:14px;font-size:12px;grid-row:span 2}
+#months i{border-radius:2px;background:color-mix(in srgb,var(--month) 30%,var(--paper))}
+#months .lit{background:var(--main);border-radius:50%}
+#months .match{background:var(--gold);box-shadow:0 0 0 2px var(--ink);transform:scale(1.3)}
+#rooms{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;width:min(100%,265px);margin:auto}
+#rooms i{height:18px;line-height:18px;background:var(--soft);border-radius:4px;font-style:normal}
+#rooms .lit{background:var(--main);color:var(--op)}
+#circle{position:relative;width:316px;height:316px;margin:auto;max-width:100%}
+#circle button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:44px;padding:0;background:transparent}
+#circle span{border-radius:50%;background:var(--soft);width:28px;line-height:28px;font-size:14px;box-shadow:0 0 0 1px var(--line)}
+#circle button[aria-pressed=true] span{background:var(--main)}
+#toy .big{font-size:32px;color:var(--main)}
+@media(max-height:660px){
+ #play{padding:4px}
+ #play article{padding:5px 8px}
+ #toy{gap:5px;margin:4px auto;font-size:15px}
+ #toy output{font-size:17px}
+ #toy:has(#circle){gap:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ #months .match,#twins{animation:twinkle .55s ease-out}
+ @keyframes twinkle{50%{filter:brightness(1.6);transform:scale(1.6)}}
+}
+.nine mark{background:var(--gold);color:#18344e;border-radius:5px;padding:0 2px}
+#toy .grow{transition:width .35s,height .35s,y .35s}
+#toy.kit{word-break:keep-all}
+#toy.kit [role=button]{cursor:pointer}
+#toy.kit svg text{pointer-events:none}
+#toy.kit .ball{transition:transform .6s}
+.kit .sl{display:block;font-size:14px;color:var(--sub);text-align:left}
+.kit .sl input{display:block;min-height:36px!important}
+.kit .pair{display:flex;gap:12px;justify-content:center}
+.kit .pair>div{display:grid;gap:3px}
+.kit .pair strong{font-size:26px;color:var(--main)}
+.kit .cells{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:136px}
+.kit .cells i{height:12px;border-radius:3px;background:var(--soft)}
+.kit .cells.big100{width:min(100%,300px);margin:auto;gap:3px}
+.kit .cells.big100 i{height:25px;font-size:12px;line-height:25px;font-style:normal;font-weight:800;background:var(--blue);color:#fff}
+.kit i.win{background:var(--main)!important}
+.kit i.lose{background:color-mix(in srgb,var(--peach) 45%,var(--soft))!important}
+.kit i.mine{background:var(--gold)!important;color:#18344e!important}
+.kit .cells.big100 i.gone{background:var(--soft);opacity:.55}
+.kit .cells.big100 i.left{box-shadow:0 0 0 3px var(--peach)}
+#toy.kit .case{display:flex;align-items:center;gap:8px;width:100%;margin:4px 0;padding:6px 10px}
+.kit .case i{width:46px;height:40px;line-height:40px;border-radius:8px;background:var(--blue);color:#fff;font-style:normal;font-weight:800;font-size:18px;border:3px solid transparent;box-sizing:content-box}
+.kit .case i.gone{background:var(--paper);opacity:.6}
+.kit .case i.end{border-color:var(--ink)}
+.kit .case b{flex:1;color:var(--main)!important;font-size:17px!important}
+.kit .freq{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 8px;margin-bottom:6px}
+.kit .freq div{grid-column:1/-1;display:grid;grid-template-columns:repeat(20,1fr);gap:2px;min-height:15px}
+.kit .freq i{height:14px;border-radius:4px;background:var(--sub)}
+.kit .gapbar{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}
+.kit .gapbar i{display:block;height:100%;background:var(--peach);border-radius:6px}
+.kit summary{cursor:pointer;line-height:44px}
+.kit .bar3{display:grid;grid-template-columns:118px 1fr 44px;align-items:center;gap:7px;text-align:left;font-size:14px;margin-top:5px}
+.kit .bar3 div{height:16px;border-radius:8px;background:var(--soft);overflow:hidden}
+.kit .bar3 i{display:block;height:100%;border-radius:8px;transition:width .35s}
+.kit .blank{display:inline-block;min-width:70px;border-radius:9px;background:var(--gold);color:#18344e;padding:2px 8px}
+.kit .zoo{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:min(100%,290px);margin:auto}
+.kit .zoo i{font-style:normal;font-size:19px;line-height:25px;transition:opacity .35s}
+.kit .cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:5px}
+.kit .cards3 .box{display:grid;padding:7px!important;font-size:14px}
+.kit .cards3 b{color:var(--main);font-size:17px}
+.kit .digits6{display:grid;gap:3px;justify-content:center;font-size:17px;font-variant-numeric:tabular-nums}
+.kit .digits6 small{display:inline-block;width:56px;text-align:left}
+.kit .digits6 i{display:inline-block;width:25px;line-height:25px;border-radius:7px;font-style:normal}
+.kit .digits6 .now{box-shadow:0 0 0 3px var(--gold)}
+.kit .digits6 .hit{background:var(--gold);color:#18344e;font-weight:800}
+.kit .digits6 .new{border-top:2px solid var(--line);padding-top:5px;font-weight:800}
+.kit .digits6 .new .hit{background:var(--main);color:var(--op)}
+#toy.kit button:disabled{opacity:.45}
+.kit .cells.big100 i.end{box-shadow:0 0 0 4px var(--ink)}
+.kit .host{background:var(--tint);border-radius:14px;padding:8px;margin-bottom:6px}
+.kit .host>div{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin:5px 0}
+.kit .host i{height:15px;border-radius:4px;background:var(--paper)}
+.kit .host i.gone{background:var(--sub)}
+.kit .host small{display:block}
+@media(prefers-reduced-motion:no-preference){
+ .nine .fillin{animation:nineFill .25s ease-out backwards}
+ @keyframes nineFill{from{opacity:0}}
+}
+#toy.nine .deck button{flex-direction:column;gap:2px;min-height:58px}
+
 </style></head>
 <body><header>
-<nav><button data-view="all" onclick="go('all')"><i data-icon="graph"></i>전체 지도</button><button data-view="mine" onclick="go('mine')"><i data-icon="star"></i>내 지도</button><button data-view="grade" onclick="go('grade')"><i data-icon="layers"></i>학년별 보기</button></nav>
+<nav><button data-view="all" onclick="go('all')"><i data-icon="graph"></i>전체 지도</button><button data-view="mine" onclick="go('mine')"><i data-icon="star"></i>내 지도</button><button data-view="grade" onclick="go('grade')"><i data-icon="layers"></i>학년별 보기</button><button data-view="play" onclick="go('play')">놀이터</button></nav>
 <div class="tools"><button aria-label="개념 검색" onclick="searchBox()"><i data-icon="search"></i><span>개념 찾기</span></button><button class="openbank" aria-label="문제 모음" title="문제 모음" onclick="openBank()"><i data-icon="check"></i><span>문제 풀기</span></button><button aria-label="도움말" onclick="help()"><i data-icon="help"></i></button></div>
 </header>
 <main><canvas id="sky"></canvas>
@@ -425,6 +557,417 @@ const orbit='<svg viewBox="0 0 236 236" fill="none" aria-hidden="true"><g transf
 
 
 
+const games=[{"id":"ai","title":"AI는 어떻게 다음 말을 맞힐까?","links":["brain","sense"],"count":7},{"id":"chip","title":"빛으로 얼마나 가늘게 그릴까?","links":["shadow","lens","mirror","color","wave"],"count":7},{"id":"infinity","title":"무한에도 크기가 있을까?","links":["star","atom"],"count":6}], activities={}
+// 놀이 파일들이 같이 쓰는 작은 도구. 숫자는 늘 계산해서 그린다.
+const kit={
+ many:(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),
+ svg:(w,h,s,label='')=>`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${label}">${s}</svg>`,
+ text:(x,y,s,o='')=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" fill="var(--ink)" ${o}>${s}</text>`,
+ btn:(a,s,o='')=>`<button data-a="${a}" ${o}>${s}</button>`,
+ // 여러 개 가운데 하나 고르기
+ pick:(a,names,now)=>'<div class="buttons">'+names.map((s,i)=>`<button data-a="${a}:${i}" aria-pressed="${i===now}">${s}</button>`).join('')+'</div>',
+ slide:(id,label,min,max,v,step=1)=>`<label class="sl"><span>${label}</span><input type="range" data-i="${id}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`,
+ // 화면(.v)만 다시 그려서 끌던 막대가 끊기지 않게 한다.
+ stage(t,html,acts){
+  t.classList.add('kit')
+  t.innerHTML=html
+  t.onclick=e=>{
+   const b=e.target.closest('[data-a]')
+   if(!b||b.disabled||!t.contains(b))return
+   played()
+   const [k,...v]=b.getAttribute('data-a').split(':')
+   acts[k](...v.map(Number))
+  }
+  t.oninput=e=>{const k=e.target.dataset.i;if(k){played();acts[k](Number(e.target.value))}}
+  return (sel,s)=>{const el=t.querySelector(sel);if(s!==undefined)el.innerHTML=s;return el}
+ },
+ end(t,{facts,more,video,name}){
+  t.classList.add('kit')
+  t.innerHTML='<strong>오늘 찾아낸 것</strong>'+facts.map(f=>'<div class="box">'+f+'</div>').join('')+
+   (more?'<details><summary>더 깊이</summary>'+more+'</details>':'')+
+   `<div><a href="https://www.youtube.com/watch?v=${video}">▶ ${name} 영상 보기</a></div>`
+  t.querySelector('a').onclick=played
+ }
+}
+
+activities.ai=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['AI에게 책 읽어 주기','‘다크’가 뭐지?','2, 4, 8 다음은?','닮은 만큼 믿기','손잡이를 돌려 배우기','누가 골라 준 거지?','오늘의 발견']
+ const cover=svg(292,142,`<rect x="24" y="24" width="244" height="50" rx="14" fill="var(--soft)"/><rect x="40" y="40" width="58" height="18" rx="7" fill="var(--main)"/><rect x="106" y="40" width="42" height="18" rx="7" fill="var(--main)"/><rect x="158" y="34" width="92" height="30" rx="8" fill="var(--gold)"/>${text(204,56,'?','style="font-size:22px;font-weight:800;fill:#18344e"')}${[86,52,20].map((w,i)=>`<rect x="158" y="${84+i*17}" width="${w}" height="11" rx="5" fill="var(--blue)" opacity="${1-i*.25}"/>`).join('')}`)
+ const bars=rows=>rows.map(([s,p,c='var(--main)'])=>`<div class="bar3"><span>${s}</span><div><i style="width:${p*100}%;background:${c}"></i></div><b>${Math.round(p*100)}%</b></div>`).join('')
+
+ function read(t){
+  const words=['먹어요','뜯어요','그려요'],n=[0,0,0]
+  let said=null,picked=[0,0,0]
+  const ui=stage(t,'<div>AI는 아직 아무 책도 안 읽었어. <b>문장을 눌러 읽어 줘.</b></div><div class="buttons">'+words.map((w,i)=>btn('add:'+i,'토끼가 풀을 '+w)).join('')+'</div><div class="v"></div><div class="c buttons"></div><output></output>',{
+   add(i){n[i]++;said=null;paint()},
+   guess(){let r=Math.random()*n.reduce((a,b)=>a+b);said=n.findIndex(k=>(r-=k)<0);picked[said]++;paint()},
+   reset(){n.fill(0);picked.fill(0);said=null;paint()}
+  })
+  function paint(){
+   const all=n[0]+n[1]+n[2]
+   ui('.v',`<div class="box">토끼가 풀을 <b class="blank">${said===null?'?':words[said]}</b></div>`+bars(words.map((w,i)=>[w+' '+n[i]+'번',all?n[i]/all:0]))+(picked.some(Boolean)?`<small>AI가 고른 말 · ${words.map((w,i)=>w+' '+picked[i]).join(' · ')}</small>`:''))
+   ui('.c',btn('guess','AI야, 맞혀 봐','class="hot"'+(all?'':' disabled'))+btn('reset','다 잊기'))
+   ui('output',!all?'읽은 게 없으면 맞힐 수도 없어.':said!==null?'많이 본 말일수록 자주 골라!':all<4?'더 읽어 줘 봐. 막대가 바뀌지?':'많이 읽은 말의 막대가 길어졌어.')
+  }
+  paint()
+ }
+
+ // 동물 40마리: 푸들 10, 다른 개 10, 고양이 20. 규칙이 좁을수록 우연히 그 안에서만 나오기 어렵다.
+ const zoo=many(10,()=>'0')+many(10,()=>'1')+many(20,()=>'2'),faces=['🐩','🐕','🐈'],rules=[['푸들',10],['개 모두',20],['동물 모두',40]]
+ const belief=(seen,random=true)=>{
+  const w=rules.map(([,size],r)=>seen.some(k=>k>r)?0:random?size**-seen.length:1),s=w.reduce((a,b)=>a+b)
+  return w.map(v=>v/s)
+ }
+ const animals=p=>'<div class="zoo">'+[...zoo].map(k=>`<i style="opacity:${.25+.75*p.slice(+k).reduce((a,b)=>a+b)}">${faces[k]}</i>`).join('')+'</div>'
+
+ function dark(t){
+  let seen=[0]
+  const ui=stage(t,'<div class="say"></div><div class="v"></div><div class="c buttons"></div><output></output>',{
+   add(k){if(seen.length<6)seen.push(k);paint()},
+   reset(){seen=[0];paint()}
+  })
+  function paint(){
+   const p=belief(seen),top=p.indexOf(Math.max(...p))
+   ui('.say',`누가 ${seen.map(k=>faces[k]).join('')} 가리키며 <b>“다크!”</b> 했어. 무슨 뜻일까?<br><small>진할수록 ‘얘도 다크겠지?’ 하고 믿는 거야.</small>`)
+   ui('.v',animals(p)+bars(rules.map(([s],i)=>['다크 = '+s,p[i]])))
+   ui('.c',faces.map((f,k)=>btn('add:'+k,f+'도 다크래',seen.length>5?'disabled':'')).join('')+btn('reset','처음부터'))
+   ui('output',seen.length>5?'여섯이나 봤어. 처음부터 해 볼까?':seen.length<2?'하나만 보면 아직 헷갈려.':p[top]>.8?`이제 ‘${rules[top][0]}’라고 거의 믿어!`:'조금 더 보면 또렷해져.')
+  }
+  paint()
+ }
+
+ function next(t){
+  const list=[['두 배씩 커져',[2,4,8,16,32]],['2, 4, 6 더 커져',[2,4,8,14,22]],['셋이 되풀이돼',[2,4,8,2,4]]]
+  let r=0,secret=Math.floor(Math.random()*3),shown=false
+  const ui=stage(t,'<div>규칙을 눌러서 다음 수를 그려 봐.</div><div class="p"></div><div class="v"></div><div class="c buttons"></div><output></output>',{
+   rule(i){r=i;paint()},
+   show(){shown=true;paint()},
+   reset(){secret=(secret+1+Math.floor(Math.random()*2))%3;shown=false;paint()}
+  })
+  function paint(){
+   const x=i=>30+i*60,y=v=>150-v*4.2
+   ui('.p',pick('rule',list.map(l=>l[0]),r))
+   ui('.v',svg(300,172,list.map(([,v],k)=>{
+    const dead=shown&&v[3]!==list[secret][1][3]
+    return `<polyline points="${v.map((n,i)=>x(i)+','+y(n)).join(' ')}" fill="none" stroke="${k===r?'var(--main)':'var(--line)'}" stroke-width="${k===r?5:3}" opacity="${dead?.45:1}"/>`+(dead?text(x(4),y(v[4])+7,'✕','style="font-size:22px;font-weight:800;fill:var(--peach)"'):'')
+   }).join('')+list[r][1].slice(0,shown&&r!==secret?3:5).map((n,i)=>`<circle cx="${x(i)}" cy="${y(n)}" r="13" fill="${i<3?'var(--gold)':'var(--blue)'}"/>`+text(x(i),y(n)+5,n,`style="font-weight:800;fill:${i<3?'#18344e':'#fff'}"`)).join('')+
+    (shown?`<circle cx="${x(3)}" cy="${y(list[secret][1][3])}" r="15" fill="var(--peach)"/>`+text(x(3),y(list[secret][1][3])+5,list[secret][1][3],'style="font-weight:800;fill:#18344e"'):''),'규칙마다 다른 다음 수'))
+   ui('.c',shown?btn('reset','다른 문제'):btn('show','진짜 네 번째 수 보기','class="hot"'))
+   ui('output',!shown?'셋 다 2, 4, 8에 딱 맞아!':r===secret?`네 번째는 ${list[secret][1][3]}! 이 규칙만 남았어.`:`네 번째는 ${list[secret][1][3]}. 이 규칙은 틀렸어.`)
+  }
+  paint()
+ }
+
+ function alike(t){
+  let d=0,far=0
+  const ui=stage(t,'<div>노란 열매가 달콤했어. <b>열매 색을 바꿔 봐.</b><br>얘도 달콤할까?</div><div class="v"></div>'+slide('d','노란 열매와 다른 만큼',0,100,d)+'<output></output>',{d(v){d=v;far=Math.max(far,v);paint()}})
+  const hue=v=>`hsl(${50+v*1.9} 75% 52%)`,p=v=>Math.exp(-v/28),X=v=>20+v*2.6
+  const fruit=(x,v)=>`<path d="M${x} 14V4" stroke="var(--sub)" stroke-width="4" stroke-linecap="round"/><path d="M${x} 8q14 -10 22 0q-12 9 -22 0" fill="var(--main)"/><circle cx="${x}" cy="42" r="29" fill="${hue(v)}"/>`
+  function paint(){
+   ui('.v',svg(300,206,`${fruit(80,0)}${fruit(220,d)}${text(80,90,'달콤했어!')}${text(220,90,'얘는?')}
+    <path d="M20 190H280" stroke="var(--sub)" stroke-width="2"/>${many(27,i=>`<rect x="${X(i*3.7)}" y="196" width="10" height="8" fill="${hue(i*3.7)}"/>`)}
+    <path d="M${Array.from({length:51},(_,i)=>X(i*far/50)+' '+(190-p(i*far/50)*80)).join('L')}" fill="none" stroke="var(--main)" stroke-width="4"/>
+    <path d="M${X(d)} 190V${190-p(d)*80}" stroke="var(--peach)" stroke-width="6"/><circle cx="${X(d)}" cy="${190-p(d)*80}" r="8" fill="var(--peach)"/>`,'닮은 만큼 믿는 곡선'))
+   ui('output',`달콤할 거라고 ${Math.round(p(d)*100)}% 믿어`+(d<8?' · 거의 똑같아!':d<50?' · 색이 달라졌어':' · 너무 달라'))
+  }
+  paint()
+ }
+
+ function knobs(t){
+  const cards=[[1,1,5],[2,1,7],[1,2,8]]
+  let w=[.5,.5],n=0
+  const ui=stage(t,'<div>●와 ▲는 몇 점짜리일까? 카드 세 장에 맞게 <b>손잡이를 돌려 봐.</b></div><div class="v"></div>'+slide('a','● 손잡이',0,5,w[0],.1)+slide('b','▲ 손잡이',0,5,w[1],.1)+'<div class="buttons">'+btn('learn','AI가 조금 고치기','class="hot"')+btn('reset','다시')+'</div><output></output>',{
+   a(v){w[0]=v;paint()},b(v){w[1]=v;paint()},
+   // 틀린 만큼, 덜 틀리는 쪽으로 조금씩 돌린다.
+   learn(){for(let k=0;k<3;k++){const g=[0,0];for(const [a,b,y] of cards){const e=w[0]*a+w[1]*b-y;g[0]+=e*a;g[1]+=e*b}w=w.map((v,i)=>Math.max(0,Math.min(5,v-g[i]*.06)))}if(cards.every(([a,b,y])=>Math.abs(w[0]*a+w[1]*b-y)<.35))w=[2,3];n++;paint(true)},
+   reset(){w=[.5,.5];n=0;paint(true)}
+  })
+  function paint(move){
+   const miss=cards.map(([a,b,y])=>w[0]*a+w[1]*b-y),sum=miss.reduce((s,e)=>s+Math.abs(e),0)
+   ui('.v','<div class="cards3">'+cards.map(([a,b,y],i)=>`<div class="box"><b>${'●'.repeat(a)}${'▲'.repeat(b)}</b><span>정답 ${y}</span><span>AI ${(y+miss[i]).toFixed(1)} ${Math.abs(miss[i])<.05?'✓':miss[i]<0?'↑':'↓'}</span></div>`).join('')+`</div><small>틀린 만큼</small><div class="gapbar"><i style="width:${Math.min(100,sum/15*100)}%"></i></div>`)
+   if(move)t.querySelectorAll('input').forEach((e,i)=>{e.value=w[i]})
+   t.querySelectorAll('.sl span').forEach((e,i)=>{e.textContent='●▲'[i]+' 손잡이 '+w[i].toFixed(1)+'점'})
+   ui('output',miss.every(e=>Math.abs(e)<.05)?`찾았다! ●는 ${w[0].toFixed(1)}점, ▲는 ${w[1].toFixed(1)}점`:n?`${n}번 고쳤어. 주황 막대가 짧아지지?`:'↑는 더 크게, ↓는 더 작게! 주황 막대를 없애 봐.')
+  }
+  paint()
+ }
+
+ function chosen3(t){
+  let who=0
+  const ui=stage(t,'<div>푸들 셋을 가리키며 모두 “다크!” 했어. <b>어디서 고른 셋일까?</b></div><div class="p"></div><div class="v"></div><output></output>',{who(i){who=i;paint()}})
+  function paint(){
+   const p=belief([0,0,0],who===0)
+   ui('.p',pick('who',['공원에서 아무나','푸들만 사는 집'],who))
+   ui('.v',animals(p)+bars(rules.map(([s],i)=>['다크 = '+s,p[i]])))
+   ui('output',who?'푸들만 있던 집이잖아. 다른 개도 다크인지 알 수 없어!':'아무나 셋을 골랐는데 다 푸들? 그럼 다크는 푸들이겠네!')
+  }
+  paint()
+ }
+ const scenes=[read,dark,next,alike,knobs,chosen3,t=>end(t,{
+  facts:['AI는 많이 읽고 <b>다음에 올 말</b>을 맞히며 배워.','틀린 만큼 <b>손잡이를 조금씩</b> 돌려서 고쳐.','예가 많아도 <b>골고루 봤는지</b>가 중요해. 그래서 AI의 말도 확인해 봐야 해.'],
+  more:'진짜 AI는 손잡이가 아주아주 많아. 우리가 해 본 건 생각을 보여 주는 작은 모형이야. 예를 볼 때마다 믿음을 고치는 방법을 베이즈 추론이라고 해.',
+  video:'vc_5USthcds',name:'세모과학'})]
+ return {cover,titles,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.chip=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['빛으로 도장 찍기','빛은 살짝 번져','더 짧은 물결 찾기','물 한 방울의 힘','유리도 못 지나는 빛','빛을 넓게 모으기','오늘의 발견']
+ const wave=(x0,x1,y,len,h,c='var(--main)',w=4)=>`<path d="M${Array.from({length:Math.ceil((x1-x0)/1.5)+1},(_,i)=>{const x=Math.min(x1,x0+i*1.5);return x.toFixed(1)+' '+(y+h*Math.sin((x-x0)/len*2*Math.PI)).toFixed(1)}).join('L')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`
+ const cover=svg(292,142,wave(16,120,71,34,20,'var(--gold)',7)+`<rect x="136" y="16" width="110" height="110" rx="14" fill="var(--main)"/>${many(4,i=>`<path d="M${156+i*23} 34V108" stroke="var(--gold)" stroke-width="6" stroke-linecap="round"/><path d="M${156+i*23} 6V16M${156+i*23} 126V136" stroke="var(--sub)" stroke-width="5"/>`)}`)
+
+ function stamp(t){
+  const hole=new Set([6,8,16,17,18]);let on=false
+  const ui=stage(t,'<div>반도체는 <b>빛으로 그림을 찍어서</b> 만들어.<br>칸을 눌러 구멍을 내고 빛을 비춰 봐.</div><div class="v"></div><div class="c buttons"></div><output></output>',{
+   cut(i){hole.has(i)?hole.delete(i):hole.add(i);paint()},light(){on=!on;paint()}
+  })
+  function paint(){
+   ui('.v',svg(300,226,(on?`<path d="M96 144L132 184H168L204 144Z" fill="var(--gold)" opacity=".45"/>`:'')+
+    many(25,i=>{const x=82+i%5*28,y=4+Math.floor(i/5)*28;return `<rect data-a="cut:${i}" role="button" aria-label="${i+1}번 칸" x="${x}" y="${y}" width="26" height="26" rx="4" fill="${hole.has(i)?on?'var(--gold)':'var(--paper)':'var(--sub)'}" stroke="var(--line)"/>`})+
+    `<rect x="126" y="180" width="48" height="44" rx="5" fill="var(--blue)"/>`+(on?many(25,i=>hole.has(i)?`<rect x="${133+i%5*7}" y="${185+Math.floor(i/5)*7}" width="6.6" height="6.6" fill="var(--gold)"/>`:''):'')+
+    text(42,80,'그림판')+text(222,208,'작은 판'),'구멍 뚫린 판과 작은 판'))
+   ui('.c',btn('light',on?'불 끄기':'빛 비추기','class="hot"'))
+   ui('output',on&&!hole.size?'구멍이 없으니 아무것도 안 찍혀.':on?'구멍 모양이 작게 찍혔어! 칸을 더 눌러 봐.':'빛이 닿은 곳만 무늬가 돼.')
+  }
+  paint()
+ }
+
+ function blur(t){
+  let gap=70,len=0
+  const ui=stage(t,'<div>두 줄을 가까이 붙여 봐. <b>언제 한 덩어리가 될까?</b></div><div class="p"></div><div class="v"></div>'+slide('gap','두 줄 사이',10,120,gap)+'<output></output>',{gap(v){gap=v;paint()},len(i){len=i;paint()}})
+  function paint(){
+   // 물결이 길수록 넓게 번진다. 두 빛의 세기를 더한 모양을 그린다.
+   const s=[24,9][len],g=(x,m)=>Math.exp(-((x-m)**2)/(2*s*s)),I=x=>g(x,150-gap/2)+g(x,150+gap/2),top=Math.max(I(150),I(150-gap/2)),split=I(150)<.8*I(150-gap/2)
+   ui('.p',pick('len',['긴 물결 빛','짧은 물결 빛'],len))
+   ui('.v',svg(300,186,wave(100,200,14,[50,18][len],9)+
+    [-1,1].map(k=>`<rect x="${147+k*gap/2}" y="32" width="6" height="24" rx="2" fill="var(--peach)"/>`).join('')+text(40,49,'그린 줄')+
+    many(100,i=>`<rect x="${i*3}" y="66" width="3.2" height="34" fill="var(--gold)" opacity="${Math.min(1,I(i*3+1.5)/top).toFixed(2)}"/>`)+
+    `<path d="M${Array.from({length:101},(_,i)=>i*3+' '+(180-I(i*3)/top*66).toFixed(1)).join('L')}" fill="none" stroke="var(--main)" stroke-width="4"/>`,'찍힌 빛의 밝기'))
+   ui('output',split?'두 줄로 잘 보여!':len?'짧은 물결도 너무 붙으면 뭉개져.':'한 덩어리로 뭉개졌어. 짧은 물결로 바꿔 볼까?')
+  }
+  paint()
+ }
+
+ const kinds=[436,365,248,193,13.5]
+ function shorter(t){
+  let k=0
+  const ui=stage(t,'<div>과학자들은 물결이 <b>더 짧은 빛</b>을 찾아 나섰어.<br>숫자는 물결 하나의 길이(나노미터)야.</div><div class="p"></div><div class="v"></div><output></output><small>1나노미터는 1밀리미터를 백만으로 나눈 하나야.</small>',{k(i){k=i;paint()}})
+  function paint(){
+   const nm=kinds[k],len=nm*.14,count=Math.floor(280/len)
+   ui('.p',pick('k',kinds.map(String),k))
+   const strip=(y,h,len)=>`<rect x="8" y="${y}" width="284" height="${h}" rx="6" fill="var(--blue)"/>`+many(Math.floor(280/len),i=>`<rect x="${(10+i*len).toFixed(2)}" y="${y+4}" width="${(len/2).toFixed(2)}" height="${h-8}" fill="var(--gold)"/>`)
+   ui('.v',svg(300,186,(k===4?'<rect x="10" y="6" width="280" height="30" rx="4" fill="var(--main)"/>'+text(150,26,'촘촘해서 꽉 차 보여','style="fill:var(--op);font-weight:700"'):wave(10,290,21,len,15))+
+    text(150,56,'처음 436 · 줄 4개','style="font-size:13px"')+strip(62,26,436*.14)+text(150,108,`지금 ${nm} · 줄 ${count}개`,'font-weight="800"')+strip(114,58,len)+
+    (k===4?`<clipPath id="lens"><circle cx="236" cy="143" r="38"/></clipPath><circle cx="236" cy="143" r="38" fill="var(--blue)"/><g clip-path="url(#lens)">${many(5,i=>`<rect x="${198+i*19}" y="100" width="9.5" height="86" fill="var(--gold)"/>`)}</g><circle cx="236" cy="143" r="38" fill="none" stroke="var(--ink)" stroke-width="4"/>${text(236,148,'10배 크게','style="font-size:12px;font-weight:800;fill:#18344e;paint-order:stroke;stroke:#fff;stroke-width:4px"')}`:''),'물결 길이와 줄 수'))
+   ui('output',k===0?'365, 248… 차례로 눌러 봐.':k<4?`줄이 4개에서 ${count}개로!`:`극자외선이야. 줄이 4개에서 ${count}개로!`)
+  }
+  paint()
+ }
+
+ function water(t){
+  let on=0
+  const ui=stage(t,'<div>193보다 짧은 빛은 다루기 힘들었어.<br>그래서 렌즈 밑에 <b>물을 채워 봤지!</b></div><div class="p"></div><div class="v"></div><output></output>',{on(i){on=i;paint()}})
+  function paint(){
+   const n=on?1.44:1,len=36/n,pitch=on?14.3:20.8
+   ui('.p',pick('on',['그냥 공기','물 채우기'],on))
+   ui('.v',svg(300,218,`<path d="M50 6H250C236 52 64 52 50 6" fill="var(--tint)" stroke="var(--main)" stroke-width="3"/>${text(150,30,'렌즈')}<rect x="30" y="46" width="240" height="110" fill="${on?'var(--blue)':'var(--soft)'}" opacity="${on?.35:1}"/>`+
+    `<g transform="rotate(90 150 50)">${wave(150,254,50,len,14)}</g>`+
+    `<path d="M178 52v${len}" stroke="var(--peach)" stroke-width="5"/>${text(222,56+len/2,'물결 하나','style="font-size:13px"')}`+
+    `<rect x="20" y="160" width="260" height="34" rx="6" fill="var(--blue)"/>`+many(Math.floor(256/pitch),i=>`<rect x="${22+i*pitch}" y="163" width="${pitch/2}" height="28" fill="var(--gold)"/>`)+text(150,212,`줄 ${Math.floor(256/pitch)}개`,'font-weight="800"'),'물 속에서 짧아진 물결'))
+   ui('output',on?'물속에서는 물결이 짧아져! 줄이 12개에서 17개로.':'물을 채우면 물결이 어떻게 될까?')
+  }
+  paint()
+ }
+
+ function mirror(t){
+  let tool=0,air=0,n=3
+  const ui=stage(t,'<div>극자외선을 판까지 <b>무사히 보내</b> 줘!<br><small>무늬를 또렷이 줄이려면 거울이 여러 개 필요해.</small></div><div class="p"></div><div class="q"></div><div class="v"></div>'+slide('n','거울 개수',1,10,n)+'<output></output>',{tool(i){tool=i;paint()},air(i){air=i;paint()},n(v){n=v;paint()}})
+  function paint(){
+   ui('.p',pick('tool',['유리 렌즈','거울'],tool));ui('.q',pick('air',['공기 있음','공기 빼기'],air))
+   const pts=[[20,70]],m=tool?n:1
+   for(let i=0;i<m;i++)pts.push([20+(i+1)*250/(m+1),i%2?24:116])
+   pts.push([280,70])
+   const left=tool?.7**m:0
+   let beam='',power=1
+   if(!air)beam=`<path d="M20 70L52 70" stroke="var(--gold)" stroke-width="9" stroke-linecap="round"/>${text(118,75,'공기가 다 삼켰어','style="font-size:13px"')}`
+   else if(!tool)beam=`<path d="M20 70H142" stroke="var(--gold)" stroke-width="9"/>${text(222,64,'유리가 다 삼켰어','style="font-size:13px"')}`
+   else for(let i=0;i<pts.length-1;i++){beam+=`<path d="M${pts[i]}L${pts[i+1]}" stroke="var(--gold)" stroke-width="${Math.max(1.2,10*power)}" stroke-linecap="round"/>`;power*=.7}
+   ui('.v',svg(300,150,(!air&&!tool?`<ellipse cx="232" cy="70" rx="11" ry="46" fill="var(--blue)" opacity=".6"/>`:'')+beam+(tool?pts.slice(1,-1).map(([x,y],i)=>(air&&n<6?text(x,i%2?12:142,Math.round(100*.7**(i+1)),'style="font-weight:800"'):'')+`<rect x="${x-9}" y="${y+(i%2?-9:3)}" width="18" height="6" rx="3" fill="var(--main)"/>`).join(''):!air?'':`<ellipse cx="150" cy="70" rx="11" ry="46" fill="var(--blue)" opacity=".6"/>`)+`<circle cx="16" cy="70" r="11" fill="var(--peach)"/><rect x="280" y="46" width="14" height="48" rx="4" fill="var(--blue)"/>`,'극자외선이 가는 길'))
+   t.querySelector('input').disabled=!tool
+   ui('output',!air?'극자외선은 공기도 못 지나가.':!tool?'유리도 못 지나가네. 다른 방법은?':`거울 하나마다 10 중 7만 남아. 100에서 ${left*100<10?(left*100).toFixed(1):Math.round(left*100)}만큼 도착!`)
+  }
+  paint()
+ }
+
+ function wide(t){
+  let na=.2
+  const ui=stage(t,'<div>같은 빛도 <b>넓게 벌려 모으면</b> 더 작은 점이 돼.</div><div class="v"></div>'+slide('na','빛을 벌린 정도',.1,.55,na,.01)+'<output></output>',{na(v){na=v;paint()}})
+  function paint(){
+   const nm=.33*13/na,half=Math.tan(Math.asin(na))*118,r=nm*.42
+   ui('.v',svg(300,220,`<path d="M${150-half} 12H${150+half}L150 130Z" fill="var(--gold)" opacity=".6"/><path d="M${150-half} 12Q150 -6 ${150+half} 12" fill="none" stroke="var(--main)" stroke-width="7" stroke-linecap="round"/>`+
+    `<rect x="20" y="150" width="260" height="42" rx="6" fill="var(--blue)"/>`+many(Math.floor(256/(r*2)),i=>`<rect x="${(22+i*r*2).toFixed(1)}" y="154" width="${r.toFixed(1)}" height="34" fill="var(--gold)"/>`)+text(150,212,`가장 가는 줄 약 ${Math.round(nm)}나노미터`,'font-weight="800"'),'모인 빛과 줄 굵기'))
+   t.querySelector('.sl span').textContent='빛을 벌린 정도 '+na.toFixed(2)
+   ui('output',Math.abs(na-.33)<.015?'0.33! 많이 쓰는 기계가 이만큼 벌려.':na>.54?'0.55! 새로 나온 기계는 이만큼이나 벌려.':na<.33?'막대를 밀어 빛을 더 벌려 봐.':'줄이 점점 가늘어져!')
+  }
+  paint()
+ }
+ const scenes=[stamp,blur,shorter,water,mirror,wide,t=>end(t,{
+  facts:['반도체의 무늬는 <b>빛으로 찍어</b> 만들어.','빛은 물결이라 번져. <b>물결이 짧을수록</b> 가는 줄을 그려.','<b>물</b>로 물결을 줄이고, <b>거울</b>로 극자외선을 넓게 모아.'],
+  more:'중간에 157짜리 빛도 써 보려 했지만, 알맞은 렌즈를 만들기가 너무 어려워서 물을 쓰는 방법이 이겼어. 여기 나온 줄 굵기는 생각을 돕는 어림값이야.',
+  video:'i7hdde-2yxc',name:'세모과학'})]
+ return {cover,titles,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.infinity=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['세지 않고 견주기','짝수는 절반일까?','꽉 찬 끝없는 호텔','분수도 줄 세우기','늘 빠지는 수','오늘의 발견']
+ const rand=n=>Math.floor(Math.random()*n)
+ const dot=(x,y,s,c='var(--blue)',o='')=>`<g ${o}><circle cx="${x}" cy="${y}" r="17" fill="${c}"/>${text(x,y+5,s,`style="font-weight:800;fill:${c==='var(--gold)'?'#18344e':'#fff'}"`)}</g>`
+ const cover=svg(292,142,`<path d="M146 71C110 20 40 20 40 71s70 51 106 0 106-51 106 0-70 51-106 0" fill="none" stroke="var(--main)" stroke-width="13" stroke-linecap="round"/>${dot(40,71,1,'var(--gold)')}${dot(146,71,2,'var(--gold)')}${dot(252,71,3,'var(--gold)')}`)
+
+ function pair(t){
+  let a,b,n
+  const ui=stage(t,'<div>몇 개인지 <b>세지 말고</b>, 어느 쪽이 많은지 알아맞혀 봐.</div><div class="v"></div><div class="c buttons"></div><output></output>',{
+   go(){n++;paint()},again(){deal()}
+  })
+  function deal(){a=5+rand(4);b=Math.max(4,a+rand(3)-1);n=0;paint()}
+  function paint(){
+   const less=Math.min(a,b),done=n>=less
+   // 짝지은 것은 위아래로 나란히, 아직 안 지은 것은 흩어 놓는다.
+   const at=(i,top)=>i<n?[24+i*34,top?70:130]:[24+(i*97%9)*31,top?20+(i%2)*14:174+(i%2)*14]
+   const draw=(count,top,s)=>many(count,i=>{const [x,y]=at(i,top);return `<text x="${x}" y="${y+8}" text-anchor="middle" font-size="24" class="${done&&i>=less?'extra':''}">${s}</text>`+(done&&i>=less?`<circle cx="${x}" cy="${y}" r="18" fill="none" stroke="var(--peach)" stroke-width="4"/>`:'')})
+   ui('.v',svg(300,206,many(Math.min(n,less),i=>`<path d="M${24+i*34} 86V114" stroke="var(--main)" stroke-width="4"/>`)+draw(a,true,'🐿️')+draw(b,false,'🌰'),'다람쥐와 밤'))
+   ui('.c',done?btn('again','또 하기','class="hot"'):btn('go','하나씩 짝짓기','class="hot"'))
+   ui('output',!done?(n?'계속 짝을 지어 줘.':'다람쥐가 많을까, 밤이 많을까?'):a===b?'남는 게 없네. 똑같아!':(a>b?'다람쥐가':'밤이')+' 남았어. 그쪽이 더 많아!')
+  }
+  deal()
+ }
+
+ function evens(t){
+  let mode=0,n=5,touched=false
+  const ui=stage(t,'<div>1, 2, 3… 이 많을까, 2, 4, 6… 이 많을까?</div><div class="p"></div><small>위는 모든 수, 아래는 짝수</small><div class="v"></div>'+slide('n','더 멀리 가 보기',1,1000,n)+'<output></output>',{mode(i){mode=i;touched=true;paint()},n(v){n=v;touched=true;paint()}})
+  function paint(){
+   const from=Math.max(1,n-4),x=i=>30+i*60
+   ui('.p',pick('mode',['같은 수끼리','두 배인 수와'],mode))
+   ui('.v',svg(300,150,many(5,i=>{
+    const k=from+i,ok=mode||k%2===0,c=k===n?'var(--gold)':'var(--blue)',s=v=>`<g transform="translate(${x(i)} 0)"><rect x="-28" y="-16" width="56" height="32" rx="12" fill="${c}"/>${text(0,5,v,`style="font-weight:800;fill:${k===n?'#18344e':'#fff'}"`)}</g>`
+    return `<g transform="translate(0 24)">${s(k)}</g>`+(ok?`<path d="M${x(i)} 44V100" stroke="var(--main)" stroke-width="5"/><g transform="translate(0 120)">${s(mode?k*2:k)}</g>`:text(x(i),76,'짝이 없어','style="fill:var(--peach);font-size:12px;font-weight:800"'))
+   }),'위는 모든 수, 아래는 짝수'))
+   ui('output',!touched?'짝짓는 방법을 골라 봐!':mode?`${n}의 짝은 ${n*2}. 끝까지 가도 하나도 안 남아! 그래서 크기가 같아.`:'이러면 절반이 남아. 다르게 짝지어 볼까?')
+  }
+  paint()
+ }
+
+ function hotel(t){
+  let step=0,bus=false
+  const ui=stage(t,'<div class="say"></div><div class="v"></div><div class="c buttons"></div>',{
+   come(b){bus=!!b;step=1;paint()},move(){step=2;paint()},enter(){step=3;paint()},reset(){step=0;paint()}
+  })
+  // 손님은 한 번만 그려 두고 자리만 옮긴다. 그래야 걸어가는 모습이 보인다.
+  const room=i=>i*44+4,mid=k=>room(k-1)+19
+  const guest=(id,s,c)=>`<g data-g="${id}" style="transition:transform .8s,opacity .4s"><circle r="16" fill="${c}"/>${text(0,5,s,`style="font-weight:800;fill:${c==='var(--gold)'?'#18344e':'#fff'}"`)}</g>`
+  ui('.v',svg(300,190,many(7,i=>`<rect x="${room(i)}" y="60" width="38" height="64" rx="8" fill="var(--soft)" stroke="var(--line)" stroke-width="2"/>${text(room(i)+19,144,i+1+'호','style="font-size:12px"')}`)+many(7,i=>guest(i+1,i+1,'var(--blue)'))+many(4,i=>guest('n'+i,'새'+(i+1),'var(--gold)'))+text(150,176,'','data-m="1" style="font-weight:800;fill:var(--main)"'),'끝없는 호텔'))
+  function paint(){
+   const put=(id,x,y,show=true)=>{const e=t.querySelector(`[data-g="${id}"]`);e.style.transform=`translate(${x}px,${y}px)`;e.style.opacity=show?1:0}
+   for(let k=1;k<=7;k++)put(k,mid(step<2?k:bus?k*2:k+1),92)
+   for(let i=0;i<4;i++)put('n'+i,step===3&&(bus||!i)?mid(bus?i*2+1:1):150+(bus?i-1.5:0)*44,step===3?92:22,step>0&&(bus||!i))
+   t.querySelector('[data-m]').textContent=step===2?(bus?'홀수 방이 모두 비었어!':'1호가 비었어!'):step===3?'방은 오른쪽으로 끝없이 이어져…':''
+   ui('.say',['방이 끝없이 있는 호텔이야. 그런데 <b>방마다 손님이 꽉 찼어.</b>',bus?'끝없이 긴 버스에서 새 손님이 끝없이 내려!':'새 손님이 한 명 왔어. 어떻게 할까?',bus?'모두 <b>두 배 번호</b> 방으로 옮겼어. 1번은 2호, 2번은 4호.':'모두 <b>바로 옆방</b>으로 옮겼어. 끝 방이 없으니 다 갈 수 있어.','다 들어갔어! 꽉 찼는데도 자리가 생겼네.'][step])
+   ui('.c',step===0?btn('come:0','새 손님 한 명','class="hot"')+btn('come:1','끝없는 버스'):step===1?btn('move',bus?'두 배 번호로 옮겨 주세요':'옆방으로 옮겨 주세요','class="hot"'):step===2?btn('enter','들어가기','class="hot"'):btn('reset','다시'))
+  }
+  paint()
+ }
+
+ // 1/1부터 비스듬히 훑는 길. 크기가 같은 것은 건너뛴다.
+ const gcd=(a,b)=>b?gcd(b,a%b):a
+ const path=[];for(let s=2;s<=6;s++)for(let k=1;k<s;k++){const [a,b]=s%2?[s-k,k]:[k,s-k];path.push([a,b])}
+ function line(t){
+  let n=1
+  const ui=stage(t,'<div>1/2, 1/3, 3/2처럼 사이에 있는 수는 끝없이 빽빽해.<br><b>막대를 밀어</b> 길을 따라 줄 세워 봐.</div><div class="v"></div>'+slide('n','길 따라가기',1,path.length,n)+'<div class="line"></div><output></output>',{n(v){n=v;paint()}})
+  function paint(){
+   const X=a=>30+(a-1)*56,Y=b=>18+(b-1)*36
+   const list=path.slice(0,n).filter(([a,b])=>gcd(a,b)===1)
+   ui('.v',svg(300,184,many(25,i=>{
+    const a=i%5+1,b=Math.floor(i/5)+1,at=path.findIndex(p=>p[0]===a&&p[1]===b),on=at>=0&&at<n,same=gcd(a,b)>1
+    return `<rect x="${X(a)-22}" y="${Y(b)-13}" width="44" height="26" rx="9" fill="${at===n-1?'var(--gold)':on&&!same?'var(--blue)':'var(--soft)'}"/>${text(X(a),Y(b)+5,a+'/'+b,`style="font-weight:700;${at===n-1?'fill:#18344e':on&&!same?'fill:#fff':on?'text-decoration:line-through':''}"`)}`
+   })+`<polyline points="${path.slice(0,n).map(([a,b])=>X(a)+','+Y(b)).join(' ')}" fill="none" stroke="var(--peach)" stroke-width="3" opacity=".7"/>`,'비스듬히 가는 길'))
+   ui('.line','<b>'+list.slice(-5).map(([a,b],i)=>`${list.length-Math.min(5,list.length)+i+1}번 ${b===1?a:a+'/'+b}`).join(' · ')+'</b>')
+   const [a,b]=path[n-1]
+   ui('output',gcd(a,b)>1?`${a}/${b}, 이 수는 앞에 나왔으니 건너뛰어.`:n<path.length?'하나씩 번호가 붙지?':'끝없이 가면 모든 칸을 지나. 빠지는 수가 없어!')
+  }
+  paint()
+ }
+
+ function diagonal(t){
+  // 여섯 줄로 시작해 새로 만든 수를 아래에 두 번까지 더 넣어 본다.
+  const start=6,most=8,row=()=>Array.from({length:most},()=>rand(10))
+  let list,n
+  const flip=d=>d===5?6:5
+  const ui=stage(t,'<div class="say"></div><div class="v"></div><div class="c buttons"></div><output></output>',{
+   go(){n++;paint()},
+   put(){list.push(row().map((d,i)=>i<list.length?flip(list[i][i]):d));n=0;paint()},
+   reset(){deal()}
+  })
+  function deal(){list=Array.from({length:start},row);n=0;paint()}
+  function paint(){
+   const N=list.length,cell=(s,c='')=>`<i class="${c}">${s}</i>`
+   ui('.say',N>start&&!n?`${N}번째 줄에 넣었어! 이제 정말 다 있을까?`:'이번엔 숫자가 끝없이 이어지는 수까지 <b>빠짐없이</b> 적었대. 정말일까?')
+   ui('.v','<div class="digits6">'+list.map((r,i)=>`<div><small>${i+1}번째</small>0. ${r.slice(0,N).map((d,j)=>cell(d,i===j&&i<n?'hit':i===j&&i===n?'now':'')).join('')}…</div>`).join('')+`<div class="new"><small>새 수</small>0. ${list.map((r,j)=>cell(j<n?flip(r[j]):'?',j<n?'hit':'')).join('')}…</div></div>`)
+   ui('.c',n<N?btn('go','노란 숫자를 바꿔 적기','class="hot"'):(N<most?btn('put','목록에 넣어 줄게','class="hot"'):'')+btn('reset','다른 목록'))
+   ui('output',n===0?'노란 숫자가 5면 6, 아니면 5를 적을 거야.':n<N?`${n}번째 수와는 ${n}번째 숫자가 달라!`:N<most?'모든 줄과 달라. 목록에 없던 수야!':'넣고 또 넣어도 늘 빠지는 수가 나와!')
+  }
+  deal()
+ }
+ const scenes=[pair,evens,hotel,line,diagonal,t=>end(t,{
+  facts:['하나씩 <b>짝을 지어</b> 남는 게 없으면 크기가 같아.','1, 2, 3…과 짝수, 분수는 <b>크기가 같은</b> 무한이야.','숫자가 끝없이 이어지는 수까지 모두 모으면 줄 세울 수 없어. <b>더 큰 무한</b>이야!'],
+  more:'이 방법을 찾아낸 사람은 칸토어야. 두 무한 사이에 중간 크기의 무한이 있을까? 이건 우리가 흔히 쓰는 규칙만으로는 맞다고도 틀리다고도 증명할 수 없다는 게 밝혀졌어.',
+  video:'jvFgSu0G3Cg',name:'세모과학'})]
+ return {cover,titles,draw(i,t){return scenes[i-1](t)}}
+})()
+
+const playground=$('#play')
+let activeGame,returnMap='all',scene=0,cleanup
+function leaveGame(){
+ cleanup?.()
+ cleanup=activeGame=null
+ scene=0
+ playground.replaceChildren()
+ document.body.classList.remove('playing')
+}
+function gameList(){
+ playground.innerHTML=games.map(g=>`<button class="poster" onclick="startGame('${g.id}')">
+ ${activities[g.id].cover}<strong>${g.title}</strong>
+ <span>${state.play[g.id]?.length||0} / ${g.count}장면 해 봤어</span><b>놀러 가기 →</b></button>`).join('')
+}
+function startGame(id){
+ go('play')
+ activeGame=games.find(g=>g.id===id)
+ document.body.classList.add('playing')
+ showScene(1)
+}
+function played(){
+ const list=state.play[activeGame.id]??=[]
+ if(!list.includes(scene)){list.push(scene);save()}
+}
+function showScene(i){
+ cleanup?.()
+ scene=i
+ const {id,count}=activeGame,game=activities[id]
+ playground.innerHTML=`<article>
+ <div class="row"><button onclick="go('play')">☰ 목록</button><strong>${game.titles[i-1]}</strong><b>${i} / ${count}</b></div>
+ <div id="toy"></div>
+ <div class="row"><button id="prevScene" onclick="lifeBackScene()">← ${i===1?'목록':'이전'}</button>
+ <progress value="${i}" max="${count}"></progress>
+ <button class="hot" id="nextScene" onclick="nextScene()">${i===count?'끝내기':'다음 →'}</button></div></article>`
+ cleanup=game.draw(i,$('#toy'))
+ playground.scrollTop=0
+}
+function lifeBackScene(){if(scene===1)go('play');else showScene(scene-1)}
+function nextScene(){
+ if(scene===activeGame.count){played();go('play')}
+ else showScene(scene+1)
+}
 let labState={}
 const labTips={
  gravity:'공기 저항 없이 같은 속력으로 뛰어 봐. 표면 중력 가속도는 어림값이야 (m/s²).',
@@ -558,6 +1101,7 @@ function showStep(s){
  else if(group)html='<h2>'+intros[n.k][0]+'</h2><p>'+bank[chosen].story+'</p><p class="conceptdef">'+intros[n.k][1]+'</p>'+challengeBtn()+'<h3>이 안에 있는 개념</h3>'+chips(n.children)
  else{
  if(s===0)html='<p>'+bank[chosen].story+'</p><h2>'+n.ask+'</h2><details class="closer"><summary>조금 더 알아보기</summary><p>'+bank[chosen].qs[0].answers[0]+'. '+n.desc+'</p></details>'+'<div class="formula">'+esc(n.formula)+'</div>'
+ if(s===0)for(const game of games)if(game.links.includes(chosen))html='<button class="primary" onclick="startGame(\''+game.id+'\')">▶ '+game.title+' 놀이</button>'+html
  if(s===1)html='<h2>'+(n.control)+'</h2><p class="subtitle">'+(labTips[n.lab]||'단추를 눌러 세 가지 예를 비교해 봐. 단순하게 만든 모형이야.')+'</p><div class="lab">'+labMarkup(n)+'</div>'
  if(s===2)html='<h2>왜 그렇게 될까?</h2><div class="formula">'+esc(n.formula)+'</div><h3>'+n.deep+'</h3><p>'+bank[chosen].qs[1].answers[0]+'. '+n.why+'</p>'
  if(s===3)html='<h2>나만의 '+n.name+' 앱</h2><p>'+n.app+'</p><h3>'+icon('code')+' 파이썬으로 확인하기</h3><pre><code>'+esc(codeText())+'</code></pre><button class="ghost" onclick="copyText(codeText())">'+icon('copy',17)+'코드 복사</button><h3>AI와 함께 만들기</h3><p class="note">아래 요청문을 복사해서 앱을 만들 때 쓰는 AI에 붙여 넣어 봐.</p><div class="prompt">'+esc(promptText())+'</div><button class="primary" onclick="copyText(promptText())">'+icon('copy',17)+'요청문 복사</button>'
@@ -589,9 +1133,13 @@ function loadState(){
  if(!window.LIFE && !window.LifeSave){
   try{raw=JSON.parse(localStorage.getItem(storageKey))}catch{}
  }
- const result={v:1,level:{},done:{}}
+ const result={v:1,level:{},done:{},play:{}}
  const record=x=>x && typeof x==='object' && !Array.isArray(x)
  if(!record(raw)||raw.v!==1)return result
+ for(const {id,count} of games){
+  const list=raw.play?.[id]
+  if(Array.isArray(list))result.play[id]=[...new Set(list.filter(i=>Number.isInteger(i)&&i>=1&&i<=count))]
+ }
 
  for(const id of Object.keys(bank)){
   const level=record(raw.level)?raw.level[id]:0
@@ -618,6 +1166,7 @@ function save(){
 window.lifeBack=()=>{
  if($('#modal').open){$('#modal').close();return true}
  if(chosen){backOne();return true}
+ if(view==='play'){if(activeGame)go('play');else go(returnMap);return true}
  return false
 }
 window.lifeDark=dark=>{
@@ -761,8 +1310,11 @@ function note(s){$('#toast').textContent=s;$('#toast').classList.add('show');cle
 function applyTheme(){document.body.classList.toggle('light',isLight);sky()}
 function home(){go('all')}
 function go(v){
+ if(view!=='play')returnMap=view
+ leaveGame()
  document.body.classList.remove('experiment');view=v;chosen='';trail=[];prev=null;stop();panel.hidden=true;panel.innerHTML=''
  $$('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.view===v);b.setAttribute('aria-pressed',b.dataset.view===v)})
+ if(v==='play')gameList()
  layout()
 }
 function layout(reset=true){
@@ -773,6 +1325,8 @@ function layout(reset=true){
  gradesBox.hidden=!grade;stage.hidden=grade;$('#zoom').hidden=grade;$('#hint').hidden=grade
  $('#hint').innerHTML=icon('move',19)+'지도를 끌어서 옮기고 두 손가락으로 확대해 봐.'
  $('#stageBar')?.remove()
+ $('#play').hidden=view!=='play'
+ if(view==='play'){stage.hidden=$('#zoom').hidden=$('#hint').hidden=true;return}
  if(grade){gradeView();return}
  if(chosen){
   panel.style.setProperty('--c',color(nodes[chosen].k));localMap(chosen)
@@ -849,6 +1403,7 @@ function personalMap(){
 let minePage=0
 function visit(id,s=0,back=false){
  if(!nodes[id])return
+ if(view==='play')go(returnMap)
  const oldPos=stage.querySelector('[data-id="'+id+'"]')?.getBoundingClientRect()
  if(!chosen)prev={tx,ty,scale,unit,w:innerWidth,h:innerHeight,scroll:gradesBox.scrollTop}
  if(chosen&&chosen!==id&&!back)trail.push(chosen)
