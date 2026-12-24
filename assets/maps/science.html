@@ -1,0 +1,923 @@
+<!doctype html>
+<html lang="ko">
+<head><!--LIFE-->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>과학 지도</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#141B32;--ink:#f4f7ff;--sub:#acbed9;--paper:#101e38;--line:#2b3c59;--main:#76e2db;--gold:#ffcd64;--soft:#1a2c48;--glass:#0e1c35ed;--head:84px;--shadow:0 8px 25px #030a1c42;--focus:#fdd061}
+body.light{color-scheme:light;--bg:#F3F7FF;--ink:#142848;--sub:#536681;--paper:#fff;--line:#d9e1ed;--main:#086963;--gold:#f59b24;--soft:#e8eff8;--glass:#fffffff5;--shadow:0 5px 16px #1d3c6b12;--focus:#1574dc}
+html,body{margin:0;height:100%;overflow:hidden;font-size:17px;line-height:1.5;font-family: Pretendard, "Noto Sans KR", system-ui, sans-serif;letter-spacing:-.015em;word-break:keep-all;color:var(--ink);background:var(--bg)}
+button,input,select{font:inherit;letter-spacing:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;padding:0;display:inline-flex;font-weight:650;gap:8px;align-items:center;justify-content:center;transition:background .18s,box-shadow .18s,opacity .2s;touch-action:manipulation}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+i[data-icon],.ico{display:inline-flex;justify-content:center;align-items:center;flex-shrink:0}
+header{display:flex;align-items:center;justify-content:space-between;position:relative;height:var(--head);padding:0 clamp(16px,2.8vw,52px);z-index:3;background:var(--glass);border-bottom:1px solid var(--line)}
+nav{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:4px;padding:5px;border-radius:18px;background:color-mix(in srgb,var(--soft) 70%,var(--bg))}
+nav button{white-space:nowrap;font-size:17px;padding:10px 20px;border-radius:13px;color:var(--sub)}
+nav button.active{background:#294264;color:white;box-shadow:0 2px 4px #0002}
+.light nav button.active{background:#fff;color:#095b63;box-shadow:0 1px 6px #01244918}
+nav button.active svg{color:var(--main)}
+.tools{display:flex;gap:9px}
+.tools button,#zoom button,.square{width:44px;height:44px;border-radius:13px}
+.tools button:first-child{width:auto;border:1px solid var(--line);padding:0 16px;font-size:16px}
+.tools button:hover,nav button:hover,.square:hover,#zoom button:hover{background:var(--soft);color:var(--ink)}
+main{position:relative;height:calc(100dvh - var(--head));overflow:hidden}
+#stage,#sky{position:absolute;inset:0;overflow:hidden}
+#stage{touch-action:none;cursor:grab;user-select:none}
+#stage:active{cursor:grabbing}
+#world{position:absolute;width:1400px;height:740px;transform-origin:0 0;will-change:transform;pointer-events:none}
+#world.glide{transition:transform .58s cubic-bezier(.19,.84,.26,1)}
+#world svg.paths{position:absolute;inset:0;overflow:visible}
+#world button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);white-space:nowrap;line-height:1.2;transition:scale .18s,opacity .32s,border-color .15s,background .15s;transform-origin:0 0}
+#world button:hover,#world button:focus-visible{scale:1.075;z-index:3}
+#world .branch{display:flex;flex-direction:column;gap:0;border-radius:36px}
+.branch .orb{width:106px;height:106px;position:relative;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 22%,color-mix(in srgb,var(--c) 30%,var(--paper)),color-mix(in srgb,var(--c) 6%,var(--bg)) 78%);border:2px solid var(--c);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 8%,transparent),0 0 54px color-mix(in srgb,var(--c) 23%,transparent),inset 0 0 20px color-mix(in srgb,var(--c) 15%,transparent);color:var(--c)}
+.orb svg{height:74%;width:74%;overflow:visible}
+.branch b{position:absolute;top:calc(100% + 12px);font-size:25px;font-weight:790;letter-spacing:-.04em;text-shadow:0 1px 4px var(--bg),0 2px 10px var(--bg);color:var(--ink)}
+.light .orb{background:color-mix(in srgb,var(--c) 9%,#fff);border:2px solid color-mix(in srgb,var(--c) 78%,white);box-shadow:0 0 0 6px color-mix(in srgb,var(--c) 7%,transparent),0 5px 10px #2130450f}
+#world .leaf{border-radius:30px;padding:12px 21px 12px 17px;gap:11px;background:color-mix(in srgb,var(--c) 7%,var(--paper));border:1.5px solid color-mix(in srgb,var(--c) 49%,var(--paper));font-size:21px;font-weight:660;letter-spacing:-.03em;box-shadow:0 3px 12px #040b1f24}
+.leaf .dot{width:9px;height:9px;border-radius:50%;background:var(--c);box-shadow:0 0 11px color-mix(in srgb,var(--c) 60%,transparent)}
+.light #world .leaf{background:#fff;border-color:color-mix(in srgb,var(--c) 42%,white);box-shadow:0 4px 6px #283e6310}
+.light .leaf .dot{box-shadow:none}
+#world .leaf:hover,#world .leaf.selected{background:color-mix(in srgb,var(--c) 19%,var(--paper));border-color:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 21%,transparent)}
+#world .core{width:146px;height:146px;border-radius:50%;font-size:37px;font-weight:830;letter-spacing:-.04em;color:#092341;background:radial-gradient(circle at 40% 30%,#fff,#e3faff 53%,#95cdea);box-shadow:0 0 0 10px #83e0fe17,0 0 0 11px #c6e6ff55,0 0 90px #90e9ff40}
+.light #world .core{background:radial-gradient(circle at 20% 20%,#345888,#152e55 86%);color:white;box-shadow:0 0 0 10px #fff,0 0 0 11px #bdcfe4,0 10px 26px #03214a22}
+.core svg{position:absolute;width:236px;height:236px;pointer-events:none;overflow:visible}
+#hint,#zoom{position:absolute;bottom:22px;display:flex;align-items:center;color:var(--sub);gap:10px;font-size:16px;font-weight:540;line-height:1.4}
+#hint{left:34px;pointer-events:none}
+#zoom{right:30px;gap:0;box-shadow:var(--shadow);border:1px solid var(--line);background:var(--glass);border-radius:16px;padding:3px;color:var(--ink)}
+#pct{text-align:center;min-width:53px;font-size:16px;font-variant-numeric:tabular-nums}
+#zoom button:last-child{border-left:1px solid var(--line);border-radius:0 12px 12px 0;width:51px;margin-left:3px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+body{--side:min(47vw,660px);--curve:#5bcfbe;--tint:color-mix(in srgb,var(--main) 10%,var(--paper));--op:#052a31}
+body.light{--curve:#07887b;--op:#fff}
+.open #stage{right:var(--side)}.open #zoom{right:calc(var(--side) + 22px)}
+.open #hint{font-size:15px;max-width:calc(100vw - var(--side) - 270px)}
+#stageBar{position:absolute;top:18px;left:24px;display:flex;gap:10px;align-items:center;z-index:1}
+#stageBar button{background:var(--glass)}
+#world .badge,.badge{position:absolute;right:-9px;top:-10px;display:grid;place-items:center;border-radius:50%;height:27px;width:27px;font-size:17px;font-weight:850;color:#fff;border:2px solid var(--paper);line-height:1}
+.m1{background:#a64c09}.m2{background:#007964}.m3{background:#5744b5}
+#center{width:201px;height:201px;display:flex;flex-direction:column;gap:6px;background:var(--paper);border:3px solid var(--c);box-shadow:0 0 0 10px color-mix(in srgb,var(--c) 9%,transparent),var(--shadow);border-radius:50%}
+#center b{font-size:30px;letter-spacing:-.045em;white-space:normal}
+#center svg{height:62px;color:var(--c)}
+#center em{font:italic bold 45px/1.2 Georgia;color:var(--c)}
+#world #center .badge{top:6px;right:10px;height:36px;width:36px;font-size:22px}
+.open #world .leaf,.personal #world .leaf{font-size:25px;padding:18px 24px;box-shadow:var(--shadow);border-radius:36px}
+.open #world .leaf .dot{width:12px;height:12px}
+.filters,.pages,.switch{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.filters,.pages{background:var(--glass);border:1px solid var(--line);border-radius:15px;padding:4px;font-weight:650}
+.filters button,.pages button,.switch button,.moods button,.gradeList button{padding:9px 15px;border-radius:11px;font-size:16px;line-height:1.45}
+button.on,#stageBar button.on{background:var(--main);color:var(--op)}
+button.empty{font-size:26px;line-height:1.6!important;padding:24px;background:var(--paper);box-shadow:var(--shadow);border-radius:24px}
+#detail,#grades{position:absolute;inset:0;overflow:auto;background:var(--paper);overscroll-behavior:contain}
+#detail{left:auto;width:var(--side);border-left:1px solid var(--line);box-shadow:-6px 0 24px #093d6308;z-index:2}
+#detail .bar{height:50px;display:flex;align-items:center;justify-content:space-between;padding:5px 22px 0;position:sticky;top:0;background:var(--glass);backdrop-filter:blur(10px);z-index:3}
+.pad{padding:2px clamp(19px,2.3vw,38px) 52px}
+.mini{font-size:16px;color:var(--sub);padding:6px 8px}
+.heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.tag,.over{font-size:16px;font-weight:740;color:var(--c,var(--main))}
+h1,h2,h3,p{margin:0}
+h1{font-size:38px;letter-spacing:-.05em;line-height:1.22;font-weight:820;margin:4px 0}
+h2{font-size:26px;line-height:1.36;letter-spacing:-.038em;margin:20px 0 9px}
+h3{font-size:21px;letter-spacing:-.03em;display:flex;align-items:center;gap:7px;margin:24px 0 10px}
+p{font-size:19px;line-height:1.65;letter-spacing:-.018em}
+.subtitle{font-size:18px;color:var(--sub);line-height:1.5}
+.moods{display:flex;gap:4px}
+.moods button,.checks button,.switch button:not(.on),.ghost,.chips button,.gradeList button:not(.on){border:1px solid var(--line)}
+.moods button{padding:8px 10px;font-size:15px;white-space:nowrap}
+.moods button:not(.on){color:var(--sub)}
+.steps{display:flex;border-bottom:2px solid var(--line);gap:0}
+.steps button{flex:1;color:var(--sub);border-bottom:3px solid transparent;border-radius:0;margin-bottom:-2px;padding:10px 0;font-weight:670;font-size:17px}
+.steps button.on{color:var(--main);background:transparent;border-bottom-color:var(--main);font-weight:800}
+.formula,.prompt,pre{border:1px solid var(--line);margin:18px 0;border-radius:17px;padding:20px;background:var(--bg);overflow-wrap:anywhere}
+.formula{color:var(--main);font-size:23px;font-weight:720;text-align:center;white-space:pre-wrap;font-variant-numeric:tabular-nums}
+.prompt{font-size:18px;line-height:1.65}
+pre{background:#0b1e38;color:#d7f3f1;font:16px/1.6 Consolas,monospace;letter-spacing:0;overflow-x:auto}
+code{font-family:inherit}
+.chips,.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips button,.ghost,.primary{border-radius:13px;padding:10px 15px;font-weight:680;font-size:16px}
+.chips button{color:var(--c);border-color:color-mix(in srgb,var(--c) 35%,var(--paper));background:color-mix(in srgb,var(--c) 6%,var(--paper));font-size:17px}
+.next{margin-top:20px;width:100%;font-size:18px;padding:13px}
+.primary{background:var(--main);color:var(--op);border:1px solid transparent}
+.primary:hover,.ghost:hover,.chips button:hover,.gradeList button:hover,.gcard:hover,.moods button:hover,.switch button:hover,.filters button:hover{box-shadow:0 0 0 2px var(--main)}
+.lab{margin-top:16px;padding:16px;background:var(--bg);border:1px solid var(--line);border-radius:20px}
+.switch button{padding:7px 15px}
+.switch .small{margin-left:auto;border:none!important;padding:9px}
+.numbers{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:var(--main);margin:6px 0;font-size:23px;font-weight:700}
+.numbers span{font-size:18px;font-weight:660;color:var(--ink);font-variant-numeric:tabular-nums}
+.plot{display:block;width:100%;max-height:clamp(204px,30vh,350px);border-radius:12px;background:var(--paper);touch-action:none;cursor:crosshair}
+.rail{margin-top:10px}
+.range{display:flex;align-items:center;gap:10px;min-height:36px;font-size:18px;font-weight:680}
+.range input{flex:1;min-width:0;accent-color:var(--main);cursor:pointer;min-height:27px;touch-action:pan-y}
+.range output{min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.actions{margin-top:9px}
+.note{font-size:16px;line-height:1.48;color:var(--sub);font-weight:550;margin-top:10px}
+.readout{display:flex;flex-direction:column;align-items:center;padding:20px 0;gap:9px;white-space:pre-line;text-align:center;overflow-wrap:anywhere}
+.readout b{font-size:23px;color:var(--main)}
+.readout span{font-size:18px}
+.checks{display:flex;gap:8px}
+.checks button{flex:1;border-radius:14px;padding:16px 3px}
+#magic{display:grid;grid-template-columns:repeat(3,1fr);position:relative;max-width:260px;margin:auto}
+#magic button{aspect-ratio:1;border:1px solid var(--line);font-size:28px;border-radius:14px;margin:3px}
+#magic button:not(.on){background:var(--paper)}
+#magic svg{position:absolute;inset:0;pointer-events:none}
+#grades{background:var(--bg)}
+.wrap{max-width:1240px;margin:auto;padding:50px 36px}
+.wrap h1{font-size:44px;margin:9px 0 26px}
+.wrap h2{margin:36px 0 16px;font-size:29px}
+.gradeList{display:flex;flex-wrap:wrap;gap:8px}
+.gradeList button{padding:12px 18px;font-size:18px}
+.gradeList button:not(.on){background:var(--paper)}
+.gradeList small{font-weight:800;opacity:.9;font-size:14px}
+.gradeCards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.gcard{padding:24px;display:block;background:var(--paper);box-shadow:var(--shadow);border:1px solid var(--line);border-radius:21px;text-align:left}
+.gcard>div{position:relative;display:flex;align-items:center;gap:14px;font-size:24px;letter-spacing:-.03em}
+.gcard svg{height:45px;width:45px;padding:7px;color:var(--c);background:color-mix(in srgb,var(--c) 12%,transparent);border-radius:13px}
+.gcard span:not(.badge){display:block;font-size:18px;font-weight:510;line-height:1.5;color:var(--sub);margin-top:14px}
+.footnote{color:var(--sub);margin:26px 0;font-size:16px}
+.footnote button,a{color:var(--main);text-decoration:underline;text-underline-offset:4px}
+dialog{width:min(580px,94vw);background:var(--paper);border:1px solid var(--line);border-radius:24px;box-shadow:var(--shadow);padding:0 22px 28px;max-height:80dvh;color:var(--ink)}
+dialog::backdrop{background:#06152b88;backdrop-filter:blur(4px)}
+.modalbar{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--paper);padding:16px 0}
+.modalbar h2{margin:0}
+#query{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:13px 16px;font-size:19px;margin-bottom:14px}
+#results{height:min(430px,45dvh);overflow:auto}
+#results button{display:flex;padding:13px 12px;border-bottom:1px solid var(--line);width:100%;font-size:19px}
+#results button:hover{background:var(--soft)}
+#results button small{margin-left:auto;color:var(--sub);font-weight:500}
+.help p{font-size:18px}
+.help a{display:block;margin-top:14px}
+#toast{position:fixed;bottom:6%;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:16px;opacity:0;transition:opacity .18s;pointer-events:none;font-size:16px;padding:12px 18px;z-index:15;width:max-content;max-width:90vw}
+#toast.show{opacity:1}
+@media(max-width:1100px){body{--side:49vw}.open #hint{display:none}.pad{padding:0 20px 46px}.steps button{font-size:16px}.gradeCards{grid-template-columns:repeat(2,1fr)}.open #zoom{right:calc(var(--side) + 13px)}}
+@media(max-width:820px){body{--mh:clamp(170px,31dvh,280px)}.open #stage{right:0;bottom:auto;height:var(--mh)}.open #zoom,.open #stageBar{display:none}#detail{inset:var(--mh) 0 0;width:100%;border-left:none;border-top:1px solid var(--line);border-radius:22px 22px 0 0}#detail .bar{height:40px;padding:0 10px}.pad{padding:0 18px 40px}.wrap{padding:26px 16px}.wrap h1{font-size:34px}.gradeList button{font-size:16px;padding:10px 13px}.heading{gap:7px;margin-bottom:9px}h1{font-size:30px}.tag{font-size:14px}h2{font-size:23px}.open #world .leaf{font-size:29px;padding:20px 23px}.open #center{width:178px;height:178px}.open #center b{font-size:31px}#stageBar{left:10px;right:10px;justify-content:center;flex-wrap:wrap;gap:5px}.filters{justify-content:center;gap:0}.filters button{padding:8px 10px;font-size:15px}.pages button{padding:4px 12px}.personal #hint{display:none}}
+@media(max-width:680px){.branch b{font-size:30px}.gradeCards{grid-template-columns:1fr}.wrap h2{font-size:24px;margin:23px 0 14px}.wrap h1{font-size:29px;margin-bottom:20px}.gcard{padding:17px}.gcard>div{font-size:21px}.gcard span:not(.badge){font-size:17px}.gradeList{gap:6px}.gradeList button{padding:9px 11px}.steps button{font-size:15px}.moods button{font-size:14px;padding:8px 10px}p{font-size:18px;line-height:1.6}.lab{padding:11px}.note{font-size:16px}.plot{max-height:280px}.range{min-height:39px}.switch button{font-size:15px}.numbers{font-size:21px}.actions button{padding:10px 12px}.formula{font-size:20px;padding:14px}.personal #world .leaf{font-size:29px}.personal #stageBar{top:9px}.filters button{font-size:14px;padding:8px 8px}#world .core{font-size:41px}}
+@media(max-width:420px){.heading{display:block}.moods{margin-top:8px}.moods button{flex:auto}.pad{padding:0 14px 38px}.numbers span{font-size:16px}}
+.expand{display:none}.switch button.primary{border:1px solid transparent;color:var(--op)}
+.switch button.small{margin-left:auto}
+#detail:has(#plot) .steps{margin-bottom:16px}
+@media(min-width:821px) and (max-height:950px){
+ #detail .bar{height:42px}
+ .pad{padding-top:0}.heading{margin-bottom:4px}
+ #detail h1{font-size:34px}#detail h2{font-size:24px;margin-top:12px;margin-bottom:6px}
+ .lab{margin-top:12px;padding:12px}.rail{margin-top:6px}
+ .switch button{padding:7px 12px}
+ #detail .plot{max-height:clamp(160px,28vh,260px)}
+ .steps button{padding:8px 0}
+ .range{min-height:34px}
+}
+@media(max-width:820px){
+ .expand{display:flex}
+ .open.experiment{--mh:0px}
+ .open.experiment #stage{visibility:hidden}
+ .open.experiment #detail{border-radius:0;border-top:none}
+ .open.experiment .lab{margin-top:10px}
+ .personal #stageBar{top:7px}
+ .pages{position:fixed;bottom:14px;left:10px}
+ .pages button{padding:8px}
+ .switch button{padding:8px 9px;font-size:14px;gap:4px}
+ .switch .small{padding:8px 5px}
+}
+@media(max-width:390px){.switch{gap:3px}.switch button{padding:8px 7px;font-size:14px}.switch .small{padding:6px 3px}.mini{font-size:14px}.pages button{padding:8px 5px}}
+
+.tools .openbank{width:auto;padding:0 14px;border-radius:13px;background:var(--main);color:var(--op);font-size:16px}
+.tools .openbank:hover{background:var(--main);color:var(--op);filter:brightness(1.1)}
+.moods .earned{border-color:var(--main)}
+.moods button{font-size:16px}
+#detail .steps button:last-child{color:var(--main);font-weight:800}
+#detail .steps button:last-child:before{content:'✓';margin-right:-5px}
+#detail .steps button{white-space:nowrap}
+#detail .steps button:hover{background:var(--tint)}
+#detail .steps:has(button:nth-child(5)) button:nth-child(-n+2){flex:.64}
+.conceptdef{margin-top:12px}
+.closer{margin-top:11px;color:var(--main)}
+.closer summary{cursor:pointer;font-size:17px;font-weight:700}
+.closer p{padding:10px 0 0;color:var(--ink)}
+.qlink{margin-top:12px;color:var(--main);background:var(--tint);border-color:var(--main)}
+.levels{display:flex;gap:8px;margin:20px 0 9px}
+.levels button{flex:1;gap:10px;padding:11px 0;border:1px solid var(--line);border-radius:14px;color:var(--sub);font-size:17px;line-height:1.25}
+.levels button span,.choice input{background:var(--soft);color:var(--sub);width:25px;height:25px;display:grid;place-items:center;border-radius:50%;font-size:15px;font-weight:730}
+.levels .here{background:var(--tint);border-color:var(--main);color:var(--main)}
+.levels .here span{background:var(--main);color:var(--op)}
+.levels button:disabled{cursor:default}
+.qmeta,.banknote{font-size:16px;color:var(--sub);line-height:1.55}
+#quiz #qtext{font-size:24px;line-height:1.47;margin:20px 0 18px}
+.qart,.quizline{display:block;margin:12px auto 18px;background:var(--bg);width:100%;border-radius:16px;max-height:116px}
+.quizline{font-size:23px;font-weight:760;letter-spacing:0;text-align:center;padding:18px 12px;color:var(--main)}
+#quiz fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:9px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.choice,.numwrap{font-size:19px;display:flex;align-items:center;gap:13px;line-height:1.55;border:1.5px solid var(--line);padding:13px 16px;border-radius:14px;cursor:pointer;font-weight:560}
+.choice input{accent-color:var(--main);margin:0;flex-shrink:0;width:21px;height:21px}
+.choice:has(:checked),.choice:hover,.numwrap:focus-within{background:var(--tint);border-color:var(--main)}
+.choice:has(:checked) span{font-weight:680;color:var(--main)}
+.numwrap{border:0;padding:0;font-weight:680}
+.numwrap input{padding:13px 15px;flex:1;min-width:0;border:1.5px solid var(--line);border-radius:14px;font-size:20px;background:var(--paper)}
+.qactions{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.qactions button{font-size:17px;padding:12px 16px}
+.qactions .primary{flex:1}
+#qmsg:not(:empty){margin:12px 0;color:var(--sub);font-size:17px;font-weight:650}
+#tip,.answerWell{padding:16px 19px;margin:14px 0;background:var(--tint);border-radius:15px;font-size:18px;line-height:1.6;overflow-wrap:anywhere}
+#tip b{color:var(--main);margin-right:7px}
+.answerWell strong{display:block;font-size:20px;color:var(--main);line-height:1.4;margin-bottom:8px}
+.answerWell .say{padding-top:10px;margin-top:10px;border-top:1px solid var(--line);font-size:17px}
+.qreturn{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:15px 0}
+.qreturn button{font-size:16px;color:var(--sub);padding:6px}
+.banktop{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.banktop strong{color:var(--main);font-size:21px;margin-left:4px}
+.banktop select{background:var(--paper);padding:8px 9px;border-radius:10px;border:1px solid var(--line)}
+#modal progress{width:100%;height:10px;accent-color:var(--main);margin:12px 0}
+#unitList{max-height:46dvh;overflow:auto;margin-top:12px;padding-right:8px}
+#unitList h3{font-size:19px;color:var(--c);background:var(--paper);margin:0;position:sticky;top:0;padding:12px 0;gap:10px}
+#unitList h3 svg{width:31px;height:31px;background:color-mix(in srgb,var(--c) 10%,transparent);padding:5px;border-radius:9px}
+#unitList button{width:100%;padding:13px 5px;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);font-size:18px;text-align:left}
+#unitList button:hover{background:var(--bg)}.qstate{font-size:16px;color:var(--main);margin-left:auto;white-space:nowrap}
+#unitList small{display:block;font-size:14px;font-weight:520;color:var(--sub)}
+#world .branch .badge{top:-2px;right:-4px}
+@media(max-width:600px){
+ #quiz #qtext{font-size:21px;margin:16px 0 12px}
+ #detail .steps button{font-size:15px}#detail .steps button:last-child:before{display:none}
+ #detail .steps:has(button:nth-child(5)) button:nth-child(-n+2){flex:.59}
+ .choice{padding:11px;font-size:18px;gap:10px}.qactions button{font-size:16px;padding:11px 10px}
+ .levels{margin-top:16px}.levels button{font-size:16px}
+ .quizline{font-size:19px}.numwrap input{font-size:18px}
+ #tip,.answerWell{padding:14px}
+ .banktop{gap:6px;font-size:16px}.banktop strong{font-size:18px}
+ #unitList{padding-right:3px}.qstate{font-size:14px}
+ #unitList button{font-size:16px}
+ .steps{gap:3px}.moods button{padding:8px 10px;font-size:15px}
+}
+@media(max-width:380px){#detail .steps button{font-size:14px}.banktop select{font-size:15px;padding:7px}#modal{padding:0 16px 20px}}
+
+html,body{overscroll-behavior:none;overflow-wrap:anywhere;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+body{display:flex;flex-direction:column}
+header{height:auto;padding:6px 12px;gap:6px;flex:none}
+main{height:auto;flex:1;min-height:0}
+nav{position:static;transform:none;padding:3px;gap:2px}
+nav button{font-size:15px;padding:6px 12px;gap:6px}
+.tools{gap:5px}
+.tools button:first-child,.tools .openbank{padding:0 12px;font-size:15px;gap:6px}
+button,summary,select,.range input,.help a{min-height:44px;min-width:44px}
+summary,.help a{padding-block:9px}
+#hint{max-width:calc(100% - 290px)}
+#zoom{bottom:12px;right:12px}
+#world button{touch-action:none;min-height:var(--hit,44px);min-width:var(--hit,44px)}
+#world:not(.cards) .leaf{font-size:max(22px,calc(var(--hit) * .28))}
+#world.cards{width:var(--width);height:auto;padding:12px;display:grid;gap:14px}
+.cards section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;border-radius:21px;background:color-mix(in srgb,var(--c) 6%,var(--paper));border:1px solid color-mix(in srgb,var(--c) 26%,var(--paper));box-shadow:var(--shadow)}
+#world.cards button,#world.cards #center{position:relative;transform:none;scale:1;gap:8px;min-height:46px;height:auto;min-width:0;width:100%;padding:6px 9px;background:var(--paper);border:1px solid var(--line);border-radius:13px;font-size:15px;line-height:1.4;white-space:normal;justify-content:flex-start;text-align:left;flex-direction:row;box-shadow:none}
+#world.cards button:first-child,#world.cards #center{grid-column:1/-1;font-size:19px;font-weight:800;color:var(--c);background:none;border:0;padding:2px 6px;gap:11px}
+.cards button>svg:first-child,#world.cards #center>svg:first-child{width:36px;height:36px}
+#world.cards button>svg:last-child{margin-left:auto;height:18px}
+#world.cards #center>svg:last-child{display:none}
+.cards .dot{width:7px;height:7px;flex:none;border-radius:100%;background:var(--c)}
+#world.cards .badge,#world.cards #center .badge{position:static;flex:none;width:21px;height:21px;font-size:13px;margin-left:auto}
+#world.cards button:active{background:var(--tint)}
+#detail .bar{height:auto;min-height:48px}
+#detail .steps button{white-space:normal;flex:auto;padding:8px 1px}
+#detail .steps:has(button:nth-child(5)) button:nth-child(-n+2){flex:auto}
+pre{white-space:pre-wrap}
+.quizline{max-height:none}
+.modalbar{z-index:2}
+.moods,.qreturn{flex-wrap:wrap}
+.moods button{white-space:normal}
+@media(max-width:820px){
+ header{padding:4px 8px}
+ nav button,.tools button:first-child,.tools .openbank{font-size:14px;padding:4px 8px}
+ #hint{font-size:14px;left:16px;bottom:20px}
+ .open #world.cards{padding:5px 10px 12px}
+ .open .cards section{padding:4px 8px 9px;grid-template-columns:repeat(3,minmax(0,1fr))}
+ .open #world.cards button{font-size:14px}
+ .pages{bottom:12px}
+ .filters button{padding:6px;font-size:14px}
+ .personal #world .leaf{font-size:26px;padding:10px 14px}
+}
+@media(max-width:699px){
+ nav i,.tools button:not(:last-child) i{display:none}
+}
+@media(max-width:599px){
+ header{flex-direction:column;gap:3px;padding:4px 9px}
+ nav,.tools{width:100%}
+ nav button,.tools button:first-child,.tools .openbank{flex:1;font-size:14px;padding:2px;gap:5px}
+ nav i,.tools button:not(:last-child) i{display:flex}
+ header svg{width:18px}
+ #hint{display:none}
+ #zoom{bottom:9px;right:10px}
+ .open .cards section{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .personal #world .leaf{white-space:normal;max-width:258px;line-height:1.3}
+ .personal .leaf .dot{flex:none}
+ #detail .steps button{font-size:14px}
+ #detail .mini{padding-inline:4px;font-size:14px}
+ #detail .square{flex:none}
+}
+@media(max-height:440px) and (max-width:820px){body.open{--mh:0px}.expand{display:none}}
+
+@media(max-width:599px){body:not(.open):not(.personal) #stage{bottom:68px}}
+
+#picture svg{display:block;width:100%;max-height:248px;margin:auto}
+#picture output{display:block;padding:10px;background:var(--paper);border-radius:12px;color:var(--ink);font-weight:600}
+.slider{display:block;margin-top:10px}
+.slider b{color:var(--c);float:right}
+.slider input{display:block;width:100%;height:44px;accent-color:var(--c);margin:0;touch-action:pan-y}
+.parts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.parts button{padding:6px 10px;border:1px solid var(--line);border-radius:12px}
+.parts [aria-pressed=true]{background:var(--tint);color:var(--main);border-color:currentColor}
+#world:not(.cards) .leaf{max-width:250px;white-space:normal;line-height:1.18;padding:6px 12px}
+#world .leaf .dot{flex:none}
+#world .branch b{white-space:nowrap}
+#detail .heading{flex-wrap:wrap}
+#detail .mini{white-space:normal}
+#detail .steps{gap:3px}
+#detail .steps button{font-size:13px}
+#detail code{overflow-wrap:anywhere}
+@media(max-width:820px){.experiment .heading .moods{display:none}.experiment .tag{display:none}.experiment .pad h1{font-size:23px}.experiment .pad h2{font-size:19px;margin:10px 0}.experiment .subtitle{font-size:15px;margin:5px 0}.experiment .steps{margin:0}.experiment .slider{margin-top:2px}.experiment #picture svg{max-height:175px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+</style></head>
+<body><header>
+<nav><button data-view="all" onclick="go('all')"><i data-icon="graph"></i>전체 지도</button><button data-view="mine" onclick="go('mine')"><i data-icon="star"></i>내 지도</button><button data-view="grade" onclick="go('grade')"><i data-icon="layers"></i>학년별 보기</button></nav>
+<div class="tools"><button aria-label="개념 검색" onclick="searchBox()"><i data-icon="search"></i><span>개념 찾기</span></button><button class="openbank" aria-label="문제 모음" title="문제 모음" onclick="openBank()"><i data-icon="check"></i><span>문제 풀기</span></button><button aria-label="도움말" onclick="help()"><i data-icon="help"></i></button></div>
+</header>
+<main><canvas id="sky"></canvas>
+<div id="stage"><div id="world"></div></div>
+<div id="hint"></div><div id="zoom"><button aria-label="축소" onclick="zoomBy(0.8)"><i data-icon="minus"></i></button><span id="pct"></span><button aria-label="확대" onclick="zoomBy(1.25)"><i data-icon="plus"></i></button><button aria-label="한눈에 보기" title="한눈에 보기" onclick="fit()"><i data-icon="fit"></i></button></div>
+<section id="grades" hidden></section>
+<section id="play" hidden></section><aside id="detail" hidden></aside>
+</main>
+<dialog id="modal"></dialog><div id="toast" role="status"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const nodes={"motion":{"id":"motion","name":"힘과 움직임","k":0,"group":true,"ask":"발로 찬 공의 움직임을 바꾼 건?","desc":"밀거나 당기는 힘이 움직임을 바꿀 수 있어.","formula":"밀거나 당기는 힘이 움직임을 바꿀 수 있어.","why":"속력이 같아도 방향이 바뀌면 속도가 변한 거야. 그러려면 힘의 합이 0이 아니어야 해.","deep":"공이 방향만 바꿔도 필요한 건?","gr":-1,"lab":"motion","children":["force","gravity","friction","speed","inertia","reaction","lever","float","energy"]},"force":{"id":"force","name":"힘","k":0,"group":false,"ask":"힘으로 찰흙의 무엇을 바꿀 수 있을까?","desc":"힘을 주면 물체가 찌그러질 수도 있어.","formula":"힘을 주면 물체가 찌그러질 수도 있어.","why":"N은 힘의 단위 뉴턴이야. 반대 방향이면 큰 힘 쪽으로 차이만큼 남아.","deep":"오른쪽 5 N과 왼쪽 3 N을 함께 주면?","gr":0,"lab":"force","control":"오른쪽 힘(N), 왼쪽은 3 N","examples":["1 → 왼쪽 2 N","3 → 균형","5 → 오른쪽 2 N"]},"gravity":{"id":"gravity","name":"중력","k":0,"group":false,"ask":"달에서도 다시 내려오는 까닭은?","desc":"질량이 있는 물체끼리는 서로 당겨. 달 표면의 중력은 지구보다 약해.","formula":"질량이 있는 물체끼리는 서로 당겨","why":"같은 곳에서 중력만 받으면 작은 물체들의 낙하 가속도는 질량과 관계없이 같아.","deep":"공기 없는 곳에서 무거운 공과 가벼운 공을 같은 높이에서 동시에 놓으면?","gr":2,"lab":"gravity","control":"뛰어오를 때 속력","examples":["지구","달","화성"]},"friction":{"id":"friction","name":"마찰","k":0,"group":false,"ask":"미끄러짐을 방해한 힘은?","desc":"맞닿은 면 사이의 마찰력은 서로 미끄러지는 걸 방해해.","formula":"맞닿은 면 사이의 마찰력은 서로 미끄러지는 걸 방해해.","why":"땅이 발을 앞으로 밀어 줘서 앞으로 나아갈 수 있어.","deep":"걸을 때 발이 땅을 뒤로 밀면 땅이 발에 주는 마찰력은?","gr":2,"lab":"friction","control":"같은 썰매의 마찰 세기","examples":["약함 → 멀리","중간 → 조금 멀리","강함 → 가까이"]},"speed":{"id":"speed","name":"속력","k":0,"group":false,"ask":"같은 시간 동안 달린 두 기차 중 어느 쪽의 평균 속력이 더 클까?","desc":"평균 속력은 간 거리를 걸린 시간으로 나눈 값이야.","formula":"평균 속력은 간 거리를 걸린 시간으로 나눈 값이야.","why":"20초 동안 60 m를 갔으니 1초에 평균 3 m야.","deep":"60 m를 10초에 가고 10초 쉬면 전체 평균 속력은?","gr":1,"lab":"speed","control":"10초 동안 간 거리","examples":["10 m → 초속 1 m","30 m → 초속 3 m","60 m → 초속 6 m"]},"inertia":{"id":"inertia","name":"관성","k":0,"group":false,"ask":"버스가 멈출 때 몸이 유지하려던 건?","desc":"물체가 원래의 운동 상태를 유지하려는 성질을 관성이라고 해.","formula":"물체가 원래의 운동 상태를 유지하려는 성질을 관성이라고 해.","why":"속력이나 방향을 바꾸려면 힘들이 균형을 깨야 해.","deep":"움직이던 우주선에 작용하는 힘의 합이 계속 0이면?","gr":2,"lab":"inertia","control":"같은 힘으로 같은 시간 민 수레의 질량","examples":["1 kg → 속도 변화 큼","2 kg → 절반","4 kg → 처음의 ¼"]},"reaction":{"id":"reaction","name":"작용과 반작용","k":0,"group":false,"ask":"풍선이 공기를 뒤로 밀면 공기는 풍선을 어디로 밀까?","desc":"서로 주고받는 두 힘은 크기가 같고 방향이 반대야.","formula":"서로 주고받는 두 힘은 크기가 같고 방향이 반대야.","why":"공기와 풍선에 각각 작용해. 한 물체가 받는 힘끼리만 합쳐야 해.","deep":"작용과 반작용이 풍선에서 서로 지워지지 않는 까닭은?","gr":2,"lab":"reaction","control":"공기를 뒤로 미는 힘","examples":["1 N → 앞으로 1 N","3 N → 앞으로 3 N","6 N → 앞으로 6 N"]},"lever":{"id":"lever","name":"지렛대","k":0,"group":false,"ask":"시소에서 더 무거운 쪽이 아래로 기울었어. 그쪽 친구가 어디로 가면 균형에 도움이 될까?","desc":"수평 막대를 아래로 누르면 받침점에서 멀수록 돌리는 효과가 커져.","formula":"수평 막대를 아래로 누르면 받침점에서 멀수록 돌리는 효과가 커져.","why":"양쪽 모두 6 N·칸이 되면 회전 효과가 균형을 이뤄. 막대 무게는 뺐어.","deep":"가벼운 막대에 받침점 왼쪽 세 칸 거리에 2 N짜리 추가 있어. 수평을 맞추려면 오른쪽 3 N짜리 추는 몇 칸 떨어뜨릴까?","gr":0,"lab":"lever","control":"받침점과 추 위치","examples":["왼쪽","수평","오른쪽"]},"float":{"id":"float","name":"뜨고 가라앉기","k":0,"group":false,"ask":"물을 밀어내면 위로 받는 힘은?","desc":"밀어낸 물의 무게만큼 위로 부력을 받아.","formula":"밀어낸 물의 무게만큼 위로 부력을 받아.","why":"같은 질량이라도 차지하는 부피가 커지면 평균 밀도가 낮아져.","deep":"물이 안 들어오는 빈 배가 잘 뜨는 까닭은?","gr":2,"lab":"float","control":"질량과 부피","examples":["뜸","균형","가라앉음"]},"energy":{"id":"energy","name":"에너지","k":0,"group":false,"ask":"멈췄던 차가 언덕을 굴러 내려가며 커진 에너지는?","desc":"높은 곳에서 가진 위치 에너지가 운동 에너지로 바뀔 수 있어.","formula":"높은 곳에서 가진 위치 에너지가 운동 에너지로 바뀔 수 있어.","why":"주변까지 함께 보면 에너지의 모습이 달라져도 전체 양은 보존돼.","deep":"마찰로 차가 멈췄을 때 에너지는?","gr":2,"lab":"energy","control":"같은 차의 속력","examples":["시속 1 km → 운동 에너지 1배","시속 2 km → 4배","시속 3 km → 9배"]},"waves":{"id":"waves","name":"빛·소리·전기","k":1,"group":true,"ask":"공기에서 더 빨리 오는 건?","desc":"공기에서 빛은 소리보다 훨씬 빨라.","formula":"공기에서 빛은 소리보다 훨씬 빨라.","why":"빛은 전자기파라서 진공에서도 나아가.","deep":"우주 공간처럼 진공에서도 건너오는 건?","gr":-1,"lab":"waves","children":["shadow","mirror","lens","color","sound","wave","circuit","magnet","heat"]},"shadow":{"id":"shadow","name":"빛과 그림자","k":1,"group":false,"ask":"벽에 인형 그림자가 생긴 까닭은?","desc":"한결같은 공기 속에서 빛은 곧게 나아가. 빛이 덜 닿는 곳은 어두워.","formula":"한결같은 공기 속에서 빛은 곧게 나아가","why":"가까이서 막으면 더 넓은 방향의 빛이 가려져.","deep":"작은 광원과 벽은 그대로야. 인형을 광원 가까이 옮기면 벽 그림자는?","gr":0,"lab":"shadow","control":"작은 광원과 인형 사이 거리, 벽은 60 cm","examples":["10 cm → 그림자 길이 6배","20 cm → 3배","30 cm → 2배"]},"mirror":{"id":"mirror","name":"반사","k":1,"group":false,"ask":"빛이 거울에서 되돌아 나오는 현상은?","desc":"거울에 수직인 기준선 양쪽으로 들어오는 각과 나가는 각이 같아.","formula":"거울에 수직인 기준선 양쪽으로 들어오는 각과 나가는 각이 같아.","why":"기준선이 5° 돌고 그 선에 대칭인 빛의 방향은 두 배인 10° 돌아.","deep":"들어오는 빛은 그대로 두고 그림 속 거울을 5° 돌리면 반사 방향은 얼마나 바뀔까?","gr":2,"lab":"mirror","control":"거울 각도","examples":["왼쪽","가운데","오른쪽"]},"lens":{"id":"lens","name":"굴절과 렌즈","k":1,"group":false,"ask":"빛이 두 물질 사이에서 꺾이는 현상은?","desc":"빛이 비스듬히 다른 물질로 들어갈 때 속력이 달라지면 방향도 바뀌어.","formula":"빛이 비스듬히 다른 물질로 들어갈 때 속력이 달라지면 방향도 바뀌어.","why":"굽은 면에서 빛이 굴절해서 초점 근처로 모여.","deep":"공기 중 볼록 유리 렌즈에 중심축과 나란한 빛을 비추면?","gr":2,"lab":"lens","control":"공기에서 물로 들어가는 각도(수직선 기준)","examples":["0° → 약 0°","30° → 약 22°","60° → 약 41°"]},"color":{"id":"color","name":"색","k":1,"group":false,"ask":"흰 조명 아래 빨간 사과에서 눈으로 많이 오는 빛은?","desc":"물체가 반사한 빛이 눈에 들어와 색을 느껴.","formula":"물체가 반사한 빛이 눈에 들어와 색을 느껴.","why":"들어온 파란빛을 흡수하고 눈에 보내는 빛이 거의 없어.","deep":"빨간빛만 반사하는 종이에 파란빛만 비추면?","gr":2,"lab":"color","control":"화면의 빛 더하기","examples":["빨강 → 빨강","초록 더하기 → 노랑","파랑도 더하기 → 흰색"]},"sound":{"id":"sound","name":"소리","k":1,"group":false,"ask":"소리를 만드는 움직임은?","desc":"물체가 떨리면 주변 공기도 떨리며 소리가 퍼져.","formula":"물체가 떨리면 주변 공기도 떨리며 소리가 퍼져.","why":"1초에 떨리는 횟수가 진동수야. 두 배가 되면 한 옥타브 올라가.","deep":"같은 줄이 1초에 두 배 더 자주 떨리면 음은?","gr":0,"lab":"sound","control":"진동수","examples":["220 Hz → 낮은 라","440 Hz → 가운데 라","880 Hz → 높은 라"]},"wave":{"id":"wave","name":"파동","k":1,"group":false,"ask":"물결을 따라 멀리 전해지는 건?","desc":"파동은 떨림이 퍼지며 에너지를 전하는 현상이야.","formula":"파동은 떨림이 퍼지며 에너지를 전하는 현상이야.","why":"이웃한 마루 사이 거리가 파장이야. 파장과 진동수를 곱하면 속력이 돼.","deep":"파동의 속력이 일정할 때 진동수가 두 배가 되면 마루 사이는?","gr":2,"lab":"wave","control":"초속 6 m인 물결의 진동수","examples":["1 Hz → 파장 6 m","2 Hz → 3 m","3 Hz → 2 m"]},"circuit":{"id":"circuit","name":"전기 회로","k":1,"group":false,"ask":"손전등의 스위치를 닫으면 왜 불이 켜질까?","desc":"전지에서 전구를 거쳐 돌아오는 길이 이어지면 전류가 흘러.","formula":"전지에서 전구를 거쳐 돌아오는 길이 이어지면 전류가 흘러.","why":"병렬에는 가지마다 전류가 흐를 길이 있어. 직렬은 한 곳만 끊겨도 전체가 꺼져.","deep":"같은 전구 두 개 중 하나를 빼도 나머지가 켜지는 연결은?","gr":1,"lab":"circuit","control":"연결 방식","examples":["한 개","직렬","병렬"]},"magnet":{"id":"magnet","name":"자석","k":1,"group":false,"ask":"서로 밀어내는 두 자석에서 마주 본 극은?","desc":"같은 극끼리는 밀고 다른 극끼리는 당겨.","formula":"같은 극끼리는 밀고 다른 극끼리는 당겨.","why":"조각 안에도 작은 자석처럼 행동하는 부분들이 나란히 정렬돼 있어.","deep":"막대자석을 둘로 나눈 모형에서 각 조각의 극은?","gr":0,"lab":"magnet","control":"마주 본 극","examples":["N과 N → 밀어","N과 S → 당겨","S와 S → 밀어"]},"heat":{"id":"heat","name":"열","k":1,"group":false,"ask":"열이 저절로 이동하는 방향은?","desc":"온도가 다른 두 물체가 닿으면 높은 쪽에서 낮은 쪽으로 열이 이동해.","formula":"온도가 다른 두 물체가 닿으면 높은 쪽에서 낮은 쪽으로 열이 이동해.","why":"금속은 나무보다 열을 잘 전해서 손에서 열이 빨리 빠져나가.","deep":"나무와 금속이 같은 온도이고 둘 다 손보다 차가워. 금속이 더 차갑게 느껴지는 까닭은?","gr":1,"lab":"heat","control":"30℃ 물체와 닿는 짝의 온도","examples":["10℃ → 짝으로 열 이동","30℃ → 순이동 없음","40℃ → 짝에서 열이 와"]},"matter":{"id":"matter","name":"물질","k":2,"group":true,"ask":"비눗방울 안에서 자리를 차지하는 건?","desc":"공기도 질량이 있고 공간을 차지하는 물질이야.","formula":"공기도 질량이 있고 공간을 차지하는 물질이야.","why":"모습이 바뀌어도 병 안팎으로 물질이 드나들지 않았어.","deep":"닫힌 병 속 얼음이 녹으면 병 전체 질량은?","gr":-1,"lab":"matter","children":["phase","water","dissolve","sort","acid","burn","atom","molecule","element"]},"phase":{"id":"phase","name":"고체·액체·기체","k":2,"group":false,"ask":"그릇 모양을 따르며 부피가 거의 그대로인 상태는?","desc":"액체 알갱이는 가까이 있으면서 자리를 바꿀 수 있어.","formula":"액체 알갱이는 가까이 있으면서 자리를 바꿀 수 있어.","why":"기체는 알갱이 사이에 빈 공간이 많아서 간격을 좁히기 쉬워.","deep":"기체를 쉽게 압축할 수 있는 까닭은?","gr":0,"lab":"phase","control":"온도","examples":["고체","액체","기체"]},"water":{"id":"water","name":"물의 변화","k":2,"group":false,"ask":"끓지 않아도 표면에서 물이 날아가는 현상은?","desc":"물은 표면에서 증발하고, 끓을 때는 속에서도 수증기 방울이 생겨.","formula":"물은 표면에서 증발하고, 끓을 때는 속에서도 수증기 방울이 생겨.","why":"끓는 동안 열이 상태를 바꾸는 데 쓰여 온도는 약 100℃로 유지돼.","deep":"보통 기압에서 순수한 물이 끓는 동안 열을 더 받으면?","gr":0,"lab":"water","control":"물의 변화 고르기","examples":["얼기 → 얼음","증발 → 표면에서 기체로","끓기 → 속에서도 기체로"]},"dissolve":{"id":"dissolve","name":"녹기(용해)","k":2,"group":false,"ask":"물에 녹아 보이지 않는 소금은 어디 갔을까?","desc":"물질이 다른 물질 속에 고르게 퍼져 섞이는 걸 용해라고 해.","formula":"물질이 다른 물질 속에 고르게 퍼져 섞이는 걸 용해라고 해.","why":"같은 온도에서는 물이 많을수록 녹일 수 있는 소금의 양도 많아져.","deep":"같은 온도의 물에 소금이 더 녹지 않을 때 물을 더 부으면?","gr":1,"lab":"dissolve","control":"최대 36 g이 녹는 모형에 넣은 소금","examples":["20 g → 모두 녹아","36 g → 가득 녹아","40 g → 4 g 남아"]},"sort":{"id":"sort","name":"섞인 것 나누기","k":2,"group":false,"ask":"크기 차이로 나누는 도구는?","desc":"구멍보다 작은 알갱이만 통과하는 성질을 써.","formula":"구멍보다 작은 알갱이만 통과하는 성질을 써.","why":"물에 녹은 나트륨 이온과 염화 이온은 거름종이 틈을 지나가.","deep":"보통 거름종이로 소금물에서 소금을 못 거르는 까닭은?","gr":2,"lab":"sort","control":"지름 2 mm와 5 mm인 구슬을 거를 구멍","examples":["1 mm → 둘 다 남아","3 mm → 큰 것만 남아","6 mm → 모두 통과"]},"acid":{"id":"acid","name":"산과 염기","k":2,"group":false,"ask":"산성에 따라 색이 달라지는 물질은?","desc":"지시약은 색 변화로 산성이나 염기성을 알려 줘.","formula":"지시약은 색 변화로 산성이나 염기성을 알려 줘.","why":"pH가 작을수록 산성이 강해. 두 눈금 차이면 수소 이온의 활동도는 100배 차이야.","deep":"25℃에서 pH 3과 pH 5 중 산성이 더 강한 용액은?","gr":1,"lab":"acid","control":"25℃ 용액의 pH","examples":["3 → 산성","7 → 중성","10 → 염기성"]},"burn":{"id":"burn","name":"연소","k":2,"group":false,"ask":"촛불을 유리 덮개로 덮자 곧 꺼졌어. 무엇이 부족해졌을까?","desc":"보통의 촛불은 연료와 산소가 반응하면서 빛과 열을 내.","formula":"보통의 촛불은 연료와 산소가 반응하면서 빛과 열을 내.","why":"초의 성분과 산소가 만나 이산화 탄소와 물 등이 돼. 원자들은 그대로 남아.","deep":"초가 타며 작아져도 닫힌 장치 전체 질량은 왜 같을까?","gr":1,"lab":"burn","control":"가상 촛불 조건","examples":["연료 없음 → 꺼짐","산소 부족 → 꺼짐","연료와 산소가 충분하고 점화됨 → 타는 중"]},"atom":{"id":"atom","name":"원자","k":2,"group":false,"ask":"흑연을 이루는 작은 기본 단위는?","desc":"원자는 가운데 원자핵과 그 주위의 전자로 이루어져.","formula":"원자는 가운데 원자핵과 그 주위의 전자로 이루어져.","why":"음전하가 하나 더 많아서 전체 전하는 전자 하나의 전하와 같아.","deep":"양성자 6개와 전자 7개를 가진 입자의 전하는?","gr":2,"lab":"atom","control":"양성자 6개일 때 전자 수","examples":["5 → 양전하","6 → 중성","7 → 음전하"]},"molecule":{"id":"molecule","name":"분자","k":2,"group":false,"ask":"물 분자 하나에 든 원자는?","desc":"분자는 원자들이 결합해 한 덩어리처럼 행동하는 입자야.","formula":"분자는 원자들이 결합해 한 덩어리처럼 행동하는 입자야.","why":"물 분자 셋에는 수소 원자 6개와 산소 원자 3개가 있어.","deep":"물 분자 셋에 든 산소 원자는 몇 개일까?","gr":2,"lab":"molecule","control":"물 분자 수","examples":["1 → 원자 3개","2 → 원자 6개","3 → 원자 9개"]},"element":{"id":"element","name":"원소와 주기율표","k":2,"group":false,"ask":"원소의 종류를 정하는 건?","desc":"양성자 수가 원자 번호야. 주기율표는 이 번호 순서로 원소를 늘어놓은 표야.","formula":"양성자 수가 원자 번호야","why":"원자 번호는 같고 양성자와 중성자를 합한 질량수가 달라.","deep":"양성자는 같고 중성자 수만 다르면?","gr":2,"lab":"element","control":"원자 번호","examples":["1 → 수소 H","2 → 헬륨 He","3 → 리튬 Li"]},"life":{"id":"life","name":"생물","k":3,"group":true,"ask":"나무와 새와 버섯 모두의 몸을 이루는 단위는?","desc":"모양은 달라도 모두 세포로 이루어져 있어.","formula":"모양은 달라도 모두 세포로 이루어져 있어.","why":"분해자가 유기물을 분해하면 식물이 흡수할 수 있는 무기물이 돌아와.","deep":"죽은 잎의 물질이 다시 식물에 쓰이도록 돕는 생물은?","gr":-1,"lab":"life","children":["cell","plant","seed","animal","food","evolution","dna","microbe","habitat"]},"cell":{"id":"cell","name":"세포","k":3,"group":false,"ask":"양파 표피를 확대하면 보이는 작은 방 하나하나의 이름은?","desc":"세포는 생명 활동의 기본 단위야. 세포막은 안팎으로 오가는 물질을 조절해.","formula":"세포는 생명 활동의 기본 단위야","why":"식물 세포에는 세포막 밖에 모양을 지탱하는 세포벽이 있어.","deep":"양파 표피 세포와 사람 뺨 안쪽 세포 중 세포벽이 있는 건?","gr":2,"lab":"cell","control":"세포 하나에서 모두 둘씩 나뉜 횟수","examples":["1번 → 2개","2번 → 4개","3번 → 8개"]},"plant":{"id":"plant","name":"식물과 광합성","k":3,"group":false,"ask":"광합성에 쓸 에너지는 어디서 올까?","desc":"잎 속 엽록체는 빛에너지를 써서 물과 이산화 탄소로 당을 만들고 산소를 내보내.","formula":"잎 속 엽록체는 빛에너지를 써서 물과 이산화 탄소로 당을 만들고 산소를 내보내.","why":"잎의 작은 구멍인 기공으로 들어온 이산화 탄소의 탄소가 당에 들어가.","deep":"광합성으로 만든 당 속 탄소는 어디서 왔을까?","gr":1,"lab":"plant","control":"다른 조건이 좋을 때 빛의 세기","examples":["어둠 → 광합성 멈춤","약한 빛 → 느림","적당히 밝음 → 더 빠름"]},"seed":{"id":"seed","name":"씨앗과 한살이","k":3,"group":false,"ask":"강낭콩이 싹틀 때 보통 먼저 삐죽 나오는 건?","desc":"강낭콩은 싹이 터서 자라고 꽃을 피운 뒤 열매 속에 새 씨앗을 만들어.","formula":"강낭콩은 싹이 터서 자라고 꽃을 피운 뒤 열매 속에 새 씨앗을 만들어.","why":"떡잎에 저장한 양분이 어린 식물이 자라는 데 쓰여.","deep":"잎이 펼쳐지기 전 강낭콩은 어디서 양분을 얻을까?","gr":0,"lab":"seed","control":"강낭콩의 시간","examples":["처음 → 뿌리가 나와","자라면 → 꽃이 펴","꽃이 진 뒤 → 꼬투리가 자라"]},"animal":{"id":"animal","name":"동물 나누기","k":3,"group":false,"ask":"새끼에게 젖을 먹이는 고래는?","desc":"포유류는 새끼에게 젖을 먹여. 물에 사는 포유류도 있어.","formula":"포유류는 새끼에게 젖을 먹여","why":"참새는 깃털이 있는 새이고 박쥐는 젖을 먹이는 포유류야.","deep":"박쥐와 참새를 날개만 보고 같은 무리로 나누기 어려운 까닭은?","gr":0,"lab":"animal","control":"동물 고르기","examples":["박쥐 → 포유류","참새 → 조류","고래 → 포유류"]},"food":{"id":"food","name":"먹이 그물","k":3,"group":false,"ask":"여러 먹이 사슬이 얽힌 모습은?","desc":"먹이 그물에서 화살표는 보통 먹이에서 먹는 생물로 에너지가 가는 길을 나타내.","formula":"먹이 그물에서 화살표는 보통 먹이에서 먹는 생물로 에너지가 가는 길을 나타내.","why":"뜯기는 풀이 많아져. 실제로는 풀의 성장과 날씨도 영향을 줘.","deep":"다른 조건이 같고 토끼만 늘면 처음에 풀은 어떻게 될까?","gr":2,"lab":"food","control":"토끼 수","examples":["적음","보통","많음"]},"evolution":{"id":"evolution","name":"적응과 진화","k":3,"group":false,"ask":"어두운 땅에서 새 눈에 덜 띄기 쉬운 색은?","desc":"환경에서 살아남고 자손을 남기는 데 유리한 특징을 적응의 예로 볼 수 있어.","formula":"환경에서 살아남고 자손을 남기는 데 유리한 특징을 적응의 예로 볼 수 있어.","why":"한 마리가 노력해서 색을 바꾼 게 아니야. 유리한 특징을 물려받은 벌레들이 자손을 더 남겨 그 특징이 흔해지는 걸 자연 선택이라고 해.","deep":"유전되는 어두운 색이 여러 세대 뒤 흔해진 까닭이 될 수 있는 건?","gr":2,"lab":"evolution","control":"어두운 벌레가 유리한 모형의 세대","examples":["처음 → 10마리 중 3마리","다음 → 10마리 중 5마리","그다음 → 10마리 중 7마리"]},"dna":{"id":"dna","name":"유전과 DNA","k":3,"group":false,"ask":"세포에 유전 정보를 담는 물질은?","desc":"DNA의 작은 글자들이 놓인 순서에 유전 정보가 담겨 있어.","formula":"DNA의 작은 글자들이 놓인 순서에 유전 정보가 담겨 있어.","why":"많은 특징은 유전 정보와 환경이 함께 영향을 줘서 나타나.","deep":"같은 유전 정보를 가진 식물도 키가 다를 수 있는 까닭은?","gr":2,"lab":"dna","control":"DNA 한쪽 글자","examples":["A → 맞은편 T","T → 맞은편 A","G → 맞은편 C"]},"microbe":{"id":"microbe","name":"미생물","k":3,"group":false,"ask":"반죽을 부풀게 하는 미생물은?","desc":"효모는 세포 하나로 살아가는 균류야. 미생물 중에는 먹을 것을 만드는 데 쓰이는 것도 있어.","formula":"효모는 세포 하나로 살아가는 균류야","why":"효모가 당을 알코올 발효할 때 생긴 이산화 탄소가 반죽 안에 갇혀.","deep":"효모가 당을 발효할 때 반죽을 부풀리는 기체는?","gr":0,"lab":"microbe","control":"기체가 갇힌 양","examples":["없음 → 납작해","조금 → 살짝 부풀어","많음 → 더 부풀어"]},"habitat":{"id":"habitat","name":"환경과 멸종","k":3,"group":false,"ask":"생물이 살아가는 곳은?","desc":"서식지는 생물이 살아가는 데 필요한 조건을 제공해.","formula":"서식지는 생물이 살아가는 데 필요한 조건을 제공해.","why":"멸종은 그 종의 살아 있는 개체가 세상에 하나도 남지 않은 상태야.","deep":"한 연못에서 안 보이는 종을 바로 지구에서 멸종했다고 할 수 없는 까닭은?","gr":2,"lab":"habitat","control":"숲 두 곳을 잇는 길","examples":["막힘 → 오가기 어려워","좁은 길 → 일부가 건너","넓은 숲길 → 더 쉽게 이동해"]},"body":{"id":"body","name":"우리 몸","k":4,"group":true,"ask":"들이마신 공기에서 몸이 받아 쓰는 기체는?","desc":"폐에서 받아들인 산소를 피가 온몸에 전해 줘.","formula":"폐에서 받아들인 산소를 피가 온몸에 전해 줘.","why":"일하는 근육은 에너지를 더 많이 써. 산소를 더 공급하고 이산화 탄소도 더 내보내야 해.","deep":"운동할 때 숨과 심장 박동이 함께 빨라지는 까닭은?","gr":-1,"lab":"body","children":["bone","heart","breath","digest","brain","sense","skin","immune","sleep"]},"bone":{"id":"bone","name":"뼈와 근육","k":4,"group":false,"ask":"뼈를 당겨 움직이는 건?","desc":"근육은 힘줄을 통해 뼈를 당겨 관절을 움직여.","formula":"근육은 힘줄을 통해 뼈를 당겨 관절을 움직여.","why":"위팔 앞쪽 두갈래근은 주로 굽히고 뒤쪽 세갈래근은 펴는 일을 해.","deep":"팔을 굽히고 펴는 근육이 따로 필요한 까닭은?","gr":1,"lab":"bone","control":"팔 움직임","examples":["굽히기 → 앞쪽이 당겨","멈추기 → 힘이 균형","펴기 → 뒤쪽이 당겨"]},"heart":{"id":"heart","name":"심장과 피","k":4,"group":false,"ask":"실제 사람의 피는 무슨 색일까?","desc":"피는 산소가 적어도 짙은 붉은색이야. 심장이 피를 온몸으로 보내.","formula":"피는 산소가 적어도 짙은 붉은색이야","why":"동맥은 심장에서 나가는 혈관이야. 폐동맥은 산소가 적은 피를 폐로 보내.","deep":"폐동맥을 동맥이라고 하는 기준은?","gr":1,"lab":"heart","control":"한 번에 50 mL를 보낸다고 할 때 1분 박동 수","examples":["60번 → 3 L","80번 → 4 L","100번 → 5 L"]},"breath":{"id":"breath","name":"숨 쉬기","k":4,"group":false,"ask":"숨을 들이쉴 때 가로막은 어디로 갈까?","desc":"가로막이 수축해 내려가면 가슴속 공간이 커지고 폐가 팽창해.","formula":"가로막이 수축해 내려가면 가슴속 공간이 커지고 폐가 팽창해.","why":"폐 안팎의 기압 차이로 공기가 들어오고 기압이 같아지면 흐름이 멎어.","deep":"폐가 커질 때 공기가 들어오는 까닭은?","gr":1,"lab":"breath","control":"가로막 움직임","examples":["내려감 → 공기가 들어와","잠시 멈춰 기압이 같아짐 → 흐름 없음","올라감 → 공기가 나가"]},"digest":{"id":"digest","name":"소화","k":4,"group":false,"ask":"음식을 흡수하기 쉽게 쪼개는 과정은?","desc":"소화에는 이로 잘게 씹는 일과 효소가 큰 분자를 작게 나누는 일이 있어.","formula":"소화에는 이로 잘게 씹는 일과 효소가 큰 분자를 작게 나누는 일이 있어.","why":"융털이라는 돌기가 양분과 닿는 면을 넓혀 흡수를 도와.","deep":"작은창자 안쪽에 돌기가 많은 이점은?","gr":1,"lab":"digest","control":"음식이 가는 길","examples":["입 → 씹고 침과 섞어","위 → 주물러 위액과 섞어","작은창자 → 양분을 많이 흡수해"]},"brain":{"id":"brain","name":"뇌와 신경","k":4,"group":false,"ask":"눈과 뇌 사이에 신호를 전하는 건?","desc":"신경은 감각 기관과 뇌, 척수, 근육 사이에 신호를 전해.","formula":"신경은 감각 기관과 뇌, 척수, 근육 사이에 신호를 전해.","why":"일부 반사는 뇌에서 의식적으로 결정하기 전에 척수에서 반응이 시작돼.","deep":"무릎 반사가 빠른 까닭은?","gr":2,"lab":"brain","control":"공 잡기 신호","examples":["눈 → 빛을 받아","뇌 → 움직임을 정해","근육 → 신호를 받아 움직여"]},"sense":{"id":"sense","name":"눈과 귀","k":4,"group":false,"ask":"귀의 고막을 흔드는 건?","desc":"눈은 빛을, 귀는 소리의 떨림을 받아들여.","formula":"눈은 빛을, 귀는 소리의 떨림을 받아들여.","why":"감각 세포가 빛이나 떨림에 반응하면 신경을 통해 정보가 뇌에 전달돼.","deep":"망막과 달팽이관의 감각 세포가 하는 공통 일은?","gr":1,"lab":"sense","control":"자극 고르기","examples":["빛 → 눈의 망막","소리 → 귀의 달팽이관","머리 회전 → 귀의 반고리관"]},"skin":{"id":"skin","name":"피부와 감각","k":4,"group":false,"ask":"닿은 느낌을 받는 곳은?","desc":"피부 속 감각 수용기는 압력이나 온도 변화 같은 자극을 받아.","formula":"피부 속 감각 수용기는 압력이나 온도 변화 같은 자극을 받아.","why":"맛마다 전용 구역이 따로 있지 않아. 맛봉오리가 있는 여러 곳에서 다양한 맛을 느껴.","deep":"단맛은 혀끝에서만 느낀다는 맛 지도는 왜 틀릴까?","gr":2,"lab":"skin","control":"피부 자극","examples":["누름 → 압력","살짝 스침 → 촉감","서늘한 바람 → 온도 변화와 촉감"]},"immune":{"id":"immune","name":"면역과 백신","k":4,"group":false,"ask":"몸이 병원체를 알아보고 대응하는 능력은?","desc":"면역계는 여러 세포와 물질이 함께 몸을 지키는 체계야.","formula":"면역계는 여러 세포와 물질이 함께 몸을 지키는 체계야.","why":"백신으로 면역 기억이 생기면 같은 특징을 다시 만났을 때 더 빨리 대응할 수 있어.","deep":"백신이 나중의 면역 반응을 돕는 원리는?","gr":2,"lab":"immune","control":"면역 기억 모형","examples":["첫 만남 → 특징을 알아봐","시간이 지나 → 기억 세포가 남아","다시 만남 → 빠르게 반응할 수 있어"]},"sleep":{"id":"sleep","name":"잠과 성장","k":4,"group":false,"ask":"자는 동안에도 계속되는 일은?","desc":"잠은 몸의 회복과 배운 내용을 기억하는 데 도움을 줘.","formula":"잠은 몸의 회복과 배운 내용을 기억하는 데 도움을 줘.","why":"성장 호르몬은 깊은 잠을 잘 때 많이 나오기도 하지만 성장에는 여러 요인이 관여해.","deep":"키가 자라는 데 잠만으로 모든 걸 설명할 수 없는 까닭은?","gr":2,"lab":"sleep","control":"잠의 단계 예","examples":["얕은 잠 → 쉽게 깨기도 해","깊은 잠 → 깨기 어려워","렘수면 → 눈이 빠르게 움직여"]},"space":{"id":"space","name":"지구와 우주","k":5,"group":true,"ask":"지구에 빛을 보내는 가장 가까운 별은?","desc":"태양은 스스로 빛을 내는 별이고 달은 햇빛을 반사해.","formula":"태양은 스스로 빛을 내는 별이고 달은 햇빛을 반사해.","why":"빛이 10년 걸려 도착했다면 우리가 보는 건 10년 전 모습이야.","deep":"먼 별을 보면 옛 모습을 보는 까닭은?","gr":-1,"lab":"space","children":["day","season","moon","solar","star","cloud","cycle","rock","quake"]},"day":{"id":"day","name":"낮과 밤","k":5,"group":false,"ask":"낮과 밤이 번갈아 오는 주된 까닭은?","desc":"지구가 스스로 돌면서 우리 동네가 해를 향하기도 하고 반대편을 향하기도 해.","formula":"지구가 스스로 돌면서 우리 동네가 해를 향하기도 하고 반대편을 향하기도 해.","why":"지구가 동쪽으로 돌아서 하늘은 반대쪽으로 움직이는 것처럼 보여. 해는 맨눈으로 보지 마.","deep":"해가 동쪽에서 떠서 서쪽으로 가는 듯 보이는 까닭은?","gr":1,"lab":"day","control":"적도 마을의 위치","examples":["햇빛 쪽 진입 → 아침","해를 향함 → 한낮","반대편 중심 → 한밤"]},"season":{"id":"season","name":"계절","k":5,"group":false,"ask":"한국과 호주의 반대 계절을 만드는 중요한 조건은?","desc":"지구가 기울어진 채 해 둘레를 돌면 두 반구가 햇빛을 받는 방식이 달라져.","formula":"지구가 기울어진 채 해 둘레를 돌면 두 반구가 햇빛을 받는 방식이 달라져.","why":"해가 높으면 빛이 좁은 면에 모여. 여름 더위의 주된 까닭은 해까지의 거리가 아니야.","deep":"한국 여름에 땅이 하루 동안 햇빛 에너지를 더 받기 쉬운 까닭은?","gr":1,"lab":"season","control":"한국의 계절","examples":["겨울 → 낮이 짧아","봄철 춘분 → 낮과 밤이 비슷해","여름 → 낮이 길어"]},"moon":{"id":"moon","name":"달의 모양","k":5,"group":false,"ask":"달의 밝은 부분은 무엇을 받아 빛날까?","desc":"달이 지구 둘레를 돌면 햇빛을 받는 절반 중 우리가 보는 몫이 달라져.","formula":"달이 지구 둘레를 돌면 햇빛을 받는 절반 중 우리가 보는 몫이 달라져.","why":"지구 그림자가 달을 가리는 건 월식이야. 보통 달의 모양 변화와 달라.","deep":"평소 반달이 되는 까닭은?","gr":0,"lab":"moon","control":"공전 위치","examples":["삭","상현","보름"]},"solar":{"id":"solar","name":"태양계","k":5,"group":false,"ask":"태양에 가장 가까운 행성은?","desc":"태양 가까이부터 수성, 금성, 지구, 화성이야. 그 바깥에 목성, 토성, 천왕성, 해왕성이 있어.","formula":"태양 가까이부터 수성, 금성, 지구, 화성이야","why":"행성은 앞으로 나아가면서 태양 쪽으로 계속 가속돼 궤도가 휘어져.","deep":"행성이 곧게 날아가지 않고 궤도를 따라가는 까닭은?","gr":0,"lab":"solar","control":"행성의 공전 주기","examples":["수성 → 약 88일","지구 → 약 365일","화성 → 약 687일"]},"star":{"id":"star","name":"별과 은하","k":5,"group":false,"ask":"수많은 별과 가스 등이 중력으로 묶인 큰 무리는?","desc":"태양계는 우리은하에 속해. 은하 안쪽에서 납작한 원반 방향을 보면 많은 별빛이 겹쳐 보여.","formula":"태양계는 우리은하에 속해","why":"거리가 두 배면 빛이 퍼지는 구의 표면이 네 배가 되어 같은 면적이 받는 양은 ¼이 돼.","deep":"같은 밝기로 빛을 내는 별이 두 배 멀면 받는 빛의 세기는? 먼지를 무시해.","gr":2,"lab":"star","control":"같은 별까지의 거리","examples":["1배 → 밝기 1배","2배 → ¼배","3배 → ⅑배"]},"cloud":{"id":"cloud","name":"날씨와 구름","k":5,"group":false,"ask":"구름에서 눈에 보이는 건?","desc":"공기가 충분히 식으면 눈에 안 보이는 수증기가 물방울로 맺히기도 해.","formula":"공기가 충분히 식으면 눈에 안 보이는 수증기가 물방울로 맺히기도 해.","why":"주변에서 열을 거의 받지 않고 부풀면 주변을 밀며 에너지를 써서 온도가 내려가.","deep":"공기가 올라가며 식기 쉬운 까닭은?","gr":1,"lab":"cloud","control":"이슬점이 10℃인 공기를 같은 기압에서 식히기","examples":["20℃ → 아직 안 맺혀","10℃ → 포화","더 식힘 → 물방울이 맺혀"]},"cycle":{"id":"cycle","name":"물의 순환","k":5,"group":false,"ask":"수증기가 액체로 돌아오는 일은?","desc":"물은 증발과 응결, 비나 눈으로 내리는 과정을 거치며 여러 곳을 돌아다녀.","formula":"물은 증발과 응결, 비나 눈으로 내리는 과정을 거치며 여러 곳을 돌아다녀.","why":"땅에 스민 물은 틈을 따라 천천히 이동해 강으로 흘러들기도 해.","deep":"비가 그친 뒤에도 강으로 물을 보내는 길은?","gr":2,"lab":"cycle","control":"물 한 방울의 여행","examples":["바다 → 증발해","하늘 → 구름방울이 돼","육지 → 비로 내려 스며들어"]},"rock":{"id":"rock","name":"암석과 화석","k":5,"group":false,"ask":"옛 생물의 몸이나 흔적이 남은 것은?","desc":"퇴적물이 쌓여 굳은 퇴적암에는 옛 생물의 흔적이 남을 수 있어.","formula":"퇴적물이 쌓여 굳은 퇴적암에는 옛 생물의 흔적이 남을 수 있어.","why":"먼저 쌓인 층 위에 새 퇴적물이 차례로 덮여.","deep":"뒤집히거나 흐트러지지 않고 쌓인 지층에서 아래쪽이 더 오래된 까닭은?","gr":0,"lab":"rock","control":"흐트러지지 않은 세 층","examples":["아래 → 가장 오래돼","가운데 → 두 번째","위 → 가장 최근이야"]},"quake":{"id":"quake","name":"지진과 화산","k":5,"group":false,"ask":"땅이 갑자기 흔들리는 현상은?","desc":"암석이 힘을 받아 변형되다가 단층을 따라 갑자기 미끄러지면 지진파가 퍼져.","formula":"암석이 힘을 받아 변형되다가 단층을 따라 갑자기 미끄러지면 지진파가 퍼져.","why":"땅속에서는 마그마, 땅 위로 흘러나오면 용암이라고 불러.","deep":"땅속에서 암석이 녹아 생긴 마그마가 지표로 흘러나오면 뭐라고 부를까?","gr":0,"lab":"quake","control":"화산 모형 속 위치와 시간","examples":["땅속 → 마그마","지표로 분출 → 용암","식어 굳음 → 화성암"]}},bank={"motion":{"story":"운동장에서 공을 차고 다시 발로 멈췄어.","qs":[{"q":"발로 찬 공의 움직임을 바꾼 건?","answers":["힘","색","냄새"],"hint":"발이 닿는 순간을 떠올려.","why":"밀거나 당기는 힘이 움직임을 바꿀 수 있어."},{"q":"공이 방향만 바꿔도 필요한 건?","answers":["힘의 합이 0이 아니어야 해","질량이 사라짐","속력이 꼭 커짐"],"hint":"방향도 움직임의 일부야.","why":"속력이 같아도 방향이 바뀌면 속도가 변한 거야. 그러려면 힘의 합이 0이 아니어야 해."}]},"force":{"story":"찰흙에 손가락 자국이 났어.","qs":[{"q":"힘으로 찰흙의 무엇을 바꿀 수 있을까?","answers":["모양","재료의 종류만","어제의 날씨"],"hint":"자국을 살펴봐.","why":"힘을 주면 물체가 찌그러질 수도 있어."},{"q":"오른쪽 5 N과 왼쪽 3 N을 함께 주면?","answers":["오른쪽 2 N","왼쪽 2 N","오른쪽 8 N"],"hint":"반대쪽 힘끼리 지워 봐.","why":"N은 힘의 단위 뉴턴이야. 반대 방향이면 큰 힘 쪽으로 차이만큼 남아."}]},"gravity":{"story":"같은 속력으로 위로 뛰어도 달에서는 오래 떠 있을 수 있어.","qs":[{"q":"달에서도 다시 내려오는 까닭은?","answers":["달의 중력","달의 바람","지구의 구름"],"hint":"달도 물체를 당겨.","why":"질량이 있는 물체끼리는 서로 당겨. 달 표면의 중력은 지구보다 약해."},{"q":"공기 없는 곳에서 무거운 공과 가벼운 공을 같은 높이에서 동시에 놓으면?","answers":["함께 도착해","무거운 공이 먼저야","가벼운 공이 먼저야"],"hint":"공기 저항이 없어.","why":"같은 곳에서 중력만 받으면 작은 물체들의 낙하 가속도는 질량과 관계없이 같아."}]},"friction":{"story":"썰매가 눈밭 끝의 거친 바닥에서 금방 멈췄어.","qs":[{"q":"미끄러짐을 방해한 힘은?","answers":["마찰력","자기력","부력"],"hint":"두 면이 스쳐.","why":"맞닿은 면 사이의 마찰력은 서로 미끄러지는 걸 방해해."},{"q":"걸을 때 발이 땅을 뒤로 밀면 땅이 발에 주는 마찰력은?","answers":["앞쪽","뒤쪽","위쪽만"],"hint":"발이 뒤로 밀리지 않아.","why":"땅이 발을 앞으로 밀어 줘서 앞으로 나아갈 수 있어."}]},"speed":{"story":"두 기차가 같은 시간 동안 달렸어.","qs":[{"q":"같은 시간 동안 달린 두 기차 중 어느 쪽의 평균 속력이 더 클까?","answers":["더 멀리 간 쪽","덜 간 쪽","더 긴 기차"],"hint":"지나간 거리를 봐.","why":"평균 속력은 간 거리를 걸린 시간으로 나눈 값이야."},{"q":"60 m를 10초에 가고 10초 쉬면 전체 평균 속력은?","answers":["초속 3 m","초속 6 m","초속 10 m"],"hint":"쉰 시간도 넣어 봐.","why":"20초 동안 60 m를 갔으니 1초에 평균 3 m야."}]},"inertia":{"story":"버스가 멈추자 몸이 앞으로 기울었어.","qs":[{"q":"버스가 멈출 때 몸이 유지하려던 건?","answers":["앞으로 가던 움직임","뒤로 가는 움직임","버스의 색"],"hint":"멈추기 직전을 생각해.","why":"물체가 원래의 운동 상태를 유지하려는 성질을 관성이라고 해."},{"q":"움직이던 우주선에 작용하는 힘의 합이 계속 0이면?","answers":["곧게 같은 속력으로 가","곧 멈춰","원을 그려"],"hint":"방향을 바꿀 힘도 없어.","why":"속력이나 방향을 바꾸려면 힘들이 균형을 깨야 해."}]},"reaction":{"story":"풍선에서 공기가 뒤로 나가자 풍선이 날아갔어.","qs":[{"q":"풍선이 공기를 뒤로 밀면 공기는 풍선을 어디로 밀까?","answers":["앞으로","뒤로","어느 쪽도 아냐"],"hint":"서로 미는 방향을 봐.","why":"서로 주고받는 두 힘은 크기가 같고 방향이 반대야."},{"q":"작용과 반작용이 풍선에서 서로 지워지지 않는 까닭은?","answers":["받는 물체가 달라","크기가 달라","시간이 달라"],"hint":"하나는 공기가 받아.","why":"공기와 풍선에 각각 작용해. 한 물체가 받는 힘끼리만 합쳐야 해."}]},"lever":{"story":"시소 한쪽에 더 무거운 친구가 앉았어.","qs":[{"q":"시소에서 더 무거운 쪽이 아래로 기울었어. 그쪽 친구가 어디로 가면 균형에 도움이 될까?","answers":["받침점 가까이","더 바깥쪽","제자리 그대로"],"hint":"가까울수록 덜 돌아.","why":"수평 막대를 아래로 누르면 받침점에서 멀수록 돌리는 효과가 커져."},{"q":"가벼운 막대에 받침점 왼쪽 세 칸 거리에 2 N짜리 추가 있어. 수평을 맞추려면 오른쪽 3 N짜리 추는 몇 칸 떨어뜨릴까?","answers":["두 칸","세 칸","한 칸"],"hint":"힘과 거리의 곱을 맞춰.","why":"양쪽 모두 6 N·칸이 되면 회전 효과가 균형을 이뤄. 막대 무게는 뺐어."}]},"float":{"story":"찰흙으로 속이 빈 배를 빚었어.","qs":[{"q":"물을 밀어내면 위로 받는 힘은?","answers":["부력","마찰력","중력"],"hint":"물이 받쳐 줘.","why":"밀어낸 물의 무게만큼 위로 부력을 받아."},{"q":"물이 안 들어오는 빈 배가 잘 뜨는 까닭은?","answers":["전체 평균 밀도가 낮아져","중력이 없어져","찰흙 질량이 늘어"],"hint":"빈 곳까지 크기에 넣어.","why":"같은 질량이라도 차지하는 부피가 커지면 평균 밀도가 낮아져."}]},"energy":{"story":"언덕 위에서 멈춘 장난감 차가 굴러 내려왔어.","qs":[{"q":"멈췄던 차가 언덕을 굴러 내려가며 커진 에너지는?","answers":["운동 에너지","중력 위치 에너지","핵에너지"],"hint":"속력이 커졌어.","why":"높은 곳에서 가진 위치 에너지가 운동 에너지로 바뀔 수 있어."},{"q":"마찰로 차가 멈췄을 때 에너지는?","answers":["열 등으로 바뀌어","전부 사라져","전부 질량이 돼"],"hint":"바퀴와 길도 생각해.","why":"주변까지 함께 보면 에너지의 모습이 달라져도 전체 양은 보존돼."}]},"waves":{"story":"번개가 번쩍인 뒤 천둥이 들렸어. 콘센트는 만지지 않기!","qs":[{"q":"공기에서 더 빨리 오는 건?","answers":["빛","소리","둘이 같아"],"hint":"먼저 느낀 걸 떠올려.","why":"공기에서 빛은 소리보다 훨씬 빨라."},{"q":"우주 공간처럼 진공에서도 건너오는 건?","answers":["빛만","소리만","둘 다"],"hint":"소리는 떨림을 전할 물질이 필요해.","why":"빛은 전자기파라서 진공에서도 나아가."}]},"shadow":{"story":"인형 뒤 벽에 토끼 귀가 나타났어.","qs":[{"q":"벽에 인형 그림자가 생긴 까닭은?","answers":["인형이 빛을 막아서","벽이 빛을 만들어서","인형이 투명해서"],"hint":"빛이 못 간 곳을 찾아.","why":"한결같은 공기 속에서 빛은 곧게 나아가. 빛이 덜 닿는 곳은 어두워."},{"q":"작은 광원과 벽은 그대로야. 인형을 광원 가까이 옮기면 벽 그림자는?","answers":["커져","작아져","그대로야"],"hint":"빛은 광원에서 퍼져.","why":"가까이서 막으면 더 넓은 방향의 빛이 가려져."}]},"mirror":{"story":"거울을 살짝 돌리자 벽의 빛점이 휙 움직였어.","qs":[{"q":"빛이 거울에서 되돌아 나오는 현상은?","answers":["반사","증발","연소"],"hint":"공이 튀듯 돌아와.","why":"거울에 수직인 기준선 양쪽으로 들어오는 각과 나가는 각이 같아."},{"q":"들어오는 빛은 그대로 두고 그림 속 거울을 5° 돌리면 반사 방향은 얼마나 바뀔까?","answers":["10°","5°","0°"],"hint":"기준선도 돌아가.","why":"기준선이 5° 돌고 그 선에 대칭인 빛의 방향은 두 배인 10° 돌아."}]},"lens":{"story":"물컵 속 빨대가 꺾여 보여.","qs":[{"q":"빛이 두 물질 사이에서 꺾이는 현상은?","answers":["굴절","진동","응결"],"hint":"물과 공기의 경계를 봐.","why":"빛이 비스듬히 다른 물질로 들어갈 때 속력이 달라지면 방향도 바뀌어."},{"q":"공기 중 볼록 유리 렌즈에 중심축과 나란한 빛을 비추면?","answers":["한곳 근처에 모여","모두 뒤로 가","모두 멈춰"],"hint":"가운데가 두꺼워.","why":"굽은 면에서 빛이 굴절해서 초점 근처로 모여."}]},"color":{"story":"흰 조명 아래 사과가 빨갛게 보여.","qs":[{"q":"흰 조명 아래 빨간 사과에서 눈으로 많이 오는 빛은?","answers":["빨간빛","초록빛만","파란빛만"],"hint":"표면이 돌려보내는 빛이야.","why":"물체가 반사한 빛이 눈에 들어와 색을 느껴."},{"q":"빨간빛만 반사하는 종이에 파란빛만 비추면?","answers":["아주 어두워","밝은 빨강","밝은 파랑"],"hint":"돌려보낼 빨간빛이 있을까?","why":"들어온 파란빛을 흡수하고 눈에 보내는 빛이 거의 없어."}]},"sound":{"story":"기타 줄을 퉁기니 줄이 흔들려.","qs":[{"q":"소리를 만드는 움직임은?","answers":["떨림","얼기","녹기"],"hint":"줄이 오가.","why":"물체가 떨리면 주변 공기도 떨리며 소리가 퍼져."},{"q":"같은 줄이 1초에 두 배 더 자주 떨리면 음은?","answers":["한 옥타브 높아져","한 옥타브 낮아져","높이가 그대로야"],"hint":"떨리는 횟수를 세어 봐.","why":"1초에 떨리는 횟수가 진동수야. 두 배가 되면 한 옥타브 올라가."}]},"wave":{"story":"연못에 물결이 지나가도 잎은 근처에서 출렁여.","qs":[{"q":"물결을 따라 멀리 전해지는 건?","answers":["에너지","연못 전체","바닥 전체"],"hint":"잎은 멀리 가지 않아.","why":"파동은 떨림이 퍼지며 에너지를 전하는 현상이야."},{"q":"파동의 속력이 일정할 때 진동수가 두 배가 되면 마루 사이는?","answers":["절반","두 배","네 배"],"hint":"같은 거리에 더 많이 들어가.","why":"이웃한 마루 사이 거리가 파장이야. 파장과 진동수를 곱하면 속력이 돼."}]},"circuit":{"story":"화면 속 손전등에 전지를 넣었어. 콘센트는 만지지 않기!","qs":[{"q":"손전등의 스위치를 닫으면 왜 불이 켜질까?","answers":["전류가 흐를 길이 이어져","전선이 사라져","전구가 자석이 돼"],"hint":"전지 양 끝을 따라가.","why":"전지에서 전구를 거쳐 돌아오는 길이 이어지면 전류가 흘러."},{"q":"같은 전구 두 개 중 하나를 빼도 나머지가 켜지는 연결은?","answers":["병렬","직렬","전지 없는 회로"],"hint":"다른 길이 있을까?","why":"병렬에는 가지마다 전류가 흐를 길이 있어. 직렬은 한 곳만 끊겨도 전체가 꺼져."}]},"magnet":{"story":"장난감 기차의 자석 두 개가 서로 밀렸어.","qs":[{"q":"서로 밀어내는 두 자석에서 마주 본 극은?","answers":["같은 극","서로 다른 극","극이 없어"],"hint":"N과 N을 떠올려.","why":"같은 극끼리는 밀고 다른 극끼리는 당겨."},{"q":"막대자석을 둘로 나눈 모형에서 각 조각의 극은?","answers":["둘 다 N과 S가 있어","각각 한 극만 있어","모두 없어져"],"hint":"조각도 작은 자석이야.","why":"조각 안에도 작은 자석처럼 행동하는 부분들이 나란히 정렬돼 있어."}]},"heat":{"story":"손에 닿은 금속이 나무보다 차갑게 느껴졌어.","qs":[{"q":"열이 저절로 이동하는 방향은?","answers":["따뜻한 쪽에서 찬 쪽","찬 쪽에서 따뜻한 쪽","언제나 아래로"],"hint":"차가운 물체에 손의 열을 빼앗겨.","why":"온도가 다른 두 물체가 닿으면 높은 쪽에서 낮은 쪽으로 열이 이동해."},{"q":"나무와 금속이 같은 온도이고 둘 다 손보다 차가워. 금속이 더 차갑게 느껴지는 까닭은?","answers":["열을 더 빨리 전해","냉기를 만들어","온도가 무조건 더 낮아"],"hint":"열이 옮겨 가는 빠르기를 봐.","why":"금속은 나무보다 열을 잘 전해서 손에서 열이 빨리 빠져나가."}]},"matter":{"story":"비눗방울 안에도 무언가 들어 있어.","qs":[{"q":"비눗방울 안에서 자리를 차지하는 건?","answers":["공기","그림자","소리"],"hint":"눈에 안 보여도 풍선을 채워.","why":"공기도 질량이 있고 공간을 차지하는 물질이야."},{"q":"닫힌 병 속 얼음이 녹으면 병 전체 질량은?","answers":["같아","커져","작아져"],"hint":"밖으로 나간 게 있을까?","why":"모습이 바뀌어도 병 안팎으로 물질이 드나들지 않았어."}]},"phase":{"story":"그릇을 바꾸자 물 모양도 바뀌었어.","qs":[{"q":"그릇 모양을 따르며 부피가 거의 그대로인 상태는?","answers":["액체","고체","기체"],"hint":"컵을 반만 채울 수 있어.","why":"액체 알갱이는 가까이 있으면서 자리를 바꿀 수 있어."},{"q":"기체를 쉽게 압축할 수 있는 까닭은?","answers":["알갱이 사이가 멀어","알갱이가 없어","알갱이가 사라져"],"hint":"빈 곳을 찾아봐.","why":"기체는 알갱이 사이에 빈 공간이 많아서 간격을 좁히기 쉬워."}]},"water":{"story":"맑은 날 웅덩이가 조금씩 작아졌어.","qs":[{"q":"끓지 않아도 표면에서 물이 날아가는 현상은?","answers":["증발","얼기","응결"],"hint":"수증기가 되어 떠나.","why":"물은 표면에서 증발하고, 끓을 때는 속에서도 수증기 방울이 생겨."},{"q":"보통 기압에서 순수한 물이 끓는 동안 열을 더 받으면?","answers":["수증기가 더 생겨","곧바로 얼어","온도만 계속 올라"],"hint":"액체가 기체로 바뀌고 있어.","why":"끓는 동안 열이 상태를 바꾸는 데 쓰여 온도는 약 100℃로 유지돼."}]},"dissolve":{"story":"물에 넣은 소금이 안 보여.","qs":[{"q":"물에 녹아 보이지 않는 소금은 어디 갔을까?","answers":["작은 입자로 물에 퍼졌어","사라졌어","물로 변했어"],"hint":"소금물에도 소금이 있어.","why":"물질이 다른 물질 속에 고르게 퍼져 섞이는 걸 용해라고 해."},{"q":"같은 온도의 물에 소금이 더 녹지 않을 때 물을 더 부으면?","answers":["더 녹을 수 있어","무조건 모두 굳어","소금이 새로 생겨"],"hint":"물의 양을 늘렸어.","why":"같은 온도에서는 물이 많을수록 녹일 수 있는 소금의 양도 많아져."}]},"sort":{"story":"모래와 자갈이 한 통에 섞였어.","qs":[{"q":"크기 차이로 나누는 도구는?","answers":["체","온도계","나침반"],"hint":"작은 구멍이 많아.","why":"구멍보다 작은 알갱이만 통과하는 성질을 써."},{"q":"보통 거름종이로 소금물에서 소금을 못 거르는 까닭은?","answers":["녹은 입자가 구멍보다 작아","소금이 모두 기체야","종이가 자석이야"],"hint":"물과 같이 지나가.","why":"물에 녹은 나트륨 이온과 염화 이온은 거름종이 틈을 지나가."}]},"acid":{"story":"화면 속 용액마다 지시약 색이 달라.","qs":[{"q":"산성에 따라 색이 달라지는 물질은?","answers":["지시약","자갈","철사"],"hint":"색으로 알려 줘.","why":"지시약은 색 변화로 산성이나 염기성을 알려 줘."},{"q":"25℃에서 pH 3과 pH 5 중 산성이 더 강한 용액은?","answers":["pH 3","pH 5","같아"],"hint":"중성은 이때 pH 7이야.","why":"pH가 작을수록 산성이 강해. 두 눈금 차이면 수소 이온의 활동도는 100배 차이야."}]},"burn":{"story":"화면 속 촛불에 유리 덮개를 씌우니 곧 꺼졌어.","qs":[{"q":"촛불을 유리 덮개로 덮자 곧 꺼졌어. 무엇이 부족해졌을까?","answers":["산소","유리","그림자"],"hint":"공기가 새로 못 들어와.","why":"보통의 촛불은 연료와 산소가 반응하면서 빛과 열을 내."},{"q":"초가 타며 작아져도 닫힌 장치 전체 질량은 왜 같을까?","answers":["생긴 기체도 안에 있어","초가 없어져서","산소는 질량이 없어서"],"hint":"기체까지 세어 봐.","why":"초의 성분과 산소가 만나 이산화 탄소와 물 등이 돼. 원자들은 그대로 남아."}]},"atom":{"story":"연필심 속 흑연을 아주 크게 들여다본다고 상상해 봐.","qs":[{"q":"흑연을 이루는 작은 기본 단위는?","answers":["탄소 원자","모래알","세포"],"hint":"다이아몬드도 같은 원소야.","why":"원자는 가운데 원자핵과 그 주위의 전자로 이루어져."},{"q":"양성자 6개와 전자 7개를 가진 입자의 전하는?","answers":["음전하","양전하","중성"],"hint":"전자는 음, 양성자는 양이야.","why":"음전하가 하나 더 많아서 전체 전하는 전자 하나의 전하와 같아."}]},"molecule":{"story":"물방울 하나에도 물 분자가 아주 많아.","qs":[{"q":"물 분자 하나에 든 원자는?","answers":["수소 둘과 산소 하나","산소 둘만","수소 하나만"],"hint":"H₂O에서 작은 2를 봐.","why":"분자는 원자들이 결합해 한 덩어리처럼 행동하는 입자야."},{"q":"물 분자 셋에 든 산소 원자는 몇 개일까?","answers":["3개","6개","9개"],"hint":"분자마다 산소는 하나야.","why":"물 분자 셋에는 수소 원자 6개와 산소 원자 3개가 있어."}]},"element":{"story":"원소마다 번호가 적힌 표를 펼쳤어.","qs":[{"q":"원소의 종류를 정하는 건?","answers":["양성자 수","온도","알갱이의 속력"],"hint":"원자핵 속을 봐.","why":"양성자 수가 원자 번호야. 주기율표는 이 번호 순서로 원소를 늘어놓은 표야."},{"q":"양성자는 같고 중성자 수만 다르면?","answers":["같은 원소의 동위 원소","다른 원소","무조건 전하가 달라"],"hint":"중성자는 전하가 없어.","why":"원자 번호는 같고 양성자와 중성자를 합한 질량수가 달라."}]},"life":{"story":"숲에서 나무와 새와 버섯을 만났어.","qs":[{"q":"나무와 새와 버섯 모두의 몸을 이루는 단위는?","answers":["세포","깃털","뿌리"],"hint":"아주 작아서 확대해야 보여.","why":"모양은 달라도 모두 세포로 이루어져 있어."},{"q":"죽은 잎의 물질이 다시 식물에 쓰이도록 돕는 생물은?","answers":["분해하는 균류","잎을 가리는 새","꽃가루를 옮기는 벌만"],"hint":"낙엽이 흙에서 변해.","why":"분해자가 유기물을 분해하면 식물이 흡수할 수 있는 무기물이 돌아와."}]},"cell":{"story":"양파 껍질 확대 그림에 작은 방들이 보여.","qs":[{"q":"양파 표피를 확대하면 보이는 작은 방 하나하나의 이름은?","answers":["세포","잎","씨앗"],"hint":"생물의 작은 단위야.","why":"세포는 생명 활동의 기본 단위야. 세포막은 안팎으로 오가는 물질을 조절해."},{"q":"양파 표피 세포와 사람 뺨 안쪽 세포 중 세포벽이 있는 건?","answers":["양파만","사람만","둘 다"],"hint":"식물의 단단한 바깥 테두리야.","why":"식물 세포에는 세포막 밖에 모양을 지탱하는 세포벽이 있어."}]},"plant":{"story":"창가의 잎이 빛을 받아 양분을 만들어.","qs":[{"q":"광합성에 쓸 에너지는 어디서 올까?","answers":["빛","흙의 색","바람 소리"],"hint":"잎이 빛을 받아.","why":"잎 속 엽록체는 빛에너지를 써서 물과 이산화 탄소로 당을 만들고 산소를 내보내."},{"q":"광합성으로 만든 당 속 탄소는 어디서 왔을까?","answers":["이산화 탄소","물","산소 기체"],"hint":"탄소가 든 재료를 골라.","why":"잎의 작은 구멍인 기공으로 들어온 이산화 탄소의 탄소가 당에 들어가."}]},"seed":{"story":"강낭콩이 물을 머금고 껍질을 벌렸어.","qs":[{"q":"강낭콩이 싹틀 때 보통 먼저 삐죽 나오는 건?","answers":["어린 뿌리","꽃","열매"],"hint":"물을 빨아들일 부분이야.","why":"강낭콩은 싹이 터서 자라고 꽃을 피운 뒤 열매 속에 새 씨앗을 만들어."},{"q":"잎이 펼쳐지기 전 강낭콩은 어디서 양분을 얻을까?","answers":["떡잎에 저장한 양분","흙 속 설탕만","달빛"],"hint":"씨앗 속 도시락을 찾아.","why":"떡잎에 저장한 양분이 어린 식물이 자라는 데 쓰여."}]},"animal":{"story":"고래가 물 밖으로 올라와 숨을 쉬었어.","qs":[{"q":"새끼에게 젖을 먹이는 고래는?","answers":["포유류","어류","곤충류"],"hint":"사는 곳보다 몸의 특징을 봐.","why":"포유류는 새끼에게 젖을 먹여. 물에 사는 포유류도 있어."},{"q":"박쥐와 참새를 날개만 보고 같은 무리로 나누기 어려운 까닭은?","answers":["서로 다른 무리도 날 수 있어","참새는 못 날아","박쥐는 새야"],"hint":"깃털과 젖을 비교해.","why":"참새는 깃털이 있는 새이고 박쥐는 젖을 먹이는 포유류야."}]},"food":{"story":"풀밭에서 토끼와 쥐가 같은 풀을 먹어.","qs":[{"q":"여러 먹이 사슬이 얽힌 모습은?","answers":["먹이 그물","한살이","허물벗기"],"hint":"먹는 길이 여러 갈래야.","why":"먹이 그물에서 화살표는 보통 먹이에서 먹는 생물로 에너지가 가는 길을 나타내."},{"q":"다른 조건이 같고 토끼만 늘면 처음에 풀은 어떻게 될까?","answers":["줄기 쉬워","꼭 늘어","절대 안 변해"],"hint":"풀을 먹는 입이 늘었어.","why":"뜯기는 풀이 많아져. 실제로는 풀의 성장과 날씨도 영향을 줘."}]},"evolution":{"story":"처음부터 색이 다른 딱정벌레들이 어두운 땅에 살아.","qs":[{"q":"어두운 땅에서 새 눈에 덜 띄기 쉬운 색은?","answers":["땅과 닮은 색","아주 밝은 흰색","땅과 대비되는 색"],"hint":"숨은그림찾기를 떠올려.","why":"환경에서 살아남고 자손을 남기는 데 유리한 특징을 적응의 예로 볼 수 있어."},{"q":"유전되는 어두운 색이 여러 세대 뒤 흔해진 까닭이 될 수 있는 건?","answers":["어두운 벌레가 자손을 더 남겼어","모두 노력해 색을 바꿨어","필요하면 바로 유전자가 바뀌어"],"hint":"처음부터 차이가 있었어.","why":"한 마리가 노력해서 색을 바꾼 게 아니야. 유리한 특징을 물려받은 벌레들이 자손을 더 남겨 그 특징이 흔해지는 걸 자연 선택이라고 해."}]},"dna":{"story":"같은 종류의 꽃도 무늬가 조금씩 달라.","qs":[{"q":"세포에 유전 정보를 담는 물질은?","answers":["DNA","물만","산소만"],"hint":"꼬인 사다리 모양이야.","why":"DNA의 작은 글자들이 놓인 순서에 유전 정보가 담겨 있어."},{"q":"같은 유전 정보를 가진 식물도 키가 다를 수 있는 까닭은?","answers":["자라는 환경도 달라","빛이 키와 무관해","키는 DNA로만 정해져"],"hint":"물과 빛을 생각해.","why":"많은 특징은 유전 정보와 환경이 함께 영향을 줘서 나타나."}]},"microbe":{"story":"빵 반죽에 작은 기포가 생겼어.","qs":[{"q":"반죽을 부풀게 하는 미생물은?","answers":["효모","밀알","소금 결정"],"hint":"작은 균류야.","why":"효모는 세포 하나로 살아가는 균류야. 미생물 중에는 먹을 것을 만드는 데 쓰이는 것도 있어."},{"q":"효모가 당을 발효할 때 반죽을 부풀리는 기체는?","answers":["이산화 탄소","헬륨","수소"],"hint":"탄소가 든 기체야.","why":"효모가 당을 알코올 발효할 때 생긴 이산화 탄소가 반죽 안에 갇혀."}]},"habitat":{"story":"연못 옆 풀숲이 작은 동물의 집이 됐어.","qs":[{"q":"생물이 살아가는 곳은?","answers":["서식지","주기율표","별자리"],"hint":"먹이와 쉴 곳이 있어.","why":"서식지는 생물이 살아가는 데 필요한 조건을 제공해."},{"q":"한 연못에서 안 보이는 종을 바로 지구에서 멸종했다고 할 수 없는 까닭은?","answers":["다른 곳에 남았을 수 있어","종은 절대 안 사라져","계절은 늘 같아"],"hint":"지구 전체를 생각해.","why":"멸종은 그 종의 살아 있는 개체가 세상에 하나도 남지 않은 상태야."}]},"body":{"story":"달리자 숨도 빨라지고 심장도 빨리 뛰어.","qs":[{"q":"들이마신 공기에서 몸이 받아 쓰는 기체는?","answers":["산소","헬륨","네온"],"hint":"폐에서 피로 건너가.","why":"폐에서 받아들인 산소를 피가 온몸에 전해 줘."},{"q":"운동할 때 숨과 심장 박동이 함께 빨라지는 까닭은?","answers":["근육에 산소를 더 보내려고","피를 파랗게 하려고","뼈를 녹이려고"],"hint":"근육이 일을 많이 해.","why":"일하는 근육은 에너지를 더 많이 써. 산소를 더 공급하고 이산화 탄소도 더 내보내야 해."}]},"bone":{"story":"팔꿈치를 굽히니 팔 앞쪽이 볼록해져.","qs":[{"q":"뼈를 당겨 움직이는 건?","answers":["근육","머리카락","손톱"],"hint":"짧아지며 힘을 내.","why":"근육은 힘줄을 통해 뼈를 당겨 관절을 움직여."},{"q":"팔을 굽히고 펴는 근육이 따로 필요한 까닭은?","answers":["근육은 주로 당기는 힘을 내","뼈가 매번 늘어나","힘줄이 빛을 내"],"hint":"반대쪽으로도 당겨야 해.","why":"위팔 앞쪽 두갈래근은 주로 굽히고 뒤쪽 세갈래근은 펴는 일을 해."}]},"heart":{"story":"몸 그림의 혈관이 빨강과 파랑으로 그려져 있어.","qs":[{"q":"실제 사람의 피는 무슨 색일까?","answers":["붉은색","파란색","투명한 색"],"hint":"그림의 색은 길을 구별해.","why":"피는 산소가 적어도 짙은 붉은색이야. 심장이 피를 온몸으로 보내."},{"q":"폐동맥을 동맥이라고 하는 기준은?","answers":["심장에서 나가","산소가 꼭 많아","색이 파래"],"hint":"흐르는 방향을 봐.","why":"동맥은 심장에서 나가는 혈관이야. 폐동맥은 산소가 적은 피를 폐로 보내."}]},"breath":{"story":"풍선 같은 폐 아래에 가로막이 있어.","qs":[{"q":"숨을 들이쉴 때 가로막은 어디로 갈까?","answers":["아래로","위로","코로"],"hint":"가슴 안이 더 넓어져.","why":"가로막이 수축해 내려가면 가슴속 공간이 커지고 폐가 팽창해."},{"q":"폐가 커질 때 공기가 들어오는 까닭은?","answers":["폐 안 기압이 바깥보다 낮아져","안쪽 기압이 높아져","공기에 무게가 없어"],"hint":"기압이 높은 곳에서 낮은 곳으로 흘러.","why":"폐 안팎의 기압 차이로 공기가 들어오고 기압이 같아지면 흐름이 멎어."}]},"digest":{"story":"밥을 씹으면 잘게 부서지고 침과 섞여.","qs":[{"q":"음식을 흡수하기 쉽게 쪼개는 과정은?","answers":["소화","순환","청각"],"hint":"입에서 시작해.","why":"소화에는 이로 잘게 씹는 일과 효소가 큰 분자를 작게 나누는 일이 있어."},{"q":"작은창자 안쪽에 돌기가 많은 이점은?","answers":["흡수할 표면이 넓어져","음식을 못 만나","빛을 더 받아"],"hint":"수건의 올을 생각해.","why":"융털이라는 돌기가 양분과 닿는 면을 넓혀 흡수를 도와."}]},"brain":{"story":"공이 날아오는 걸 보고 손을 뻗었어.","qs":[{"q":"눈과 뇌 사이에 신호를 전하는 건?","answers":["신경","힘줄","손톱"],"hint":"몸속 연락망이야.","why":"신경은 감각 기관과 뇌, 척수, 근육 사이에 신호를 전해."},{"q":"무릎 반사가 빠른 까닭은?","answers":["척수에서 바로 운동 신호를 보낼 수 있어","신경이 필요 없어","뼈가 생각해"],"hint":"뇌의 판단을 기다릴까?","why":"일부 반사는 뇌에서 의식적으로 결정하기 전에 척수에서 반응이 시작돼."}]},"sense":{"story":"공연에서 조명이 보이고 북소리가 들려.","qs":[{"q":"귀의 고막을 흔드는 건?","answers":["공기의 떨림","빛의 색","냄새"],"hint":"소리는 파동이야.","why":"눈은 빛을, 귀는 소리의 떨림을 받아들여."},{"q":"망막과 달팽이관의 감각 세포가 하는 공통 일은?","answers":["자극을 전기 신호로 바꿔","빛을 만들어","뼈를 길게 해"],"hint":"뇌가 받을 수 있는 말로 바꿔.","why":"감각 세포가 빛이나 떨림에 반응하면 신경을 통해 정보가 뇌에 전달돼."}]},"skin":{"story":"손끝으로 옷감의 까슬한 결을 느꼈어.","qs":[{"q":"닿은 느낌을 받는 곳은?","answers":["피부","폐","위"],"hint":"손을 감싸고 있어.","why":"피부 속 감각 수용기는 압력이나 온도 변화 같은 자극을 받아."},{"q":"단맛은 혀끝에서만 느낀다는 맛 지도는 왜 틀릴까?","answers":["여러 부위에서 단맛을 느껴","코만 단맛을 느껴","혀는 맛을 못 느껴"],"hint":"맛봉오리가 여러 곳에 있어.","why":"맛마다 전용 구역이 따로 있지 않아. 맛봉오리가 있는 여러 곳에서 다양한 맛을 느껴."}]},"immune":{"story":"몸속 지킴이가 전에 만난 특징을 기억해.","qs":[{"q":"몸이 병원체를 알아보고 대응하는 능력은?","answers":["면역","굴절","소화만"],"hint":"몸을 지키는 일이야.","why":"면역계는 여러 세포와 물질이 함께 몸을 지키는 체계야."},{"q":"백신이 나중의 면역 반응을 돕는 원리는?","answers":["특정 특징을 미리 기억하게 해","모든 미생물을 없애","뼈가 대신 기억해"],"hint":"다시 만날 때를 생각해.","why":"백신으로 면역 기억이 생기면 같은 특징을 다시 만났을 때 더 빨리 대응할 수 있어."}]},"sleep":{"story":"하루 동안 배운 것을 잠자는 동안 뇌가 정리해.","qs":[{"q":"자는 동안에도 계속되는 일은?","answers":["뇌의 활동","운동장 달리기","눈으로 책 읽기"],"hint":"꿈도 떠올려 봐.","why":"잠은 몸의 회복과 배운 내용을 기억하는 데 도움을 줘."},{"q":"키가 자라는 데 잠만으로 모든 걸 설명할 수 없는 까닭은?","answers":["영양과 유전도 영향을 줘","자는 시간만큼 꼭 자라","낮에는 성장할 수 없어"],"hint":"여러 조건이 함께 작용해.","why":"성장 호르몬은 깊은 잠을 잘 때 많이 나오기도 하지만 성장에는 여러 요인이 관여해."}]},"space":{"story":"창밖 하늘이 낮에는 밝고 밤에는 어두워. 해는 맨눈으로 보지 마.","qs":[{"q":"지구에 빛을 보내는 가장 가까운 별은?","answers":["태양","달","화성"],"hint":"스스로 빛을 내.","why":"태양은 스스로 빛을 내는 별이고 달은 햇빛을 반사해."},{"q":"먼 별을 보면 옛 모습을 보는 까닭은?","answers":["빛이 오는 데 시간이 걸려","지구가 멈춰서","별에는 시간이 없어서"],"hint":"빛도 한순간에 오지는 않아.","why":"빛이 10년 걸려 도착했다면 우리가 보는 건 10년 전 모습이야."}]},"day":{"story":"우리 동네가 햇빛을 받다가 어두워졌어.","qs":[{"q":"낮과 밤이 번갈아 오는 주된 까닭은?","answers":["지구의 자전","달이 매일 해를 가려","태양이 매일 꺼져"],"hint":"지구본을 돌려 봐.","why":"지구가 스스로 돌면서 우리 동네가 해를 향하기도 하고 반대편을 향하기도 해."},{"q":"해가 동쪽에서 떠서 서쪽으로 가는 듯 보이는 까닭은?","answers":["지구가 서쪽에서 동쪽으로 돌아","해가 지구를 하루에 한 바퀴 돌아","달이 밀어"],"hint":"돌아가는 의자에서 창밖을 상상해.","why":"지구가 동쪽으로 돌아서 하늘은 반대쪽으로 움직이는 것처럼 보여. 해는 맨눈으로 보지 마."}]},"season":{"story":"한국이 여름일 때 호주는 겨울이야.","qs":[{"q":"한국과 호주의 반대 계절을 만드는 중요한 조건은?","answers":["기울어진 지구 자전축","지구와 해의 거리만","달의 모양"],"hint":"두 나라에서 해까지의 거리는 거의 같아.","why":"지구가 기울어진 채 해 둘레를 돌면 두 반구가 햇빛을 받는 방식이 달라져."},{"q":"한국 여름에 땅이 하루 동안 햇빛 에너지를 더 받기 쉬운 까닭은?","answers":["해가 높고 낮이 길어","해와 더 가까워져서만","밤이 길어"],"hint":"손전등 빛을 비스듬히 비춘 모습을 떠올려.","why":"해가 높으면 빛이 좁은 면에 모여. 여름 더위의 주된 까닭은 해까지의 거리가 아니야."}]},"moon":{"story":"며칠 전 가느다랗던 달이 둥글어졌어.","qs":[{"q":"달의 밝은 부분은 무엇을 받아 빛날까?","answers":["햇빛","가로등 불빛","지구 그림자"],"hint":"달은 빛을 반사해.","why":"달이 지구 둘레를 돌면 햇빛을 받는 절반 중 우리가 보는 몫이 달라져."},{"q":"평소 반달이 되는 까닭은?","answers":["밝은 면을 옆에서 봐","지구 그림자가 반을 가려","달이 반으로 줄어"],"hint":"옆에서 빛을 받는 공을 상상해.","why":"지구 그림자가 달을 가리는 건 월식이야. 보통 달의 모양 변화와 달라."}]},"solar":{"story":"여덟 행성이 태양 둘레를 돌고 있어.","qs":[{"q":"태양에 가장 가까운 행성은?","answers":["수성","지구","목성"],"hint":"수금지화를 떠올려.","why":"태양 가까이부터 수성, 금성, 지구, 화성이야. 그 바깥에 목성, 토성, 천왕성, 해왕성이 있어."},{"q":"행성이 곧게 날아가지 않고 궤도를 따라가는 까닭은?","answers":["태양의 중력이 방향을 바꿔","우주에 바닥이 있어","공기가 밀어"],"hint":"앞으로 가면서 안쪽으로 끌려.","why":"행성은 앞으로 나아가면서 태양 쪽으로 계속 가속돼 궤도가 휘어져."}]},"star":{"story":"밤하늘의 은하수는 흐릿한 빛의 띠 같아.","qs":[{"q":"수많은 별과 가스 등이 중력으로 묶인 큰 무리는?","answers":["은하","행성 하나","위성 하나"],"hint":"태양계도 그 안에 있어.","why":"태양계는 우리은하에 속해. 은하 안쪽에서 납작한 원반 방향을 보면 많은 별빛이 겹쳐 보여."},{"q":"같은 밝기로 빛을 내는 별이 두 배 멀면 받는 빛의 세기는? 먼지를 무시해.","answers":["¼배","½배","두 배"],"hint":"빛이 퍼지는 면을 떠올려.","why":"거리가 두 배면 빛이 퍼지는 구의 표면이 네 배가 되어 같은 면적이 받는 양은 ¼이 돼."}]},"cloud":{"story":"산 위로 올라간 공기가 식으며 구름이 생겼어.","qs":[{"q":"구름에서 눈에 보이는 건?","answers":["작은 물방울이나 얼음 알갱이","투명한 수증기만","산소만"],"hint":"입김과 닮았어.","why":"공기가 충분히 식으면 눈에 안 보이는 수증기가 물방울로 맺히기도 해."},{"q":"공기가 올라가며 식기 쉬운 까닭은?","answers":["바깥 기압이 낮아져 팽창해","태양에서 멀어져","산이 빛을 빨아들여"],"hint":"위쪽은 누르는 힘이 작아.","why":"주변에서 열을 거의 받지 않고 부풀면 주변을 밀며 에너지를 써서 온도가 내려가."}]},"cycle":{"story":"바다에서 떠난 물이 비가 되어 산에 내렸어.","qs":[{"q":"수증기가 액체로 돌아오는 일은?","answers":["응결","증발","융해"],"hint":"작은 방울이 돼.","why":"물은 증발과 응결, 비나 눈으로 내리는 과정을 거치며 여러 곳을 돌아다녀."},{"q":"비가 그친 뒤에도 강으로 물을 보내는 길은?","answers":["땅속 지하수의 흐름","우주에서 오는 강물","돌이 모두 녹은 물"],"hint":"흙에 스며든 물을 생각해.","why":"땅에 스민 물은 틈을 따라 천천히 이동해 강으로 흘러들기도 해."}]},"rock":{"story":"산에서 조개 모양이 찍힌 돌을 발견했어.","qs":[{"q":"옛 생물의 몸이나 흔적이 남은 것은?","answers":["화석","구름","별빛"],"hint":"발자국도 남아.","why":"퇴적물이 쌓여 굳은 퇴적암에는 옛 생물의 흔적이 남을 수 있어."},{"q":"뒤집히거나 흐트러지지 않고 쌓인 지층에서 아래쪽이 더 오래된 까닭은?","answers":["먼저 쌓였어","더 어두워","무조건 더 단단해"],"hint":"종이를 한 장씩 쌓아 봐.","why":"먼저 쌓인 층 위에 새 퇴적물이 차례로 덮여."}]},"quake":{"story":"지구의 겉부분은 여러 큰 판으로 나뉘어 조금씩 움직여.","qs":[{"q":"땅이 갑자기 흔들리는 현상은?","answers":["지진","일식","만조"],"hint":"땅속에서 떨림이 퍼져.","why":"암석이 힘을 받아 변형되다가 단층을 따라 갑자기 미끄러지면 지진파가 퍼져."},{"q":"땅속에서 암석이 녹아 생긴 마그마가 지표로 흘러나오면 뭐라고 부를까?","answers":["용암","화석","빙하"],"hint":"화산에서 흘러나와.","why":"땅속에서는 마그마, 땅 위로 흘러나오면 용암이라고 불러."}]}},parentIds=["motion","waves","matter","life","body","space"];
+const subject='과학',storageKey='lifecraft.science.v1'
+const art=[
+'M6 39h19M12 29h9M7 49h12M27 44a13 13 0 1 0 26 0a13 13 0 1 0-26 0M13 21Q31 1 54 16l-11 2M54 16l-5-10',
+'M24 46C24 37 13 35 13 22A19 19 0 0 1 51 22C51 35 40 37 40 46ZM24 52h16M28 58h8M34 12l-9 13h13l-8 13',
+'M21 6h22M25 6v18L8 51q-3 7 5 7h38q8 0 5-7L39 24V6M17 37q7-4 15 0t15 0M30 46h1M40 50h1M34 29h1',
+'M10 44Q-2 9 55 7Q61 61 19 51M7 59L43 22M24 42l1-16M32 34l13-1',
+'M32 56C-24 17 21-6 32 17C43-6 88 17 32 56ZM6 32h14l6-10 8 20 6-10h18',
+'M12 33a20 20 0 1 1 40 0a20 20 0 1 1-40 0M11 34C-18 61 63 34 60 20Q59 17 50 20M10 5v12M4 11h12'
+].map(d=>'<path d="'+d+'"/>')
+const grades=['초등 3~4학년','초등 5~6학년','자유 탐구'],gradeTitles=['관찰하고 나눠 보기','변화의 까닭 찾기','궁금한 만큼 더 깊이']
+const palette=[['#65e4c1','#008064'],['#ffd66c','#995800'],['#b2a4ff','#7348cb'],['#96e889','#367a21'],['#ff9db5','#bd3358'],['#77c6ff','#186bcb']]
+const fields=parentIds.map((id,k)=>[nodes[id].name,...palette[k]])
+const intros=parentIds.map(id=>[nodes[id].ask,nodes[id].desc])
+const focusId='gravity',symbolsById={},searchExample='중력, 달, 전구, DNA …'
+const aliases={circuit:'전구 전지 스위치 직렬 병렬',moon:'보름달 반달 월식',gravity:'낙하 점프',float:'밀도 부력',mirror:'빛 거울',phase:'얼음 수증기 온도',skin:'혀 맛',food:'먹이 사슬',water:'얼기 증발 끓기'}
+const routes=[['gravity','moon','solar','star'],['shadow','mirror','lens','sense'],['phase','water','cloud','cycle'],['plant','food','habitat','evolution'],['breath','heart','energy','heat']]
+const summaries=[
+'힘은 운동이나 모양을 바꿔|같은 출발 속력이라면 중력이 약할수록 높이 뛰어|마찰은 미끄러짐을 방해해|평균 속력 = 이동 거리 ÷ 걸린 시간|힘의 합이 0이면 속도가 그대로야|같은 크기, 반대 방향, 서로 다른 물체|돌리는 효과 = 힘 × 수직 거리|평균 밀도 = 질량 ÷ 부피|에너지는 모습이 바뀌어도 보존돼',
+'빛이 막힌 자리에는 그림자가 생겨|입사각 = 반사각|빛은 경계에서 꺾일 수 있어|눈에 들어온 빛에 따라 색이 달라져|같은 시간에 더 많이 떨리면 음이 높아져|파동의 속력 = 진동수 × 파장|전류는 이어진 길을 따라 흘러|같은 극은 밀고 다른 극은 당겨|열은 저절로 뜨거운 쪽에서 찬 쪽으로 가',
+'상태마다 알갱이의 움직임이 달라|얼기와 끓기, 증발 모두 상태 변화야|안 보여도 녹은 물질은 남아 있어|성질의 차이로 혼합물을 나눠|지시약의 색으로 용액을 구별해|연소는 열을 내는 화학 반응이야|원자 = 원자핵 + 전자|물 분자 하나는 H₂O|원자 번호 = 양성자 수',
+'세포는 생명의 기본 단위야|빛을 써서 양분을 만들어|씨앗에서 자라 새 씨앗을 맺어|공통된 특징으로 나눠 봐|한 생물의 변화가 이웃에게도 전해져|진화는 여러 세대에 걸친 집단의 변화야|DNA의 글자 순서에 정보가 있어|작은 생물도 큰 변화를 만들어|서식지를 지키면 생물도 보호할 수 있어',
+'근육이 뼈를 당겨 몸을 움직여|사람의 피는 늘 붉은 계열이야|기압 차이로 공기가 드나들어|음식을 작은 조각과 분자로 나눠|신경은 몸속 신호의 길이야|눈은 빛을, 귀는 떨림을 감지해|피부 여러 곳에서 자극을 느껴|면역계는 만난 특징을 기억할 수 있어|잠은 회복과 기억을 도와',
+'지구의 자전으로 낮과 밤이 바뀌어|기울어진 자전축과 공전이 계절을 만들어|밝은 면이 보이는 정도가 달라져|태양의 중력이 궤도를 휘게 해|우리은하 안에 태양계가 있어|물방울이나 얼음 알갱이가 모여 구름이 돼|물은 모습과 장소를 바꾸며 순환해|화석은 옛 생명의 단서야|지구 내부의 변화가 지표에도 나타나']
+parentIds.forEach((id,k)=>{
+ const n=nodes[id],side=k<3?1:-1,row=k%3
+ n.x=700-side*297;n.y=70+row*300
+ const featured=[[0,1,2,3],[2,1,4,6],[6,7,4,5],[0,1,4,7],[1,2,3,4],[0,1,2,3]][k]
+ n.children.forEach((cid,i)=>{
+  const c=nodes[cid],j=featured.indexOf(i)
+  if(j>=0){c.x=j===3?n.x+side*115:700-side*555;c.y=j===3?n.y-102:n.y+(j-1)*100}
+  c.formula=summaries[k].split('|')[i]
+  c.rels=[...new Set([...routes.filter(r=>r.includes(cid)).flat(),...n.children.slice(i+1),...n.children])].filter(x=>x!==cid).slice(0,3)
+  c.app='‘'+c.name+'’ 실험 앱을 만들어 줘. 조절할 항목은 ‘'+c.control+'’이야. '+c.examples.join(', ')+' 같은 결과를 그림으로 비교할 수 있게 해 줘.'
+  c.code='results = '+JSON.stringify(c.examples)+'\nfor result in results:\n    print(result)'
+ })
+})
+function codeText(){return nodes[chosen].code}
+function promptText(){return nodes[chosen].app+' 한글로 된 HTML 한 파일에 다시 시작 버튼과 모형의 한계도 넣어 줘.'}
+function help(){dialog('지도 사용법',`<div class="help"><h3>중력부터 만나 볼까?</h3><p>개념 찾기에서 중력을 열고 실험을 눌러 봐. 지도는 끌어서 옮기고 두 손가락으로 확대해.</p><p>궁금해를 누른 주제와 푼 문제는 내 지도에서 찾아봐. 틀리면 힌트를 보고 다시 해 봐.</p><h3>더 알아보기</h3><p>학년은 2022 개정 교육과정에서 만나는 시기의 예야.</p>
+<a href="https://www.moe.go.kr/">교육부 ↗</a><a href="https://www.science.go.kr/">국립중앙과학관 ↗</a><a href="https://www.kasi.re.kr/">한국천문연구원 ↗</a><a href="https://science.nasa.gov/">NASA Science ↗</a><a href="https://www.kma.go.kr/">기상청 ↗</a></div>`)}
+
+const symbols={
+graph:'<circle cx="5" cy="7" r="3"/><circle cx="19" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8 7l8-1M7 10l4 5M17 9l-4 6"/>',
+star:'<path d="m12 2 3 6.5 7 1-5 5 1.3 7-6.3-3.4-6.3 3.4L7 14.5l-5-5 7-1z"/>',
+layers:'<path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+search:'<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>',
+help:'<circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.4 2.7Q12 12.5 12 14M12 17v.2"/>',
+sun:'<circle cx="12" cy="12" r="4.6"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M20 4l-1.5 1.5m-13 13L4 20"/>',
+moon:'<path d="M20.8 14a9.3 9.3 0 0 1-10.6-11A9.4 9.4 0 1 0 21 14z"/>',
+plus:'<path d="M4 12h16M12 4v16"/>',minus:'<path d="M4 12h16"/>',
+fit:'<path d="M3 9V4h5M16 4h5v5M3 15v5h5M16 20h5v-5"/>',
+move:'<path d="M12 2v20M2 12h20M9 5l3-3 3 3m-6 14 3 3 3-3M5 9l-3 3 3 3m14-6 3 3-3 3"/>',
+close:'<path d="M5 5l14 14m-14 0L19 5"/>',arrow:'<path d="M3 12h17m-6-6 6 6-6 6"/>',back:'<path d="M21 12H4m6 6-6-6 6-6"/>',code:'<path d="m7 7-5 5 5 5m10 0 5-5-5-5M14 4l-4 16"/>',check:'<path d="m4 12 5 5L20 6"/>',play:'<path d="M6 3v18l14-9z"/>',reset:'<path d="M4 4v6h6M4 10a8.5 8.5 0 1 1 .5 6"/>',copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/>'}
+const icon=(n,s=21)=>'<svg class="ico" viewBox="0 0 24 24" width="'+s+'" height="'+s+'" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true">'+symbols[n]+'</svg>'
+const emblem=k=>'<svg viewBox="0 0 64 64" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">'+art[k]+'</svg>'
+function sky(){
+ const c=$('#sky'),w=c.parentElement.clientWidth,h=c.parentElement.clientHeight,ratio=Math.min(2,devicePixelRatio)
+ c.style.width=w+'px';c.style.height=h+'px';c.width=w*ratio;c.height=h*ratio
+ let g=c.getContext('2d');g.scale(ratio,ratio)
+ let seed=2026;const rnd=()=>((seed=seed*16807%2147483647)/2147483647)
+ if(isLight){
+  g.fillStyle='#95a6c549';for(let x=w/2%25;x<w;x+=25)for(let y=10;y<h;y+=25){g.beginPath();g.arc(x,y,1,0,7);g.fill()}
+ }else{
+ for(let [x,y,r,col] of [[.5,.4,.55,'#23396e66'],[.12,.77,.33,'#38347255'],[.93,.23,.41,'#11445660'],[.7,.86,.33,'#382c7055']]){
+ let gr=g.createRadialGradient(x*w,y*h,0,x*w,y*h,w*r);gr.addColorStop(0,col);gr.addColorStop(1,'#10183800');g.fillStyle=gr;g.fillRect(0,0,w,h)
+ }
+ for(let i=0;i<w*h/1150;i++){let x=w*rnd(),y=h*rnd(),r=rnd()**4*1.25+.38;g.fillStyle='rgba(209,230,255,'+(rnd()*.56+.12)+')';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()
+ if(i%39===0){g.beginPath();g.moveTo(x-4,y);g.quadraticCurveTo(x,y-.3,x,y-5);g.quadraticCurveTo(x,y-.3,x+4,y);g.quadraticCurveTo(x,y+.3,x,y+5);g.quadraticCurveTo(x,y+.3,x-4,y);g.fill()}}
+ }
+}
+const orbit='<svg viewBox="0 0 236 236" fill="none" aria-hidden="true"><g transform="rotate(-28 118 118)"><ellipse cx="118" cy="118" rx="125" ry="40" stroke="var(--sub)" opacity=".44" stroke-width="1.6" stroke-dasharray="3 5"/><path d="M-7 118a125 40 0 0 0 250 0" stroke="var(--main)" opacity=".9" stroke-width="2"/><circle cx="215" cy="143.1" r="7" fill="var(--main)"/><circle cx="6" cy="136" r="5.5" fill="var(--gold)"/></g><circle cx="119" cy="118" r="101" stroke="var(--sub)" stroke-opacity=".23"/><path d="M101 64h34M106 72h24" stroke="currentColor" stroke-width="2" opacity=".38"/></svg>'
+
+
+
+
+let labState={}
+const labTips={
+ gravity:'공기 저항 없이 같은 속력으로 뛰어 봐. 표면 중력 가속도는 어림값이야 (m/s²).',
+ lever:'왼쪽 추는 2 N이야. 막대 무게를 빼고 수평에서 어느 쪽으로 기울지 살펴봐.',
+ float:'물의 밀도를 1 g/cm³로 잡았어. 무게 대신 질량을 g으로 바꿔 봐. 그림은 옆모습이야.',
+ circuit:'화면에서 전지와 전구를 연결하고 스위치를 닫아 봐. 콘센트는 만지지 않기!',
+ mirror:'왼쪽에서 빛이 와. 거울을 돌려 위쪽 동그라미를 맞혀 봐.',
+ phase:'보통 기압의 순수한 물이야. 알갱이 크기와 간격은 실제와 다른 모형이야.',
+ moon:'오른쪽에서 햇빛이 와. 왼쪽은 위에서 본 자리, 오른쪽은 북반구에서 본 달의 모형이야.',
+ food:'풀을 토끼와 쥐가 먹고, 여우는 둘 다 먹어. 다른 조건을 고정한 단순한 예상 모형이야.'
+}
+const controls={
+ gravity:[['출발 속력 (m/s)',1,5,4]],
+ lever:[['받침점',2,8,5],['오른쪽 추 위치',9,12,10],['오른쪽 힘 (N)',1,5,3]],
+ float:[['질량 (g)',10,200,60],['부피 (cm³)',20,200,100]],
+ mirror:[['거울 기울기 (°)',20,70,35]],
+ phase:[['온도 (℃)',-20,120,25]],
+ moon:[['삭부터 지난 공전 단계',0,7,3]],
+ food:[['토끼 (마리)',0,20,10]]
+}
+const programs={
+ gravity:'for g in [9.8, 1.6, 3.7]:\n    print(round(4**2 / (2*g), 2))',
+ lever:'left = 2 * 5\nright = 3 * (10 - 5)\nprint(left == right)',
+ float:'mass, volume = 60, 100\nprint(mass / volume < 1)',
+ circuit:'battery = lamp = switch = True\nprint(battery and lamp and switch)',
+ mirror:'angle = 45\nprint(2 * angle == 90)',
+ phase:'t = 25\nif t in (0, 100): print("상태 변화 경계")\nelif t < 0: print("얼음")\nelif t < 100: print("물")\nelse: print("수증기")',
+ moon:'from math import cos, pi\nfor i in range(8):\n    print(round((1-cos(i*pi/4))/2, 2))',
+ food:'rabbits = 10\nprint(40 - rabbits, 16 - rabbits//2, 2 + rabbits//4)'
+}
+for(const id in programs){
+ nodes[id].code=programs[id]
+ nodes[id].app='‘'+nodes[id].name+'’ 실험 앱을 만들어 줘. '+labTips[id]+' '+(controls[id]?.map(a=>a[0]).join(', ')||'전지, 전구, 스위치와 직렬·병렬 연결')+' 조작에 따라 그림을 바꿔 줘.'
+}
+function stop(){document.querySelectorAll('.lab svg').forEach(s=>s.pauseAnimations?.())}
+function sliders(n){return controls[n.id]||[[n.control,1,3,1]]}
+function initial(n){return {v:sliders(n).map(a=>a[3]),battery:false,lamp:false,closed:false,second:false,parallel:false}}
+function labMarkup(n){
+ if(n.id==='circuit')return '<div id="picture"></div><div class="parts">'+['전지 연결','전구 연결','스위치 닫기','병렬로 연결','둘째 전구 끼우기'].map((s,i)=>'<button onclick="togglePart('+i+')">'+s+'</button>').join('')+'</div>'
+ if(!controls[n.id])return '<div class="parts pick">'+n.examples.map((e,i)=>'<button onclick="labState.v[0]='+(i+1)+';updateLab()">'+esc(e.split(' → ')[0])+'</button>').join('')+'</div><div id="picture"></div>'
+ return '<div id="picture"></div>'+sliders(n).map(([label,min,max],i)=>`<label class="slider">${label} <b></b><input type="range" min="${min}" max="${max}" value="${labState.v[i]}" oninput="labState.v[${i}]=+this.value;updateLab()"></label>`).join('')+(n.id==='gravity'?'<button class="ghost" onclick="updateLab()">다시 뛰기</button>':'')
+}
+const parts=['battery','lamp','closed','parallel','second']
+function togglePart(i){let p=parts[i];labState[p]=!labState[p];updateLab()}
+function updateLab(){
+ const s=labState,[a,b,c]=s.v,n=nodes[chosen],still=matchMedia('(prefers-reduced-motion: reduce)').matches
+ $$('.slider b').forEach((el,i)=>el.textContent=s.v[i])
+ let pic='',answer=''
+ const ink='var(--ink)',accent='var(--c)',blue='#439cdd',gold='#ffb32d',dim='#253450'
+ const line=(x,y,u,v,col=ink,w=2)=>`<path d="M${x} ${y}L${u} ${v}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/>`
+ const dot=(x,y,r,fill,inside='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}">${inside}</circle>`
+ const label=(x,y,t)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="var(--ink)" font-size="13" font-weight="650">${t}</text>`
+ switch(chosen){
+ case 'gravity':
+  ;[9.8,1.6,3.7].forEach((g,i)=>{
+   const x=50+100*i,h=a*a/(2*g),y=111-h*12
+   const heights=Array.from({length:41},(_,j)=>111-12*h*j*(40-j)/400)
+   pic+=line(x-35,121,x+35,121,accent,4)+line(x-18,y,x+18,y,blue)+dot(x,still?y:111,9,gold,still?'':`<animate attributeName="cy" values="${heights.join(';')}" dur="${2*a/g}s" fill="freeze"/>`)+label(x,143,['지구','달','화성'][i]+' '+g)+label(x,162,h.toFixed(2)+' m')
+  })
+  answer='최고 높이는 출발 속력의 제곱을 중력 가속도의 두 배로 나누면 돼.'
+  break
+ case 'lever':{
+  const x=30+20*a,d=2*a-c*(b-a)
+  pic=`<path d="M${x} 86l-17 39h34Z" fill="${accent}"/><g transform="rotate(${Math.sign(d)*-9} ${x} 86)">`+line(30,86,270,86,ink,5)
+  for(let j=0;j<=12;j++)pic+=dot(30+20*j,86,2,gold)
+  pic+=dot(30,70,13,blue)+dot(30+b*20,80-c*4,4*c+3,gold)+'</g>'+label(75,150,'왼쪽 2 × '+a+' = '+2*a)+label(225,150,'오른쪽 '+c+' × '+(b-a)+' = '+c*(b-a))
+  answer=d===0?'수평이야! 두 힘의 회전 효과가 같아.':(d>0?'왼쪽':'오른쪽')+'이 내려가. 힘과 거리의 곱을 맞춰 봐.'
+  break}
+ case 'float':{
+  const density=a/b,w=16*Math.cbrt(b/20),y=density<1?72-w*(1-density):density===1?103-w/2:151-w
+  pic=`<rect x="15" y="72" width="270" height="80" rx="5" fill="${blue}" opacity=".32"/><rect x="${150-w/2}" y="${y}" width="${w}" height="${w}" rx="3" fill="${gold}"/>`+line(15,72,285,72,blue,2)+label(150,22,'평균 밀도 '+density.toFixed(3)+' g/cm³')
+  answer=density<1?'떠 있어! 부피의 약 '+(100*density).toFixed(1)+'%가 잠겨.':density===1?'물과 밀도가 같아. 물속에 가만히 머물 수 있어.':'물보다 밀도가 커서 바닥에 가라앉아.'
+  break}
+ case 'circuit':{
+  const p=s.parallel,powered=s.battery&&s.closed,on=powered&&(p||s.lamp&&s.second)&&(s.lamp||s.second)
+  $$('.parts button').forEach((el,i)=>{el.setAttribute('aria-pressed',s[parts[i]]);el.textContent=(s[parts[i]]?'✓ ':'')+['전지 연결','첫째 전구','스위치 닫기',p?'병렬 → 직렬로':'직렬 → 병렬로','둘째 전구'][i]})
+  pic=line(30,30,127,30)+line(173,30,270,30)+line(30,30,30,48)+line(30,68,30,145)+line(270,30,270,145)+line(127,30,173,s.closed?30:9,accent,4)+dot(173,30,4,ink)
+  if(s.battery)pic+=line(10,48,50,48,accent,4)+line(19,68,41,68,accent,4)+label(60,52,'+')
+  const lamp=(x,y,set)=>{
+   if(!set)return dot(x-17,y,3,ink)+dot(x+17,y,3,ink)
+   return dot(x,y,18,on?p?gold:'#cd9750':'#8592aa')+line(x-9,y-9,x+9,y+9,dim)+line(x+9,y-9,x-9,y+9,dim)
+  }
+  if(p)for(const [y,set] of [[81,s.lamp],[145,s.second]])pic+=line(30,y,133,y)+line(167,y,270,y)+lamp(150,y,set)
+  else pic+=line(30,145,83,145)+line(117,145,183,145)+line(217,145,270,145)+lamp(100,145,s.lamp)+lamp(200,145,s.second)
+  answer=(p?'병렬 · ':'직렬 · ')+(on?p?'끼운 전구마다 전지 전압이 그대로 걸려 밝아.':'두 전구가 전압을 나눠 가져 더 어두워.':powered&&(s.lamp||s.second)?'전구 자리 하나가 비어서 길이 끊겼어. 전구를 둘 다 끼우거나 병렬로 바꿔 봐.':'길이 끊겼어. 전지와 전구를 연결하고 스위치를 닫아 봐.')+' 같은 전구와 이상적인 전지 모형이야.'
+  break}
+ case 'mirror':{
+  const r=a*Math.PI/180,x=150+110/Math.tan(2*r)
+  pic=dot(150,22,14,accent)+dot(150,22,8,'var(--paper)')+line(12,132,150,132,gold,4)+line(150,132,x,22,gold,4)+line(150-37*Math.cos(r),132+37*Math.sin(r),150+37*Math.cos(r),132-37*Math.sin(r),blue,6)
+  answer=(Math.abs(x-150)<=14?'표적에 닿았어! ':'빛점을 원 안으로 보내 봐. ')+'빛이 처음 방향에서 '+a*2+'° 꺾였어.'
+  break}
+ case 'phase':{
+  const boundary=a===0||a===100
+  for(let i=0;i<32;i++){
+   const gas=a>100||a===100&&i>=16,solid=a<0||a===0&&i>=16
+   let x=gas?26+(i*67)%245:solid?56+27*(i%8):68+23*(i%8)+Math.sin(i)*4
+   let y=gas?19+(i*37)%(a===100?63:130):solid?146-24*Math.floor(i/8):150-18*Math.floor(i/8)+Math.cos(i)*3
+   const amp=gas?13:solid?1.5:5
+   pic+=dot(x,y,6,solid?accent:blue,still?'':`<animateTransform attributeName="transform" type="translate" values="0 0;${amp*Math.sin(i)} ${amp*Math.cos(i)};0 0;${-amp} 0;0 0" dur="${(solid?.48:1.6)+i%6*.08}s" repeatCount="indefinite"/>`)
+  }
+  answer=(a<0?'얼음 속 알갱이는 제자리에서 떨려.':a===0?'얼음과 물이':a<100?'물속 알갱이는 가까이서 서로 자리를 바꿔.':a===100?'물과 수증기가':'수증기 알갱이는 멀리 퍼져 움직여.')+(boundary?' 함께 있을 수 있어. 열을 주거나 빼면 각각의 양이 달라져.':'')
+  break}
+ case 'moon':{
+  const t=a*Math.PI/4,x=83+59*Math.cos(t),y=85-59*Math.sin(t),f=(1-Math.cos(t))/2
+  pic='<circle cx="83" cy="85" r="59" stroke="var(--sub)" stroke-dasharray="3 4" fill="none"/>'+dot(83,85,16,blue)+label(83,116,'지구')+dot(x,y,11,dim)+`<path d="M${x} ${y-11}a11 11 0 0 1 0 22Z" fill="${gold}"/>`+label(233,22,'지구에서 본 달')+dot(233,85,44,dim)
+  if(a)pic+=`<g transform="translate(233 85) scale(${a>4?-1:1} 1)"><path d="M0 -44 A44 44 0 0 1 0 44 A${44*Math.abs(Math.cos(t))} 44 0 0 ${f>.5?1:0} 0 -44" fill="#ffe89a"/></g>`
+  pic+=label(233,154,'약 '+Math.round(f*100)+'%')
+  answer=['삭','초승달','상현달','차오르는 달','보름달','기우는 달','하현달','그믐달'][a]+'이야. 지구 그림자 때문이 아니라 햇빛을 받은 쪽이 우리 눈에 얼마나 보이느냐에 따라 달라져.'
+  break}
+ case 'food':{
+  const vals=[40-a,a,16-Math.floor(a/2),2+Math.floor(a/4)]
+  for(let y of [42,128])pic+=line(53,85,149,y,accent,3)+line(149,y,247,85,accent,3)+label(100,(85+y)/2,'▶')+label(200,(85+y)/2,'▶')
+  ;[[44,85],[150,42],[150,128],[256,85]].forEach(([x,y],i)=>pic+=dot(x,y,21+vals[i]*.38,['#70c379','#eeb367','#a89dde','#ff9473'][i])+label(x,y+5,['풀','토끼','쥐','여우'][i]+' '+vals[i]).replace('var(--ink)',dim))
+  answer='토끼가 늘면 풀이 줄고, 같은 풀을 먹는 쥐도 줄 수 있어. 먹이가 많아진 여우는 늘 수 있어. 실제 수는 날씨나 다른 먹이에도 달려 있어.'
+  break}
+ default:$$('.pick button').forEach((el,i)=>el.setAttribute('aria-pressed',i===a-1));answer=n.examples[a-1].split(' → ')[1]
+ }
+ $('#picture').innerHTML=(pic?'<svg viewBox="0 0 300 172" aria-hidden="true">'+pic+'</svg>':'')+'<output>'+esc(answer)+'</output>'
+}
+
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+function chips(ids){return '<div class="chips">'+ids.map(id=>'<button style="--c:'+color(nodes[id].k)+'" onclick="visit(\''+id+'\')">'+nodes[id].name+icon('arrow',16)+'</button>').join('')+'</div>'}
+function showStep(s){
+ stop();step=s;document.body.classList.toggle('experiment',s===1||s===3||s===4);if(!s&&labState)labState.goal=false;if(media())fit(false)
+ const n=nodes[chosen],group=n.group
+ let top='<div class="bar"><button class="mini" onclick="backOne()">'+icon('back',17)+(trail.length?nodes[trail.at(-1)].name:('지도'))+'</button><button class="mini expand" onclick="togglePanel()">'+(document.body.classList.contains('experiment')?'지도 펼치기':'화면 넓히기')+'</button><button aria-label="닫기" class="square" onclick="closeDetail()">'+icon('close',22)+'</button></div>'
+ let title='<div class="heading"><div><div class="tag">'+(group?''+subject+'의 여섯 분야 중 하나':fieldName(n.k)+' &nbsp;·&nbsp; '+grades[n.gr])+'</div><h1>'+n.name+'</h1></div>'+'<div class="moods">'+statusUI()+'</div></div>'
+ let tabs='<div class="steps">'+(group?['분야 소개','','','','문제 풀기']:['뜻','실험','핵심과 까닭','앱 만들기','문제 풀기']).map((t,i)=>!t?'':'<button aria-pressed="'+(s===i)+'" onclick="showStep('+i+')" class="'+(s===i?'on':'')+'">'+t+'</button>').join('')+'</div>'
+ let html=''
+ if(s===4)html='<section id="quiz"></section>'
+ else if(group)html='<h2>'+intros[n.k][0]+'</h2><p>'+bank[chosen].story+'</p><p class="conceptdef">'+intros[n.k][1]+'</p>'+challengeBtn()+'<h3>이 안에 있는 개념</h3>'+chips(n.children)
+ else{
+ if(s===0)html='<p>'+bank[chosen].story+'</p><h2>'+n.ask+'</h2><details class="closer"><summary>조금 더 알아보기</summary><p>'+bank[chosen].qs[0].answers[0]+'. '+n.desc+'</p></details>'+'<div class="formula">'+esc(n.formula)+'</div>'
+ if(s===1)html='<h2>'+(n.control)+'</h2><p class="subtitle">'+(labTips[n.lab]||'단추를 눌러 세 가지 예를 비교해 봐. 단순하게 만든 모형이야.')+'</p><div class="lab">'+labMarkup(n)+'</div>'
+ if(s===2)html='<h2>왜 그렇게 될까?</h2><div class="formula">'+esc(n.formula)+'</div><h3>'+n.deep+'</h3><p>'+bank[chosen].qs[1].answers[0]+'. '+n.why+'</p>'
+ if(s===3)html='<h2>나만의 '+n.name+' 앱</h2><p>'+n.app+'</p><h3>'+icon('code')+' 파이썬으로 확인하기</h3><pre><code>'+esc(codeText())+'</code></pre><button class="ghost" onclick="copyText(codeText())">'+icon('copy',17)+'코드 복사</button><h3>AI와 함께 만들기</h3><p class="note">아래 요청문을 복사해서 앱을 만들 때 쓰는 AI에 붙여 넣어 봐.</p><div class="prompt">'+esc(promptText())+'</div><button class="primary" onclick="copyText(promptText())">'+icon('copy',17)+'요청문 복사</button>'
+ if(s<3)html+='<button class="primary next" onclick="showStep('+(s+1)+')">'+['직접 실험하기','까닭 보기','앱 만들기'][s]+icon('arrow',18)+'</button>'
+ html+=challengeBtn()+'<h3>여기서 이어 가기</h3>'+chips(n.rels)
+ }
+ panel.innerHTML=top+'<div class="pad">'+title+tabs+html+'</div>';panel.scrollTop=0
+ if(s===4)enterQuiz();else if(!group&&$('.lab')){updateLab()}
+}
+function togglePanel(){document.body.classList.toggle('experiment');$('.expand').textContent=document.body.classList.contains('experiment')?'지도 펼치기':'화면 넓히기';fit(false)}
+async function copyText(s){try{await navigator.clipboard.writeText(s);note('복사했어!')}catch{let a=document.createElement('textarea');a.value=s;document.body.append(a);a.select();let ok=document.execCommand('copy');a.remove();note(ok?'복사했어!':'복사할 문장을 직접 선택해 줘.')}} 
+function dialog(title,html){
+ let el=$('#modal');el.innerHTML='<div class="modalbar"><h2>'+title+'</h2><button class="square" onclick="this.closest(\'dialog\').close()" aria-label="닫기">'+icon('close')+'</button></div>'+html
+ el.showModal();el.scrollTop=0;el.onclick=e=>{if(e.target===el&&e.clientX<el.getBoundingClientRect().left)el.close()}
+}
+function searchBox(){dialog('개념 찾기','<input type="search" id="query" aria-label="개념 이름" placeholder="'+searchExample+'" oninput="results(this.value)" autocomplete="off"><div id="results"></div>');$('#query').focus();results('')}
+function results(q){
+ let alias=aliases
+ let clean=s=>s.toLowerCase().replace(/\s/g,'')
+ let found=Object.values(nodes).filter(n=>clean(n.name+' '+(alias[n.id]||'')).includes(clean(q))).sort((a,b)=>(a.id===focusId?-1:b.id===focusId?1:0))
+ $('#results').innerHTML=found.map(n=>'<button onclick="$(\'#modal\').close();visit(\''+n.id+'\')"><span style="color:'+color(n.k)+'">'+n.name+'</span><small>'+(n.group?'분야':grades[n.gr])+'</small>'+icon('arrow',17)+'</button>').join('')||'<p>아직 지도에 없는 개념이야. 다른 이름으로 찾아볼까?</p>'
+}
+
+
+
+// Only learning progress crosses the WebView bridge.
+function loadState(){
+ let raw=window.LIFE?.state
+ if(!window.LIFE && !window.LifeSave){
+  try{raw=JSON.parse(localStorage.getItem(storageKey))}catch{}
+ }
+ const result={v:1,level:{},done:{}}
+ const record=x=>x && typeof x==='object' && !Array.isArray(x)
+ if(!record(raw)||raw.v!==1)return result
+
+ for(const id of Object.keys(bank)){
+  const level=record(raw.level)?raw.level[id]:0
+  if(record(raw.done)){
+   for(const suffix of ['basic','advanced']){
+    const key=id+'.'+suffix
+    if(raw.done[key]===true)result.done[key]=true
+   }
+  }
+  if(result.done[id+'.advanced'])result.level[id]=3
+  else if(result.done[id+'.basic'])result.level[id]=2
+  else if([1,2,3].includes(level))result.level[id]=level
+ }
+ return result
+}
+const state=loadState()
+function save(){
+ try{
+  if(window.LifeSave)window.LifeSave.postMessage(JSON.stringify(state))
+  else localStorage.setItem(storageKey,JSON.stringify(state))
+  return true
+ }catch{return false}
+}
+window.lifeBack=()=>{
+ if($('#modal').open){$('#modal').close();return true}
+ if(chosen){backOne();return true}
+ return false
+}
+window.lifeDark=dark=>{
+ isLight=dark!==true
+ applyTheme()
+ layout(false)
+ if(chosen){
+  $$('.chips button').forEach(b=>{const n=Object.values(nodes).find(n=>n.name===b.textContent);if(n)b.style.setProperty('--c',color(n.k))})
+ }
+ if($('#modal').open){
+  if($('#query'))results($('#query').value)
+  if($('#unitList')){const y=$('#unitList').scrollTop;listBank();$('#unitList').scrollTop=y}
+ }
+}
+
+
+let isLight=window.LIFE?.dark!==true,view='all',scale=1,tx=0,ty=0,unit=1,bounds=[0,0,1400,740],shown={},chosen=''
+const world=$('#world'),stage=$('#stage')
+const color=k=>fields[k][isLight?2:1]
+const fieldName=k=>fields[k][0]
+function segment(a,b,c,dash=false,arr=false){
+ let dx=b.x-a.x,dy=b.y-a.y,bend=Math.min(80,Math.abs(dx)*.44)*Math.sign(dx)
+ let r=arr?Math.max(35,Math.min(100,Math.abs(dx)*.3)):0
+ let line='M'+a.x+' '+a.y+' C'+(a.x+bend)+' '+a.y+' '+(b.x-bend)+' '+b.y+' '+b.x+' '+b.y
+ return '<path d="'+line+'" fill="none" stroke="'+c+'" stroke-width="'+(a.id==='center'?3.4:2.1)+'" opacity="'+(dash?.48:.64)+'" '+(dash?'stroke-dasharray="6 8"':'')+'/>'}
+function mount(list,edges,center){
+ shown=Object.fromEntries(list.map(n=>[n.id,n]))
+ let buttons=list.map(n=>'<button style="left:'+n.x+'px;top:'+n.y+'px;--c:'+color(n.k)+'" class="'+(n.group?'branch':'leaf')+(n.id===chosen?' selected':'')+'" data-id="'+n.id+'" onclick="visit(this.dataset.id)">'+(n.group?'<span class="orb">'+emblem(n.k)+'</span><b>'+n.name+'</b>':'<span class="dot"></span>'+n.name)+badge(n.id)+'</button>').join('')
+ world.innerHTML='<svg class="paths" viewBox="0 0 1400 740" aria-hidden="true">'+edges+'</svg>'+(center?'<button class="core" aria-label="전체 지도 맞추기" style="left:700px;top:370px" onclick="fit()">'+orbit+subject+'</button>':'')+buttons
+}
+function mapAll(){
+ bounds=[0,-90,1400,920]
+ let lines=''
+ for(let id of parentIds){let n=nodes[id];lines+=segment({x:700,y:370,id:'center'},n,color(n.k))
+ for(let cid of n.children.filter(cid=>nodes[cid].x!==undefined))lines+=segment(n,nodes[cid],color(n.k))}
+ mount(Object.values(nodes).filter(n=>n.x!==undefined),lines,true)
+}
+function paint(glide=false){
+ if(world.classList.contains('cards')){
+  const limit=(pos,size,total)=>Math.min(0,Math.max(size-total*scale,pos))
+  tx=limit(tx,stage.clientWidth,bounds[2])
+  ty=limit(ty,stage.clientHeight,bounds[3])
+ }
+ world.classList.toggle('glide',glide);world.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';$('#pct').textContent=Math.round(scale/unit*100)+'%'}
+function fit(glide=true){
+ let [x,y,w,h]=bounds,W=stage.clientWidth,H=stage.clientHeight
+ if(world.classList.contains('cards')){
+  unit=scale=1;tx=ty=0;paint(glide);return
+ }
+ let foot=78,head=chosen||view==='mine'?78:0
+ unit=Math.max(.12,Math.min((W-16)/w,(H-foot-head-12)/h));scale=unit;world.style.setProperty('--hit',44.1/unit+'px');tx=(W-w*scale)/2-x*scale;ty=(H-foot-head-h*scale)/2+head-y*scale;paint(glide)
+}
+function zoomBy(f,x=stage.clientWidth/2,y=stage.clientHeight/2){let s=Math.min(Math.max(2.6,unit*2),Math.max(unit,scale*f));tx=x-(x-tx)*s/scale;ty=y-(y-ty)*s/scale;scale=s;paint()}
+
+$$('[data-icon]').forEach(i=>i.innerHTML=icon(i.dataset.icon))
+
+
+
+let quiz=null, bankFilter=-1
+function won(id){return state.done[id+'.advanced']?2:state.done[id+'.basic']?1:0}
+function linksFor(id){return (nodes[id].children||nodes[id].rels).slice(0,3)}
+function statusUI(){
+ const v=won(chosen)
+ return (v?'<button class="on earned" onclick="showStep(4)">'+(v===1?'✓ 기본 완료':'✓✓ 심화 완료')+'</button>':'<button aria-pressed="'+!!(marks[chosen]===1)+'" class="'+((marks[chosen]===1)?'on':'')+'" onclick="curious()">궁금해</button>')+'<button class="allqs" onclick="openBank()">문제 모음</button>'
+}
+function challengeBtn(){return '<button class="ghost next qlink" onclick="showStep(4)">'+['기본 문제 풀기','심화 문제 풀기','다시 풀어 보기'][won(chosen)]+icon('arrow',18)+'</button>'}
+function refreshEarned(){
+ $('.moods').innerHTML=statusUI()
+ $('#center .badge')?.remove();$('#center')?.insertAdjacentHTML('beforeend',badge(chosen))
+}
+function curious(){
+ if(won(chosen))return
+ if(marks[chosen]===1)delete marks[chosen];else marks[chosen]=1
+ refreshEarned()
+ let stored=save()
+ note(!stored?'지금 창에서만 기억할게.':(marks[chosen]===1)?'‘궁금해’에 모아 뒀어.':'궁금해 표시를 지웠어.')
+}
+function enterQuiz(level){
+ if(!quiz||quiz.id!==chosen||level!==undefined){
+ const pass=won(chosen),l=level===undefined?(pass?1:0):level===1&&pass?1:0
+ const q=bank[chosen].qs[l],opts=[...q.answers]
+ for(let i=opts.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[opts[i],opts[j]]=[opts[j],opts[i]]}
+ quiz={id:chosen,l,q,opts,value:'',result:'',hint:false,kept:true}
+ }
+ drawQuestion()
+}
+function drawQuestion(){
+ const {l,q,opts,value,result,hint}=quiz,pass=won(chosen),num=opts.length===1,good=result==='yes'
+ const label=l?'심화':'기본',award=l?'심화 완료':'기본 완료'
+ let top='<div class="levels">'+[0,1].map(i=>'<button class="'+(l===i?'here':'')+'" aria-pressed="'+(l===i)+'" '+(i&&!pass?'disabled':'')+' onclick="enterQuiz('+i+')"><span>'+(pass>i?'✓':i+1)+'</span>'+(i?'심화':'기본')+' 문제</button>').join('')+'</div>'
+ let optsHtml=num?'<label class="numwrap">내 답<input type="text" autocomplete="off" inputmode="decimal" maxlength="24" id="answer" value="'+esc(value).replaceAll('"','&quot;')+'" placeholder="숫자로 적어 봐" aria-label="숫자 답" '+(good?'readonly':'')+' oninput="quiz.value=this.value; clearMissing()"></label>':'<fieldset><legend class="sr">맞는 답 하나 고르기</legend>'+opts.map((a,k)=>'<label class="choice"><input type="radio" name="ans" value="'+k+'" '+(value===a?'checked':'')+' '+(good?'disabled':'')+' onchange="quiz.value=quiz.opts['+k+'];clearMissing()"><span>'+esc(a)+'</span></label>').join('')+'</fieldset>'
+ let response=good?'<div class="answerWell" role="status" tabindex="-1"><strong>'+(l?'✓✓':'✓')+' 정답이야! '+'</strong><p>'+esc(q.why)+'</p>'+(l?'<p class="say">친구에게 알려 준다면, 왜 그런지 네 말로 한 문장만 말해 볼래?</p>':'')+(!quiz.kept?'<p>저장하지 못했어. 지금 창에서만 기억할게.</p>':'')+'</div>':'<div id="qmsg" role="status"></div>'
+ let actions=good?'<div class="qactions">'+(l?'<button class="primary" onclick="openBank()">다른 문제 찾기 '+icon('arrow',17)+'</button>':'<button class="primary" onclick="enterQuiz(1)">심화 문제 도전 '+icon('arrow',17)+'</button>')+'<button class="ghost" onclick="enterQuiz('+l+')">다시 풀기</button></div>':'<div class="qactions"><button class="primary" type="submit">정답 확인 '+icon('check',18)+'</button><button class="ghost" type="button" onclick="hintToggle()" aria-expanded="'+hint+'">힌트 '+(hint?'닫기':'보기')+'</button></div>'
+ let tip='<p id="tip" '+(!hint||good?'hidden':'')+'><b>힌트</b> '+esc(q.hint)+'</p>'
+ $('#quiz').innerHTML=top+'<div class="qmeta">'+(good?label+' 문제를 맞혔어.':pass>l?'다시 풀어 봐.':'생각한 답을 하나 골라 봐.')+'</div><h2 id="qtext">'+esc(q.q)+'</h2>'+'<form id="question" onsubmit="event.preventDefault();gradeAnswer()">'+optsHtml+response+tip+(good?'':actions)+'</form>'+(good?actions:'')+'<div class="qreturn"><button onclick="showStep(0)">'+icon('back',17)+'설명 보기</button>'+(nodes[chosen].group?'':'<button onclick="showStep(1)">직접 실험 '+icon('arrow',17)+'</button>')+'</div>'
+ if(!good)panel.scrollTop=0
+ else reveal($('.answerWell'))
+}
+function reveal(el){
+ let a=panel.getBoundingClientRect(),r=el.getBoundingClientRect()
+ if(r.bottom>a.bottom-66)panel.scrollTop+=Math.min(r.top-a.top-50,r.bottom-a.bottom+96)
+}
+function hintToggle(){quiz.hint=!quiz.hint;$('#tip').hidden=!quiz.hint;let b=$('#question .ghost');b.textContent=quiz.hint?'힌트 닫기':'힌트 보기';b.setAttribute('aria-expanded',quiz.hint);if(quiz.hint)reveal($('#tip'))}
+function clearMissing(){if($('#qmsg'))$('#qmsg').textContent=''}
+function gradeAnswer(){
+ if(!quiz||quiz.result==='yes'||quiz.id!==chosen||quiz.l>won(chosen))return
+ const {q,l}=quiz, isNum=q.answers.length===1, v=isNum?quiz.value.normalize('NFKC').trim().replace('−','-'):quiz.value
+ if(!v||isNum&&!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(v)){
+ $('#qmsg').textContent=isNum?'숫자로 답을 적어 봐.':'답을 하나 골라 봐.';reveal($('#qmsg'));return
+ }
+ if(isNum?Number(v)!==Number(q.answers[0]):v!==q.answers[0]){
+ quiz.result='retry'
+ $('#qmsg').textContent='조금만 더 생각해 보자. 힌트를 보고 다시 해 볼까?'
+ if(!quiz.hint)hintToggle();else reveal($('#tip'))
+ if(isNum)$('#answer').select()
+ return
+ }
+ quiz.result='yes';quiz.repeat=won(chosen)>l
+ state.done[chosen+(l?'.advanced':'.basic')]=true
+ marks[chosen]=won(chosen)+1
+ quiz.kept=save();refreshEarned();drawQuestion()
+}
+function openBank(){
+ let list=Object.keys(bank),count=Object.keys(state.done).length
+ dialog('문제 모음','<div class="banktop"><span>주제 고르기</span><select id="filterBank" aria-label="분야 선택" onchange="bankFilter=+this.value;listBank()"><option value="-1">전체 분야</option>'+fields.map(([f],k)=>'<option value="'+k+'">'+f+'</option>').join('')+'</select></div><p class="banknote">기본 정답은 ✓ 기본 완료, 심화 정답은 ✓✓ 심화 완료.</p><div id="unitList"></div>')
+ $('#filterBank').value=bankFilter;listBank()
+}
+function listBank(){
+ $('#unitList').innerHTML=parentIds.map((id,k)=>bankFilter!==-1&&k!==bankFilter?'':'<section style="--c:'+color(k)+'"><h3>'+emblem(k)+fieldName(k)+'</h3>'+[id,...nodes[id].children].map(cid=>'<button onclick="toQuiz(\''+cid+'\')"><span>'+(nodes[cid].group?'분야 종합':nodes[cid].name)+'</span><span class="qstate">'+['기본 도전','✓ 기본 완료 · 심화 도전','✓✓ 심화 완료'][won(cid)]+'</span>'+icon('arrow',16)+'</button>').join('')+'</section>').join('')
+ $('#unitList').scrollTop=0
+}
+function toQuiz(id){$('#modal').close();visit(id,4)}
+
+const gradesBox=$('#grades'),panel=$('#detail')
+const mood=['','궁금해','알아','설명할 수 있어'],marks=state.level
+let trail=[],gIndex=0,mineFilter=0,toastId=0,prev=null
+const media=()=>innerWidth<=820
+const small=()=>innerWidth<600
+const badge=id=>marks[id]?'<span class="badge m'+marks[id]+'" title="'+mood[marks[id]]+'" aria-label="'+mood[marks[id]]+'">'+['','?','✓','★'][marks[id]]+'</span>':''
+function note(s){$('#toast').textContent=s;$('#toast').classList.add('show');clearTimeout(toastId);toastId=setTimeout(()=>$('#toast').classList.remove('show'),2200)}
+function applyTheme(){document.body.classList.toggle('light',isLight);sky()}
+function home(){go('all')}
+function go(v){
+ document.body.classList.remove('experiment');view=v;chosen='';trail=[];prev=null;stop();panel.hidden=true;panel.innerHTML=''
+ $$('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.view===v);b.setAttribute('aria-pressed',b.dataset.view===v)})
+ layout()
+}
+function layout(reset=true){
+ world.className=''
+ let grade=view==='grade'&&!chosen
+ document.body.classList.toggle('open',!!chosen)
+ document.body.classList.toggle('personal',view==='mine'&&!chosen)
+ gradesBox.hidden=!grade;stage.hidden=grade;$('#zoom').hidden=grade;$('#hint').hidden=grade
+ $('#hint').innerHTML=icon('move',19)+'지도를 끌어서 옮기고 두 손가락으로 확대해 봐.'
+ $('#stageBar')?.remove()
+ if(grade){gradeView();return}
+ if(chosen){
+  panel.style.setProperty('--c',color(nodes[chosen].k));localMap(chosen)
+ } else if(view==='mine')personalMap()
+ else if(small())miniMap()
+ else mapAll()
+ if(reset)fit(false)
+}
+function stageBar(s){$('main').insertAdjacentHTML('beforeend','<div id="stageBar">'+s+'</div>')}
+function cardMap(ids){
+ world.className='cards'
+ world.style.setProperty('--width',stage.clientWidth+'px')
+ function item(id,head){
+  const n=nodes[id]
+  return '<button data-id="'+id+'" style="--c:'+color(n.k)+'" '+(id===chosen?'id="center" onclick="panel.scrollTop=0"':'onclick="visit(this.dataset.id)"')+'>'+
+   (head?emblem(n.k):'<span class="dot"></span>')+n.name+badge(id)+(head?icon('arrow',18):'')+'</button>'
+ }
+ world.innerHTML=ids.map(id=>{
+  const n=nodes[id],children=n.children||n.rels
+  return '<section style="--c:'+color(n.k)+'">'+item(id,true)+children.map(cid=>item(cid,false)).join('')+'</section>'
+ }).join('')
+ bounds=[0,0,stage.clientWidth,world.offsetHeight]
+}
+function miniMap(){cardMap(parentIds)}
+const arrow=(a,b,c,rev=false,label='',dash=false)=>{
+ let p=rev?b:a,q=rev?a:b,ang=Math.atan2(q.y-p.y,q.x-p.x),L=Math.hypot(q.x-p.x,q.y-p.y)
+ let x=(p.x+q.x)/2,y=(p.y+q.y)/2,ax=x+Math.cos(ang)*(label?34:0),ay=y+Math.sin(ang)*(label?34:0)
+ return '<path d="M'+p.x+' '+p.y+'L'+q.x+' '+q.y+'" fill="none" stroke="'+c+'" opacity=".64" stroke-width="3" '+(dash?'stroke-dasharray="7 6"':'')+'/><path d="M-7 -6L7 0 -7 6Z" fill="'+c+'" transform="translate('+ax+' '+ay+') rotate('+(ang*180/Math.PI)+')"/>'+(label?'<g transform="translate('+x+' '+(y-17)+')"><rect x="-41" y="-12" width="82" height="25" rx="12" fill="var(--bg)"/><text text-anchor="middle" y="6" font-size="18" font-weight="650" fill="var(--sub)">'+label+'</text></g>':'')
+}
+
+function localMap(id){
+ if(media()){cardMap([id]);return}
+ const n=nodes[id]
+ let children=n.group?n.children:n.rels
+ let list=[],edges='',c=color(n.k)
+ let center={x:450,y:324},len=children.length
+ bounds=[0,0,900,650]
+ const twoCol=media()&&innerWidth<=600
+ let pos
+ if(len<=4)pos=len===3?[[132,324],[719,142],[719,506]]:[[174,144],[726,144],[174,504],[726,504]]
+ else{
+ let left=children.slice(0,Math.ceil(len/2)),right=children.slice(left.length)
+ pos=[left,right].flatMap((col,k)=>col.map((_,i)=>[k?745:155,71+506*i/(col.length-1)]))
+ }
+ if(twoCol){bounds=[0,0,800,Math.max(405,Math.ceil(len/2)*96)];center={x:400,y:bounds[3]/2};pos=children.map((_,i)=>{let l=Math.ceil((len-i%2)/2);return [i%2?659:141,l===1?center.y:51+(bounds[3]-102)*Math.floor(i/2)/(l-1)]})}
+ children.forEach((cid,i)=>{
+ const a=nodes[cid],b={...a,x:pos[i][0],y:pos[i][1]}
+ list.push(b);edges+=arrow(center,b,color(a.k),false,'',!n.group&&a.k!==n.k)
+ })
+ mount(list,edges,false)
+ world.insertAdjacentHTML('beforeend','<button id="center" title="설명 보기" onclick="panel.scrollTo({top:0,behavior:\'auto\'})" style="--c:'+c+';left:'+center.x+'px;top:'+center.y+'px">'+(symbolsById[id]?'<em>'+symbolsById[id]+'</em>':emblem(n.k))+'<b>'+n.name+'</b>'+badge(id)+'</button>')
+ stageBar('<button class="ghost" onclick="closeDetail()">'+icon('back',18)+(view==='grade'?'학년별 보기':view==='mine'?'내 지도':'전체 지도')+'</button>'+(trail.length?'<button class="ghost" onclick="backOne()">'+icon('back',16)+nodes[trail.at(-1)].name+'</button>':''))
+ $('#hint').innerHTML=n.group?'분야 안에서 궁금한 개념을 골라 봐.':'점선은 다른 분야와 이어지는 길이야.'
+}
+function personalMap(){
+ let rows=routes.slice()
+ let added=Object.keys(marks).filter(id=>marks[id]&&nodes[id]&&!rows.flat().includes(id))
+ if(mineFilter){let keep=Object.keys(marks).filter(id=>nodes[id]&&marks[id]===mineFilter)
+ rows=keep.map(id=>[id,...linksFor(id)]);added=[]}
+ else for(let id of added)rows.push([id,...linksFor(id)])
+ let pageRows=small()?2:5,pages=Math.max(1,Math.ceil(rows.length/pageRows));minePage=Math.max(0,Math.min(pages-1,minePage))
+ stageBar('<div class="filters">'+['관심사',...mood.slice(1)].map((m,i)=>'<button class="'+(mineFilter===i?'on':'')+'" onclick="mineFilter='+i+';minePage=0;layout()">'+m+'</button>').join('')+'</div>'+(pages>1?'<div class="pages"><button aria-label="이전" onclick="minePage--;layout()">'+icon('back',18)+'</button>'+(minePage+1)+' / '+pages+'<button aria-label="다음" onclick="minePage++;layout()">'+icon('arrow',18)+'</button></div>':''))
+ let ls=[],edges='',m=small();bounds=m?[0,0,590,590]:[0,0,1250,670]
+ rows.slice(minePage*pageRows,(minePage+1)*pageRows).forEach((row,j)=>{
+ let last=null;row.forEach((id,i)=>{
+ let node={...nodes[id],group:false,x:m?[145,445,445,145][i]:154+i*313,y:m?j*301+(i<2?75:202):j*123+92}
+ if(last)edges+=arrow(last,node,color(node.k))
+ ls.push(node);last=node
+ })})
+ mount(ls,edges,false)
+ if(!ls.length)world.insertAdjacentHTML('beforeend','<button class="empty" style="left:'+bounds[2]/2+'px;top:'+bounds[3]*.35+'px" onclick="go(\'all\')">아직 여기에 모인 주제가 없어.<br>전체 지도에서 골라 볼까?</button>')
+ $('#hint').innerHTML=mineFilter?'각 줄의 첫 주제에서 화살표를 따라가 봐.':'화살표를 따라 새 주제를 만나 봐. 기본 문제는 ✓, 심화 문제는 ★로 표시돼.'
+}
+let minePage=0
+function visit(id,s=0,back=false){
+ if(!nodes[id])return
+ const oldPos=stage.querySelector('[data-id="'+id+'"]')?.getBoundingClientRect()
+ if(!chosen)prev={tx,ty,scale,unit,w:innerWidth,h:innerHeight,scroll:gradesBox.scrollTop}
+ if(chosen&&chosen!==id&&!back)trail.push(chosen)
+ stop();quiz=null;chosen=id;panel.hidden=false;panel.scrollTop=0;labState=nodes[id].group?{}:initial(nodes[id])
+ layout()
+ showStep(s)
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ let orig=stage.getBoundingClientRect(),sx=oldPos?oldPos.left+oldPos.width/2-orig.left:orig.width/2,sy=oldPos?oldPos.top+oldPos.height/2-orig.top:orig.height/2
+ let a=scale*.48
+ world.animate([{opacity:.2,transform:'translate('+(sx-a*bounds[2]*.5)+'px,'+(sy-a*bounds[3]*.5)+'px) scale('+a+')'},{opacity:1,transform:world.style.transform}],{duration:415,easing:'cubic-bezier(.22,.72,.25,1)'})
+ }
+}
+function backOne(){if(trail.length)visit(trail.pop(),0,true);else closeDetail()}
+function closeDetail(){
+ let p=prev;go(view)
+ if(p&&p.w===innerWidth&&p.h===innerHeight){if(view==='grade')gradesBox.scrollTop=p.scroll
+ else if(view!=='grade'){({tx,ty,scale,unit}=p);paint()}}
+}
+function gradeView(){
+ let n=Object.values(nodes).filter(n=>n.gr===gIndex)
+ gradesBox.innerHTML='<div class="wrap"><div class="over">학년별 보기</div><h1>언제 만나는 '+subject+'일까?</h1><div class="gradeList">'+grades.map((t,i)=>'<button onclick="gIndex='+i+';gradeView()" class="'+(gIndex===i?'on':'')+'">'+t+'</button>').join('')+'</div><h2>'+gradeTitles[gIndex]+'</h2><div class="gradeCards">'+n.map(v=>'<button class="gcard" style="--c:'+color(v.k)+'" onclick="visit(\''+v.id+'\')"><div>'+emblem(v.k)+'<strong>'+v.name+'</strong>'+badge(v.id)+'</div><span>'+v.ask+'</span></button>').join('')+'</div><div class="footnote">2022 개정 교육과정에서 대표 주제를 만나는 때의 예야. 시기가 뚜렷하지 않은 주제는 자유 탐구로 모았어. <button onclick="help()">참고 자료 보기</button></div></div>'
+}
+applyTheme();go('all')
+window.onresize=()=>{sky();layout()}
+
+
+let touches=new Map(),dragged=false,pinch=0
+stage.addEventListener('wheel',e=>{
+ e.preventDefault()
+ let rect=stage.getBoundingClientRect()
+ zoomBy(Math.exp(-Math.max(-280,Math.min(280,e.deltaY))*.0017),e.clientX-rect.left,e.clientY-rect.top)
+},{passive:false})
+stage.addEventListener('pointerdown',e=>{
+ if(e.button!==0)return
+ world.classList.remove("glide")
+ if(!touches.size)dragged=false
+ touches.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY})
+ if(touches.size===2){let [a,b]=touches.values();pinch=Math.hypot(a.x-b.x,a.y-b.y);dragged=true}
+})
+window.addEventListener('pointermove',e=>{
+ if(!touches.has(e.pointerId))return
+ let p=touches.get(e.pointerId)
+ if(!dragged&&Math.hypot(e.clientX-p.ox,e.clientY-p.oy)<6)return
+ dragged=true
+ if(!stage.hasPointerCapture(e.pointerId))try{stage.setPointerCapture(e.pointerId)}catch{}
+ let dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY
+ if(touches.size===2){
+ let [a,b]=touches.values(),r=stage.getBoundingClientRect(),next=Math.hypot(a.x-b.x,a.y-b.y)
+ tx+=dx/2;ty+=dy/2
+ if(pinch>4)zoomBy(next/pinch,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top)
+ pinch=next
+ }else {tx+=dx;ty+=dy;paint()}
+})
+for(let ev of ['pointerup','pointercancel'])window.addEventListener(ev,e=>{touches.delete(e.pointerId)})
+stage.addEventListener('click',e=>{if(dragged&&e.detail){e.preventDefault();e.stopPropagation()}},true)
+window.addEventListener('blur',()=>touches.clear())
+window.addEventListener('keydown',e=>{
+ if($('#modal').open||e.target.matches('input,select,textarea'))return
+ if(e.key==='Escape'&&chosen){closeDetail();return}
+ if(e.ctrlKey||e.metaKey||e.altKey)return
+ if(e.key==='/'){e.preventDefault();searchBox();return}
+ if(view==='grade'&&!chosen)return
+ if(e.key==='+'||e.key==='=')zoomBy(1.25)
+ if(e.key==='-')zoomBy(.8)
+ if(e.key==='0')fit()
+ if(e.key.startsWith('Arrow')&&!e.target.closest('#detail')){
+ e.preventDefault();tx+=({'ArrowLeft':66,'ArrowRight':-66}[e.key]||0);ty+=({'ArrowUp':66,'ArrowDown':-66}[e.key]||0);paint()
+ }
+})
+
+
+</script></body></html>
