@@ -38,10 +38,12 @@ class _Fake extends UpdateService {
   @override
   Future<File?> download(
     UpdateInfo update, {
-    required void Function(double?) onProgress,
+    required void Function(int, int?) onProgress,
     required bool Function() cancelled,
+    void Function(String)? onRetry,
   }) async {
-    onProgress(.5);
+    onProgress(41 << 20, 82 << 20);
+    onRetry?.call('파일이 오지 않아요.');
     await Future<void>.delayed(const Duration(milliseconds: 100));
     if (cancelled()) return null;
     if (error case final e?) throw UpdateError(e);
@@ -74,8 +76,14 @@ void main() {
     tearDown(() => tmp.deleteSync(recursive: true));
     final bytes = List.generate(3 << 20, (i) => i % 251);
 
-    Future<File?> get(http.Client client, {String? sha, bool stop = false, List<double?>? seen}) =>
-        UpdateService(newClient: () => client, folder: () async => tmp).download(
+    Future<File?> get(
+      http.Client client, {
+      String? sha,
+      bool stop = false,
+      List<int>? seen,
+      List<String>? retries,
+    }) => UpdateService(newClient: () => client, folder: () async => tmp, wait: Duration.zero)
+        .download(
           UpdateInfo(
             currentVersion: '1',
             latestVersion: '2',
@@ -85,7 +93,8 @@ void main() {
             apkBytes: bytes.length,
             apkSha256: sha,
           ),
-          onProgress: (p) => seen?.add(p),
+          onProgress: (got, _) => seen?.add(got),
+          onRetry: (why) => retries?.add(why),
           cancelled: () => stop,
         );
     http.Client ok() => MockClient.streaming(
@@ -96,10 +105,68 @@ void main() {
     );
 
     test('지문이 맞으면 그대로 저장한다', () async {
-      final seen = <double?>[];
+      final seen = <int>[];
       final f = await get(ok(), sha: '${sha256.convert(bytes)}', seen: seen);
       expect(await f!.readAsBytes(), bytes);
-      expect(seen.last, 1);
+      expect(seen.last, bytes.length);
+    });
+
+    test('끊기면 받은 데서부터 이어받는다. 창을 닫았다 다시 해도 이어받는다', () async {
+      final asked = <String?>[];
+      http.Client cutting({required int times}) => MockClient.streaming((req, _) async {
+        final range = req.headers['Range'];
+        asked.add(range);
+        final from = range == null ? 0 : int.parse(range.substring(6, range.length - 1));
+        final cut = asked.length <= times;
+        final end = cut ? from + (1 << 20) : bytes.length;
+        Stream<List<int>> body() async* {
+          yield bytes.sublist(from, end);
+          if (cut) throw const SocketException('끊김');
+        }
+
+        return http.StreamedResponse(
+          body(),
+          range == null ? 200 : 206,
+          headers: {if (range != null) 'content-range': 'bytes $from-${bytes.length - 1}/x'},
+        );
+      });
+      final sha = '${sha256.convert(bytes)}';
+      final retries = <String>[];
+      final f = await get(cutting(times: 2), sha: sha, retries: retries);
+      expect(await f!.readAsBytes(), bytes);
+      expect(asked, [null, 'bytes=${1 << 20}-', 'bytes=${2 << 20}-']);
+      expect(retries.length, 2);
+
+      // 다 받은 파일이 있으면 다시 받지 않는다.
+      asked.clear();
+      expect(await (await get(cutting(times: 0), sha: sha))!.readAsBytes(), bytes);
+      expect(asked, isEmpty);
+
+      // 받다 만 파일이 있으면 거기서 시작하고, 다른 버전 파일은 치운다.
+      f.writeAsBytesSync(bytes.sublist(0, 1000));
+      final old = File('${f.parent.path}/Lifecraft-1.apk')..writeAsBytesSync([1]);
+      expect(await (await get(cutting(times: 0), sha: sha))!.readAsBytes(), bytes);
+      expect(asked, ['bytes=1000-']);
+      expect(old.existsSync(), isFalse);
+    });
+
+    test('이어받기를 모르는 곳이면 처음부터 받아 파일이 섞이지 않는다', () async {
+      final dir = Directory('${tmp.path}/update')..createSync();
+      File('${dir.path}/Lifecraft-2.apk').writeAsBytesSync([9, 9, 9]);
+      final f = await get(ok(), sha: '${sha256.convert(bytes)}');
+      expect(await f!.readAsBytes(), bytes);
+    });
+
+    test('하나도 못 받으면 세 번 해 보고 그만둔다. 다 오기 전에 끝나도 끊긴 것이다', () async {
+      var asks = 0;
+      final dead = MockClient((_) async {
+        asks++;
+        throw const SocketException('x');
+      });
+      await expectLater(get(dead), throwsA(isA<UpdateError>()));
+      expect(asks, 3);
+      final empty = MockClient((_) async => http.Response('', 200));
+      await expectLater(get(empty), throwsA(isA<UpdateError>()));
     });
 
     test('지문이 다르거나, 끊기거나, 없는 파일이면 까닭을 알린다', () async {
@@ -156,7 +223,8 @@ void main() {
       await t.tap(find.text('업데이트'));
       await t.pump();
       await t.pump();
-      expect(find.text('50%'), findsOneWidget);
+      expect(find.text('41.0MB / 82.0MB'), findsOneWidget);
+      expect(find.textContaining('이어서 다시 받고 있어요'), findsOneWidget);
       await t.pump(const Duration(milliseconds: 200));
       expect(find.text('설치하고 있어요'), findsOneWidget);
       expect((calls.last.method, calls.last.arguments), ('install', 'new.apk'));

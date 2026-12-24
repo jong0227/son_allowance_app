@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.2.0+66** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.2.1+67** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
@@ -16,6 +16,7 @@
   용돈 화면에 새 기능을 넣으면 **구버전에도 같이** 넣을 것. 계산과 저장은 두 디자인이 같은 코드를 쓴다.
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,
   APK를 캐시에 받아 GitHub의 sha256과 견준 뒤 PackageInstaller로 자기 자신을 업데이트한다. 같은 패키지·높은 versionCode·같은 서명만 받는다.
+  끊기면 받은 데서부터 이어받고(Range), 까닭을 화면에 말로 보여 준다. 아이 폰은 브라우저가 막혀 있어 앱 안에서 끝나야 한다.
   릴리스에는 진짜 앱 APK를 **하나만** 올릴 것(첫 번째 .apk를 받는다). 시험용 앱과 디버그 빌드에서는 저절로 확인하지 않는다.
 - **하트 모드(Heartcraft) 추가** (PR #4~#7, DB v18). v1.34.0은 **시험판(pre-release)**으로만 올렸다.
   시험판은 앱의 업데이트 확인(`releases/latest`)에 안 잡힌다. 정식 v1.34.1은 시험판 폰에서도 업데이트를 확인할 수 있다.
@@ -170,7 +171,7 @@ Set-Location "C:\dev\son_allowance_app"
 - 코드 생성(drift 스키마 변경 시 필수): `dart run build_runner build --delete-conflicting-outputs`
 - 정적 분석: `flutter analyze` / 테스트: `flutter test`
 - 디버그 빌드: `flutter build apk --debug`
-- 릴리스 빌드(서명됨): `flutter build apk --release` → `build/app/outputs/flutter-apk/app-release.apk`
+- 릴리스 빌드(서명됨): `flutter build apk --release --target-platform android-arm64` (릴리스에는 arm64만 들어간다. `build.gradle.kts`가 나머지를 뺀다) → `build/app/outputs/flutter-apk/app-release.apk`
 - 시험용 앱 빌드: `flutter build apk --release --dart-define=DEMO=true` (`lib/demo.dart`)
   - 패키지 `com.moneycraft.app.demo`, 이름 "시험 Lifecraft". 진짜 앱과 나란히 깔리고 Firebase가 빠져 가족 기록과 섞이지 않는다.
     맨 위 줄에서 아이·부모 화면을 오가고 '처음으로'로 예시 기록을 되돌린다.

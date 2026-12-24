@@ -79,6 +79,13 @@ android {
     }
 }
 
+// 릴리스에는 요즘 갤럭시(arm64) 것만 넣는다. 앱이 81MB에서 29MB로 줄어 아이 폰에서도 금방 받는다.
+androidComponents {
+    onVariants(selector().withBuildType("release")) {
+        it.packaging.jniLibs.excludes.addAll("lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**")
+    }
+}
+
 flutter {
     source = "../.."
 }
