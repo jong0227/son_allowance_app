@@ -79,16 +79,39 @@ HeartPower? guessPower(String text) {
 
 /// 가족회의 발표: 고른 자랑(글)과 하고 싶은 말. HeartNotes kind 'week'에 JSON으로 남긴다.
 class WeekPitch {
-  const WeekPitch({this.say = '', this.picks = const []});
+  const WeekPitch({this.say = '', this.picks = const [], this.powers = const {}});
   final String say;
   final List<String> picks;
 
-  /// 자랑은 세 개까지. 고르는 일이 생각하는 연습이라 전부 늘어놓지 않는다.
-  static const most = 3;
+  /// 고른 자랑 → 힘 번호. 없으면 '기타 자랑하기'.
+  final Map<String, int> powers;
+
+  /// 여섯 힘과 기타에서 하나씩이면 딱 일곱. 고르는 일이 생각하는 연습이라 전부 늘어놓지 않는다.
+  static const most = 7;
+
+  HeartPower? powerOf(String pick) => HeartPower.of(powers[pick]);
+
+  /// 힘 순서대로(기타는 맨 뒤). 같은 힘 안에서는 고른 순서.
+  List<String> get ordered => [
+        for (final p in [...HeartPower.values, null])
+          for (final t in picks)
+            if (powerOf(t) == p) t,
+      ];
+
+  /// 고르거나 뺀다. 자리가 없으면 null.
+  WeekPitch? toggle(String text, int? power) {
+    if (picks.contains(text)) {
+      return WeekPitch(
+          say: say, picks: [...picks]..remove(text), powers: {...powers}..remove(text));
+    }
+    if (picks.length >= most) return null;
+    return WeekPitch(
+        say: say, picks: [...picks, text], powers: {...powers, if (power != null) text: power});
+  }
 
   bool get isEmpty => say.isEmpty && picks.isEmpty;
 
-  String encode() => jsonEncode({'say': say, 'picks': picks});
+  String encode() => jsonEncode({'say': say, 'picks': picks, 'powers': powers});
 
   static WeekPitch decode(String raw) {
     try {
@@ -96,6 +119,11 @@ class WeekPitch {
       return WeekPitch(
         say: j['say'] as String? ?? '',
         picks: (j['picks'] as List? ?? const []).whereType<String>().take(most).toList(),
+        powers: {
+          if (j['powers'] case final Map m)
+            for (final e in m.entries)
+              if (e.value is int) '${e.key}': e.value as int,
+        },
       );
     } catch (_) {
       return const WeekPitch();

@@ -51,6 +51,7 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
 
     final pitch = ref.watch(pitchProvider((childId: _id, monday: monday)));
     final cards = ref.watch(praiseCardsProvider(_id)).where((n) => inWeek(n.date)).toList();
+    bool picked(HeartNote c) => pitch?.picks.contains(c.message) ?? false;
     final all = ref.watch(storiesProvider(_id));
     final stories = all.where((s) => s.kind != StoryKind.suggest && inWeek(s.date)).toList();
     // 아직 답을 안 했거나 '가족회의에서 이야기하자'고 미뤄 둔 제안은 몇 주가 지나도 남는다.
@@ -112,7 +113,13 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
         _section(
           '칭찬 카드 ${cards.length}장',
           cards.isEmpty ? '아직 칭찬 카드가 없어요. 이 자리에서 한 장 써 볼까요?' : null,
-          [for (final c in cards) PraiseLine(c)],
+          [
+            // 아이가 말하려고 골라 둔 카드를 위에 둔다.
+            for (final c in cards)
+              if (picked(c)) PraiseLine(c, picked: true),
+            for (final c in cards)
+              if (!picked(c)) PraiseLine(c),
+          ],
         ),
         PillButton(
           '이 자리에서 칭찬 카드 쓰기',

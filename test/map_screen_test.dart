@@ -11,6 +11,7 @@ import 'package:son_allowance_app/demo.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
 import 'package:son_allowance_app/screens/life_shell.dart';
+import 'package:son_allowance_app/screens/video_screen.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
 /// 큰 파일은 다른 일꾼(isolate)이 읽어서 가짜 시간으로는 끝나지 않는다. 지도만 작은 글로 바꾼다.
@@ -84,6 +85,16 @@ class _View extends PlatformWebViewWidget {
 }
 
 void main() {
+  test('유튜브 영상 주소만 앱 안에서 연다', () {
+    String? id(String url) => youtubeId(Uri.parse(url));
+    expect(id('https://www.youtube.com/watch?v=8BbajgRW6Oo'), '8BbajgRW6Oo');
+    expect(id('https://youtu.be/8BbajgRW6Oo'), '8BbajgRW6Oo');
+    expect(id('http://www.youtube.com/watch?v=8BbajgRW6Oo'), isNull);
+    expect(id("https://www.youtube.com/watch?v=');alert(1)"), isNull);
+    expect(id('https://www.youtube.com/@channel'), isNull);
+    expect(id('https://evil.com/watch?v=8BbajgRW6Oo'), isNull);
+  });
+
   for (final owner in [AppSettings.childRole, '아빠']) {
     testWidgets('지도를 열고, 배운 만큼은 아이 폰에서만 남기고, 뒤로가기로 나온다 ($owner)', (tester) async {
       await initializeDateFormatting('ko_KR');
@@ -137,6 +148,28 @@ void main() {
       expect(await go('http://example.com'), NavigationDecision.prevent);
       expect(await go('intent://x'), NavigationDecision.prevent);
       expect(await go('about:blank'), NavigationDecision.navigate);
+
+      // 영상은 앱 안에서 열리고, 그 화면에서 다른 곳으로 나가지 못한다.
+      expect(await go('https://www.youtube.com/watch?v=8BbajgRW6Oo'), NavigationDecision.prevent);
+      await settle();
+      expect(find.byType(VideoPage), findsOneWidget);
+      final video = web.pages.last;
+      expect(video.html, contains("id='8BbajgRW6Oo'"));
+      Future<NavigationDecision> out(String url, bool main) async =>
+          video.nav!.ask(NavigationRequest(url: url, isMainFrame: main));
+      expect(await out('https://www.youtube.com/', true), NavigationDecision.prevent);
+      expect(await out('https://www.youtube-nocookie.com/embed/x', false), NavigationDecision.navigate);
+      await tester.tap(find.text('크게 보기'));
+      await settle();
+      expect(find.text('크게 보기'), findsNothing);
+      await tester.binding.handlePopRoute();
+      await settle();
+      expect(find.text('크게 보기'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await settle();
+      expect(find.byType(VideoPage), findsNothing);
+      expect(c.read(appModeProvider), AppMode.math);
+      web.pages.removeLast();
 
       // 지도 안에서 닫을 것이 있으면 지도에 남고, 없으면 Heart로 간다.
       page.canClose = true;

@@ -1,9 +1,13 @@
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/stickers.dart';
+import '../../practice.dart';
 import '../../providers/heart_provider.dart';
+import '../../services/gallery.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
@@ -238,6 +242,10 @@ class _StickerPageState extends ConsumerState<StickerPage> {
                   left == 0 ? '오늘 스티커는 다 모았어. 내일 또 만나자!' : '이야기 하나에 스티커 하나! 오늘 $left개 더 모을 수 있어.',
                   style: lifeText(AppText.bodyLg, weight: FontWeight.w700),
                 ),
+                Text(
+                  '모은 스티커를 누르면 크게 보고 사진으로 저장할 수 있어.',
+                  style: lifeText(AppText.body, color: LifeColors.sub),
+                ),
                 for (final (p, page) in stickerPages.indexed) _page(page, count, p * 12),
                 Text(
                   count < stickerCountOnce ? '도감을 다 채우면 금빛 스티커가 시작돼.' : '이제 금빛 스티커를 모으는 중이야.',
@@ -280,6 +288,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
                       page.stickers[i].name,
                       open: i < have,
                       gold: first + i < count - stickerCountOnce,
+                      big: StickerArt(page.stickers[i].id, size: 200),
                     ),
                   ),
                 ],
@@ -330,6 +339,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
                             open: i < s.have,
                             gold: false,
                             hint: tierPoints(s.tiers[i].threshold),
+                            big: TierArt(s.tiers[i], size: 200),
                           ),
                   ),
                 ],
@@ -347,34 +357,142 @@ class _StickerPageState extends ConsumerState<StickerPage> {
     String name, {
     required bool open,
     required bool gold,
+    required Widget big,
     String hint = '?',
   }) => Semantics(
     label: open ? name : '아직 못 만난 스티커',
+    button: open,
+    onTap: open ? () => showStickerBig(context, big, name, gold: gold) : null,
     excludeSemantics: true,
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-      decoration: BoxDecoration(
-        color: gold
-            ? _gold
-            : open
-            ? LifeColors.heartBgTop
-            : LifeColors.fog,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+    child: GestureDetector(
+      onTap: open ? () => showStickerBig(context, big, name, gold: gold) : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
+        decoration: BoxDecoration(
+          color: gold
+              ? _gold
+              : open
+              ? LifeColors.heartBgTop
+              : LifeColors.fog,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+        child: Column(
+          children: [
+            art,
+            const SizedBox(height: AppGap.xs),
+            Text(
+              open ? name : hint,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: lifeText(
+                AppText.label,
+                weight: FontWeight.w700,
+                color: open ? LifeColors.ink : LifeColors.sub,
+              ),
+            ),
+          ],
+        ),
       ),
+    ),
+  );
+}
+
+/// 모은 스티커 한 장을 크게 보고 갤러리에 저장한다.
+Future<void> showStickerBig(BuildContext context, Widget art, String name, {bool gold = false}) =>
+    showDialog<void>(
+      context: context,
+      builder: (_) => Theme(data: heartTheme, child: _StickerBig(art, name, gold)),
+    );
+
+/// 가로 1024픽셀 PNG로 찍는다. 테스트에서는 진짜로 그릴 수 없어 바꿔 끼운다.
+@visibleForTesting
+Future<Uint8List> Function(RenderRepaintBoundary box) stickerPng = (box) async {
+  final image = await box.toImage(pixelRatio: 1024 / box.size.width);
+  final png = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return png!.buffer.asUint8List();
+};
+
+class _StickerBig extends ConsumerStatefulWidget {
+  const _StickerBig(this.art, this.name, this.gold);
+  final Widget art;
+  final String name;
+  final bool gold;
+
+  @override
+  ConsumerState<_StickerBig> createState() => _StickerBigState();
+}
+
+class _StickerBigState extends ConsumerState<_StickerBig> {
+  final _picture = GlobalKey();
+  bool _busy = false;
+  String? _say;
+
+  Future<void> _save() async {
+    if (ref.read(practiceProvider) != null) {
+      return setState(() => _say = '체험에서는 저장하지 않아요.');
+    }
+    setState(() {
+      _busy = true;
+      _say = null;
+    });
+    String say;
+    try {
+      final box = _picture.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final png = await stickerPng(box);
+      final gold = widget.gold ? '금빛 ' : '';
+      await saveToGallery(png, 'Lifecraft $gold${widget.name}');
+      say = '갤러리에 저장했어!';
+    } catch (_) {
+      say = '저장하지 못했어. 다시 한 번 눌러 줘.';
+    }
+    if (mounted) {
+      setState(() {
+        _busy = false;
+        _say = say;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(AppGap.xl),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          art,
-          const SizedBox(height: AppGap.xs),
-          Text(
-            open ? name : hint,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: lifeText(
-              AppText.label,
-              weight: FontWeight.w700,
-              color: open ? LifeColors.ink : LifeColors.sub,
+          Center(
+            child: RepaintBoundary(
+              key: _picture,
+              child: Container(
+                padding: const EdgeInsets.all(AppGap.lg),
+                decoration: BoxDecoration(
+                  color: widget.gold ? _gold : LifeColors.heartBgTop,
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                ),
+                child: widget.art,
+              ),
             ),
           ),
+          const SizedBox(height: AppGap.md),
+          Text(
+            widget.gold ? '금빛 ${widget.name}' : widget.name,
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.heading, weight: FontWeight.w900),
+          ),
+          if (_say != null) ...[
+            const SizedBox(height: AppGap.xs),
+            Text(
+              _say!,
+              textAlign: TextAlign.center,
+              style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
+            ),
+          ],
+          const SizedBox(height: AppGap.md),
+          PillButton('사진으로 저장하기', onPressed: _busy ? null : _save),
+          const SizedBox(height: AppGap.sm),
+          PillButton('닫기', dark: false, onPressed: () => Navigator.pop(context)),
         ],
       ),
     ),

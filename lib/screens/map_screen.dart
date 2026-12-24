@@ -8,6 +8,7 @@ import '../providers/heart_provider.dart';
 import '../providers/settings_provider.dart';
 import 'life_shell.dart';
 import 'settings_screen.dart';
+import 'video_screen.dart';
 
 /// 지도 파일에 밝기와 배운 만큼을 끼워 넣는다. 약속은 `docs/MAPS.md`.
 String mapPage(String html, {required bool dark, String? state}) {
@@ -81,7 +82,17 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                 ? NavigationDecision.navigate
                 : NavigationDecision.prevent;
           }
-          launchUrl(uri, mode: LaunchMode.externalApplication);
+          final video = youtubeId(uri);
+          if (video != null) {
+            // 아이 폰에서 유튜브가 막혀 있어도 볼 수 있게 앱 안에서 연다.
+            if (mounted) {
+              Navigator.of(
+                context,
+              ).push(MaterialPageRoute<void>(builder: (_) => VideoPage(id: video)));
+            }
+          } else {
+            launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
           return NavigationDecision.prevent;
         },
       ),
@@ -121,9 +132,9 @@ class _MapScreenState extends ConsumerState<MapScreen> {
         backgroundColor: dark ? const Color(0xFF141B32) : const Color(0xFFF3F7FF),
         appBar: LifeTopBar(
           child: widget.child,
-          onSettings: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => SettingsPage(child: widget.child)),
-          ),
+          onSettings: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => SettingsPage(child: widget.child))),
         ),
         body: SafeArea(
           top: false,

@@ -172,6 +172,8 @@ class _DidSheetState extends ConsumerState<_DidSheet> {
                       ),
                     ),
                     const SizedBox(width: AppGap.sm),
+                    PowerTag(n.power),
+                    const SizedBox(width: AppGap.sm),
                     TickMark(done.contains(n.message)),
                   ],
                 ),

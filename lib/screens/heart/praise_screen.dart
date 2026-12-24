@@ -258,11 +258,15 @@ class _DayRecord extends ConsumerWidget {
     if (day == null) return const SizedBox(height: 80);
     final target = HeartService.dayId(childId, date);
     final seen = ref.watch(seenProvider(childId))[target];
-    final done = day.tasks.where((t) => day.done.contains(t.id)).toList();
+    // 기본 할 일 다음에 힘 순서로 모아, 같은 분류끼리 붙어 있게 한다.
+    final tasks = [...day.basics, for (final p in HeartPower.values) ...day.ofPower(p)];
+    final done = tasks.where((t) => day.done.contains(t.id)).toList();
     final left = day.rest
         ? const <DayTask>[]
-        : day.tasks.where((t) => !day.done.contains(t.id)).toList();
-    final dids = ref.watch(didsProvider(childId)).where((n) => dayOf(n.date) == date).toList();
+        : tasks.where((t) => !day.done.contains(t.id)).toList();
+    final dids = ref.watch(didsProvider(childId)).where((n) => dayOf(n.date) == date).toList()
+      ..sort((a, b) => (a.power ?? 9).compareTo(b.power ?? 9));
+    int? powerOf(DayTask t) => t.group == 'power' ? t.power : null;
     final sub = lifeText(AppText.body, color: LifeColors.sub);
     void praise(String what, int? power) => openHeartPage(
       context,
@@ -297,7 +301,13 @@ class _DayRecord extends ConsumerWidget {
           if (left.isNotEmpty) ...[
             _head(label == '오늘' ? '아직 안 한 일' : '안 한 일', left.length),
             _grid([
-              for (final t in left) _item(taskIcon(t.title, power: t.power), t.title, done: false),
+              for (final t in left)
+                _item(
+                  taskIcon(t.title, power: t.power),
+                  t.title,
+                  tag: PowerTag(powerOf(t), other: '기본'),
+                  done: false,
+                ),
             ]),
           ],
           if (done.isEmpty && dids.isEmpty) ...[
@@ -310,6 +320,7 @@ class _DayRecord extends ConsumerWidget {
                 _item(
                   taskIcon(t.title, power: t.power),
                   t.title,
+                  tag: PowerTag(powerOf(t), other: '기본'),
                   done: true,
                   onTap: () => praise(t.title, t.power),
                 ),
@@ -318,6 +329,8 @@ class _DayRecord extends ConsumerWidget {
                 _item(
                   HeartPower.of(n.power)?.icon ?? 'day_record',
                   n.message,
+                  tag: PowerTag(n.power),
+                  extra: true,
                   done: true,
                   color: LifeColors.warm,
                   onTap: () => praise(n.message, n.power),
@@ -379,6 +392,8 @@ class _DayRecord extends ConsumerWidget {
   Widget _item(
     String icon,
     String title, {
+    required Widget tag,
+    bool extra = false,
     required bool done,
     Color color = LifeColors.fog,
     VoidCallback? onTap,
@@ -394,11 +409,34 @@ class _DayRecord extends ConsumerWidget {
           PixelIcon(icon, size: PixelSize.sm),
           const SizedBox(width: AppGap.snug),
           Expanded(
-            child: Text(
-              title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: lifeText(AppText.body, weight: FontWeight.w700, height: 1.3),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    tag,
+                    if (extra) ...[
+                      const SizedBox(width: AppGap.xs),
+                      Flexible(
+                        child: Text(
+                          '또 한 일',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: lifeText(AppText.caption, color: warmInk),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: AppGap.xxs),
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: lifeText(AppText.body, weight: FontWeight.w700, height: 1.3),
+                ),
+              ],
             ),
           ),
           const SizedBox(width: AppGap.xs),
@@ -701,13 +739,12 @@ class _PraiseLinesState extends ConsumerState<_PraiseLines> {
       children: [
         Text('예시 문구', style: lifeText(AppText.heading, weight: FontWeight.w800)),
         const SizedBox(height: AppGap.sm),
-        PowerPicker(
-          value: _power?.no,
-          onChanged: (v) => setState(() => _power = HeartPower.of(v)),
-        ),
+        PowerPicker(value: _power?.no, onChanged: (v) => setState(() => _power = HeartPower.of(v))),
         const SizedBox(height: AppGap.sm),
         Text(
-          _power == null ? '어디에나 어울리는 문구예요. 누르면 카드에 들어가요.' : '‘${_power!.title}’ 문구예요. 누르면 카드에 들어가요.',
+          _power == null
+              ? '어디에나 어울리는 문구예요. 누르면 카드에 들어가요.'
+              : '‘${_power!.title}’ 문구예요. 누르면 카드에 들어가요.',
           style: lifeText(AppText.body, color: LifeColors.sub),
         ),
         for (final l in lines)

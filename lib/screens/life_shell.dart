@@ -189,24 +189,13 @@ class LifeWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ink = Theme.of(context).brightness == Brightness.dark ? Colors.white : LifeColors.ink;
-    return Text.rich(
-      const TextSpan(
-        children: [
-          TextSpan(
-            text: 'Life',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-          TextSpan(
-            text: 'craft',
-            style: TextStyle(fontWeight: FontWeight.w600),
-          ),
-        ],
-      ),
-      semanticsLabel: 'Lifecraft',
+    return Text(
+      'Lifecraft',
       textScaler: TextScaler.noScaling, // 자리가 정해진 로고라 글씨 크기 설정을 따르지 않는다.
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        fontSize: AppText.titleLg,
-        letterSpacing: -0.9,
+      style: TextStyle(
+        fontFamily: 'LifeLogo',
+        fontSize: AppText.numSm,
+        letterSpacing: -0.7,
         height: 1,
         color: ink,
       ),

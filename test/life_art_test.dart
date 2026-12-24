@@ -33,7 +33,9 @@ void main() {
       expect(html, isNot(contains('data:font')), reason: p);
       expect(html, contains('<!--LIFE-->'), reason: p);
     }
-    expect(others.where((p) => !maps.contains(p)), isEmpty);
+    // 로고 글자만 뽑은 글꼴(OFL)과 그 사용 허락 글
+    final logo = others.where((p) => RegExp(r'fonts.(LifeLogo-Black\.ttf|OFL-NunitoSans\.txt)$').hasMatch(p));
+    expect(others.where((p) => !maps.contains(p) && !logo.contains(p)), isEmpty);
   });
 
   for (final path in files) {
