@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.3.1+69** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.3.2+70** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.

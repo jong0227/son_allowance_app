@@ -903,13 +903,37 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('AI 영어 친구: 인증키가 없으면 나오지 않는다', (tester) async {
+  testWidgets('AI 영어 친구: 꺼져 있어도 입구가 보이고 부모 암호를 확인한다', (tester) async {
     await open(tester, AppSettings.childRole, size: const Size(411, 960), seed: full);
     await tab(tester, '이야기');
     await tester.ensureVisible(find.text('영어 일기').first);
     await tester.tap(find.text('영어 일기').first);
     await settle(tester);
-    expect(find.text('AI 친구랑 이야기하며 쓰기'), findsNothing);
+    final entry = find.text('AI 친구랑 이야기하며 쓰기');
+    expect(entry, findsOneWidget);
+    expect(find.text('이 폰에서 부모님이 먼저 켜 주세요'), findsOneWidget);
+    await tester.tap(entry);
+    await settle(tester);
+    expect(find.text('부모님이 먼저 켜 주세요'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await settle(tester);
+
+    final container = ProviderScope.containerOf(tester.element(entry));
+    await tester.runAsync(() => container.read(settingsProvider.notifier).setParentPasscode('1234'));
+    await tester.tap(entry);
+    await settle(tester);
+    expect(find.text('부모 암호 입력'), findsOneWidget);
+    final field = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
+    await tester.enterText(field, '9999');
+    await tester.tap(find.text('확인'));
+    await settle(tester);
+    expect(find.text('암호가 맞지 않아요.'), findsOneWidget);
+    await tester.enterText(field, '1234');
+    await tester.tap(find.text('확인'));
+    await settle(tester);
+    expect(find.byType(BuddySettingsPage), findsOneWidget);
+    expect(find.text('AI 영어 친구'), findsOneWidget);
+    expect(container.read(settingsProvider).isChild, isTrue);
     await finish(tester);
   });
 
@@ -967,7 +991,7 @@ void main() {
     final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
     final c = ProviderScope.containerOf(nav.context);
     final child = (await c.read(databaseProvider).allChildrenRaw()).single;
-    nav.push(MaterialPageRoute<void>(builder: (_) => BuddySettingsPage(child: child)));
+    nav.push(MaterialPageRoute<void>(builder: (_) => BuddySettingsPage(childId: child.id)));
     await settle(tester);
     c.read(buddyUseProvider.notifier).add(48200);
     await tester.ensureVisible(find.text('5번'));
