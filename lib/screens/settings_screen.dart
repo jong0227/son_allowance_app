@@ -502,7 +502,7 @@ class SettingsScreen extends ConsumerWidget {
       child: SwitchListTile(
         secondary: const Icon(Icons.favorite_border),
         title: Text('${child.name}에게 하트 모드 켜기'),
-        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science 단추가 생겨요. 꺼도 기록은 남아요.'),
+        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science 단추가 생겨요. 아이 폰에서는 늘 켜져 있어요.'),
         value: child.heartEnabled,
         onChanged: (v) => ref
             .read(databaseProvider)

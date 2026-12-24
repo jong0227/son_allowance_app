@@ -142,4 +142,76 @@ void main() {
       spots.clear();
     }
   });
+
+  // 저장된 값이 꺼져 있을 때 LifeShell을 띄운다.
+  Future<(AppDatabase, DateTime)> pumpOff(WidgetTester tester, String owner) async {
+    tester.view.physicalSize = const ui.Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // 이미 쓰던 폰: 처음 한 번만 하는 정리는 끝나 있다.
+    SharedPreferences.setMockInitialValues({
+      'deviceOwner': owner,
+      'pastExpenseReclassified': true,
+      'interestNormalizedV1': true,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final before = DateTime(2026, 1, 1);
+    await db.upsertChild(
+      ChildrenCompanion.insert(id: 'k', name: '첫째', updatedAt: Value(before)),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
+        child: MaterialApp(
+          theme: buildLightTheme(),
+          home: StreamBuilder(
+            stream: db.watchChildren(),
+            builder: (_, snap) =>
+                snap.hasData ? LifeShell(child: snap.data!.single) : const SizedBox(),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    return (db, before);
+  }
+
+  testWidgets('아이 폰: 하트가 꺼져 있어도 켜지고, 부모가 꺼도 다시 켜진다', (tester) async {
+    final (db, before) = await pumpOff(tester, AppSettings.childRole);
+    expect(find.byType(ModeSwitch), findsWidgets);
+    var child = (await db.allChildrenRaw()).single;
+    expect(child.heartEnabled, isTrue);
+    // 더 새로운 부모 기록을 이기지 않도록 1초만 늦춘다.
+    expect(child.updatedAt, before.add(const Duration(seconds: 1)));
+
+    final later = DateTime(2026, 6, 1);
+    await db.updateChildPartial(
+      'k',
+      ChildrenCompanion(heartEnabled: const Value(false), updatedAt: Value(later)),
+    );
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    child = (await db.allChildrenRaw()).single;
+    expect(child.heartEnabled, isTrue);
+    expect(child.updatedAt, later.add(const Duration(seconds: 1)));
+    expect(find.byType(ModeSwitch), findsWidgets);
+    await finish(tester);
+  });
+
+  testWidgets('부모 폰: 꺼 둔 하트를 앱이 마음대로 켜지 않는다', (tester) async {
+    final (db, before) = await pumpOff(tester, '엄마');
+    expect(find.byType(ModeSwitch), findsNothing);
+    final child = (await db.allChildrenRaw()).single;
+    expect(child.heartEnabled, isFalse);
+    expect(child.updatedAt, before);
+    await finish(tester);
+  });
 }

@@ -1,8 +1,11 @@
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../providers/database_provider.dart';
 import '../providers/heart_provider.dart';
+import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/child_avatar.dart';
 import '../widgets/life_art.dart';
@@ -27,7 +30,7 @@ final appModeProvider = StateProvider<AppMode>((ref) => AppMode.heart);
 
 /// 맨 위 단추로 네 모드를 오간다. 지도(Math·Science)는 처음 누를 때 만든다.
 ///
-/// 하트가 꺼진 아이(기본값)는 지금 앱과 똑같이 용돈 화면만 나온다.
+/// 아이 폰에서는 하트가 늘 켜져 있다. 부모 폰에서 하트가 꺼진 아이를 보면 용돈 화면만 나온다.
 /// 용돈 화면(MainShell)은 하트 모드에서도 뒤에 살려 둔다 — 앱 시작 때 동기화 재연결·
 /// 용돈 일정 확보 같은 일을 MainShell이 하기 때문이다.
 class LifeShell extends ConsumerStatefulWidget {
@@ -51,19 +54,37 @@ class _LifeShellState extends ConsumerState<LifeShell> {
   @override
   void didUpdateWidget(LifeShell old) {
     super.didUpdateWidget(old);
-    if (old.child.id != widget.child.id || old.child.heartEnabled != widget.child.heartEnabled) {
+    if (old.child.id != widget.child.id ||
+        old.child.heartEnabled != widget.child.heartEnabled ||
+        !widget.child.heartEnabled) {
       _seed();
     }
   }
 
   /// 하트를 처음 켠 아이에게 기본 할 일을 넣어 둔다.
+  /// 아이 폰에서 꺼져 있으면 켠다. 부모 폰에도 켜진 것으로 전해진다.
   void _seed() {
+    final child = widget.child;
+    if (!child.heartEnabled && ref.read(settingsProvider).isChild) {
+      ref
+          .read(databaseProvider)
+          .updateChildPartial(
+            child.id,
+            ChildrenCompanion(
+              heartEnabled: const Value(true),
+              // 지금 시각을 쓰면 아직 못 받은 부모의 다른 변경(이자율 등)을 덮어쓴다.
+              // 1초만 늦춰, 더 새로운 부모 기록이 오면 그것을 받고 다시 켠다.
+              updatedAt: Value(child.updatedAt.add(const Duration(seconds: 1))),
+            ),
+          );
+    }
     if (widget.child.heartEnabled) ref.read(heartServiceProvider).seedStarters(widget.child.id);
   }
 
   @override
   Widget build(BuildContext context) {
-    final child = widget.child;
+    final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
+    final child = isChild ? widget.child.copyWith(heartEnabled: true) : widget.child;
     if (!child.heartEnabled) return MainShell(child: child);
     final mode = ref.watch(appModeProvider);
     _opened.add(mode);
