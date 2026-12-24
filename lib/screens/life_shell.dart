@@ -81,7 +81,7 @@ class _LifeShellState extends ConsumerState<LifeShell> {
   }
 }
 
-/// 네 모드가 똑같이 쓰는 맨 위 줄: Lifecraft · 얼굴 · 2×2 단추 · 톱니바퀴.
+/// 네 모드가 똑같이 쓰는 맨 위 줄: Lifecraft · 2×2 단추(정가운데) · 얼굴 · 톱니바퀴.
 /// 모드를 바꿔도 자리가 움직이지 않는다.
 class LifeTopBar extends StatelessWidget implements PreferredSizeWidget {
   const LifeTopBar({super.key, required this.child, required this.onSettings});
@@ -106,36 +106,55 @@ class LifeTopBar extends StatelessWidget implements PreferredSizeWidget {
       surfaceTintColor: Colors.transparent,
       // 바탕이 투명이라 자동 판단하면 상태바 글자가 흰색이 된다.
       systemOverlayStyle: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      // 양쪽이 같은 폭을 나눠 가져서 가운데 단추가 화면 정가운데에 온다.
       title: Row(
         children: [
-          const SizedBox(width: 14),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 84),
-            child: const FittedBox(fit: BoxFit.scaleDown, child: LifeWordmark()),
-          ),
-          IconButton(
-            tooltip: '프로필',
-            visualDensity: VisualDensity.compact,
-            icon: ChildAvatar(child: child, size: 30, editable: false),
-            onPressed: onSettings,
-          ),
-          Expanded(
-            child: Center(
-              child: child.heartEnabled
-                  ? const FittedBox(fit: BoxFit.scaleDown, child: ModeSwitch())
-                  : Text(
-                      '${child.name}의 용돈',
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4),
-                    ),
+          const Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(left: 14, right: AppGap.xs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: LifeWordmark(),
+              ),
             ),
           ),
-          IconButton(
-            tooltip: '설정 열기',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: onSettings,
+          if (child.heartEnabled)
+            const ModeSwitch()
+          else
+            Flexible(
+              child: Text(
+                '${child.name}의 용돈',
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.4),
+              ),
+            ),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: '프로필',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 42, height: 48),
+                    icon: ChildAvatar(child: child, size: 30, editable: false),
+                    onPressed: onSettings,
+                  ),
+                  IconButton(
+                    tooltip: '설정 열기',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(width: 42, height: 48),
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: onSettings,
+                  ),
+                  const SizedBox(width: AppGap.xs),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(width: AppGap.xs),
         ],
       ),
     );
@@ -152,8 +171,14 @@ class LifeWordmark extends StatelessWidget {
     return Text.rich(
       const TextSpan(
         children: [
-          TextSpan(text: 'Life', style: TextStyle(fontWeight: FontWeight.w900)),
-          TextSpan(text: 'craft', style: TextStyle(fontWeight: FontWeight.w600)),
+          TextSpan(
+            text: 'Life',
+            style: TextStyle(fontWeight: FontWeight.w900),
+          ),
+          TextSpan(
+            text: 'craft',
+            style: TextStyle(fontWeight: FontWeight.w600),
+          ),
         ],
       ),
       semanticsLabel: 'Lifecraft',
@@ -208,7 +233,10 @@ class ModeSwitch extends ConsumerWidget {
               fit: BoxFit.scaleDown,
               child: Row(
                 children: [
-                  Opacity(opacity: on ? 1 : 0.6, child: PixelIcon(m.icon, size: AppText.titleLg)),
+                  Opacity(
+                    opacity: on ? 1 : 0.6,
+                    child: PixelIcon(m.icon, size: AppText.titleLg),
+                  ),
                   const SizedBox(width: AppGap.xs),
                   Text(
                     m.label,

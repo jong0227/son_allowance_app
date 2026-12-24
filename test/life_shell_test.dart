@@ -26,19 +26,22 @@ void main() {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
     await db.upsertChild(
-        ChildrenCompanion.insert(id: 'k', name: '첫째', heartEnabled: const Value(true)));
+      ChildrenCompanion.insert(id: 'k', name: '첫째', heartEnabled: const Value(true)),
+    );
     await HeartService(db).praise('k', message: '잘했어', hearts: 7, by: '엄마');
     final child = (await db.allChildrenRaw()).single;
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
-        databaseProvider.overrideWithValue(db),
-      ],
-      child: MaterialApp(
-        theme: dark ? ThemeData.dark() : buildLightTheme(),
-        home: HeartShell(child: child),
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          databaseProvider.overrideWithValue(db),
+        ],
+        child: MaterialApp(
+          theme: dark ? ThemeData.dark() : buildLightTheme(),
+          home: HeartShell(child: child),
+        ),
       ),
-    ));
+    );
     await tester.pump(const Duration(milliseconds: 100));
     await tester.pump(const Duration(milliseconds: 100));
     return db;
@@ -61,9 +64,11 @@ void main() {
   testWidgets('부모: 칭찬하기 / 할 일·소원 / 가족회의', (tester) async {
     await pumpHeart(tester, '엄마');
     for (final t in ['칭찬하기', '아이 기록', '할 일·소원', '가족회의']) {
-      expect(find.descendant(of: find.byType(NavigationBar), matching: find.text(t)),
-          findsOneWidget,
-          reason: t);
+      expect(
+        find.descendant(of: find.byType(NavigationBar), matching: find.text(t)),
+        findsOneWidget,
+        reason: t,
+      );
     }
     expect(find.text('하트 가게'), findsNothing);
     await finish(tester);
@@ -87,29 +92,32 @@ void main() {
         final db = AppDatabase.forTesting(NativeDatabase.memory());
         addTearDown(db.close);
         await db.upsertChild(
-            ChildrenCompanion.insert(id: 'k', name: '첫째', heartEnabled: const Value(true)));
+          ChildrenCompanion.insert(id: 'k', name: '첫째', heartEnabled: const Value(true)),
+        );
         final child = (await db.allChildrenRaw()).single;
-        await tester.pumpWidget(ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            databaseProvider.overrideWithValue(db),
-          ],
-          child: MaterialApp(
-            theme: buildLightTheme(),
-            home: title is SizedBox
-                ? HeartShell(child: child)
-                : ResponsiveScaffold(
-                    selectedIndex: 0,
-                    onSelect: (_) {},
-                    appBar: LifeTopBar(child: child, onSettings: () {}),
-                    pages: [title],
-                    destinations: const [
-                      NavigationDestination(icon: Icon(Icons.home), label: '홈'),
-                      NavigationDestination(icon: Icon(Icons.settings), label: '설정'),
-                    ],
-                  ),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              sharedPreferencesProvider.overrideWithValue(prefs),
+              databaseProvider.overrideWithValue(db),
+            ],
+            child: MaterialApp(
+              theme: buildLightTheme(),
+              home: title is SizedBox
+                  ? HeartShell(child: child)
+                  : ResponsiveScaffold(
+                      selectedIndex: 0,
+                      onSelect: (_) {},
+                      appBar: LifeTopBar(child: child, onSettings: () {}),
+                      pages: [title],
+                      destinations: const [
+                        NavigationDestination(icon: Icon(Icons.home), label: '홈'),
+                        NavigationDestination(icon: Icon(Icons.settings), label: '설정'),
+                      ],
+                    ),
+            ),
           ),
-        ));
+        );
         await tester.pump(const Duration(milliseconds: 200));
         spots
           ..add(tester.getRect(find.byType(ModeSwitch)))
@@ -118,10 +126,18 @@ void main() {
         await finish(tester);
       }
       expect(spots.sublist(0, 3), spots.sublist(3));
-      // 프로필은 왼쪽, 설정은 오른쪽
-      expect(spots[1].right, lessThan(spots[0].left));
-      expect(spots[2].left, greaterThan(spots[0].right));
+      // 단추 오른쪽에 프로필, 그 옆 끝에 설정
+      expect(spots[1].left, greaterThan(spots[0].right));
+      expect(spots[2].left, greaterThanOrEqualTo(spots[1].right));
       expect(spots[0].height, lessThanOrEqualTo(LifeTopBar.height));
+      // 단추는 화면 정가운데
+      expect(
+        spots[0].center.dx,
+        moreOrLessEquals(
+          tester.view.physicalSize.width / tester.view.devicePixelRatio / 2,
+          epsilon: 0.5,
+        ),
+      );
       expect(tester.takeException(), isNull);
       spots.clear();
     }
