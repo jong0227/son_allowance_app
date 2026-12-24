@@ -100,7 +100,7 @@ class GamesCard extends ConsumerWidget {
                                 ? '월요일에 다시 열려'
                                 : _free(left)
                                 ? '체험이라 몇 번이든 · 꽝 없음'
-                                : '이번 주 $left번 남았어 · 꽝 없음',
+                                : '이번 주 $left번 · 하트 없이도 할 수 있어',
                             style: lifeText(
                               AppText.body,
                               weight: FontWeight.w700,
@@ -322,11 +322,8 @@ class _GamePageState extends ConsumerState<GamePage> {
     if (gifts == null) return HeartSubPage(title: game.title, child: const SizedBox.shrink());
     final slots = _playing ?? HeartService.spinSlots(gifts);
     final left = ref.watch(spinsLeftProvider(widget.childId));
-    final short =
-        HeartRules.spinCost - (ref.watch(heartBalanceProvider(widget.childId)).valueOrNull ?? 0);
     final busy = _playing != null;
-    final can =
-        !busy && _ready && left > 0 && short <= 0 && gifts.length >= HeartRules.spinMinGifts;
+    final can = !busy && _ready && left > 0 && gifts.length >= HeartRules.spinMinGifts;
     return HeartSubPage(
       title: game.title,
       child: HeartBody(
@@ -350,11 +347,9 @@ class _GamePageState extends ConsumerState<GamePage> {
                 ? '두근두근…'
                 : left == 0
                 ? '월요일에 다시 열려'
-                : short > 0
-                ? '하트가 $short개 더 필요해'
                 : !_ready
                 ? game.pickFirst!
-                : '하트 ${HeartRules.spinCost}개로 ${game.go}',
+                : game.go,
             onPressed: can ? () => _play(slots) : null,
           ),
           Text(

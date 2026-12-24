@@ -561,7 +561,7 @@ final spinGiftsProvider = StreamProvider<List<Wish>>((ref) {
 final spinsLeftProvider = Provider.family<int, String>((ref, childId) {
   final prefix = HeartService.spinPrefix(childId, ref.watch(todayProvider));
   final used = (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
-      .where((o) => o.id.startsWith(prefix))
+      .where((o) => o.id.startsWith(prefix) && HeartService.usesSpin(o))
       .length;
   return max(0, ref.watch(heartServiceProvider).spinsPerWeek - used);
 });

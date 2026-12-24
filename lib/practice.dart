@@ -66,7 +66,7 @@ class PracticeHostState extends State<PracticeHost> {
       );
       await HeartService(db).praise(
         childId,
-        message: '체험용 칭찬 카드예요. 받은 하트로 게임과 하트 가게를 써 보세요!',
+        message: '체험용 칭찬 카드예요. 하트 가게와 게임을 써 보세요!',
         hearts: practiceHearts,
         by: _real.read(settingsProvider).deviceOwner ?? '',
       );
@@ -294,7 +294,7 @@ class PracticeCard extends ConsumerWidget {
                     style: lifeText(AppText.title, weight: FontWeight.w800, color: Colors.white),
                   ),
                   Text(
-                    '하트 $practiceHearts개로 게임까지. 진짜 기록은 안 바뀌어요',
+                    '게임과 하트 가게까지. 진짜 기록은 안 바뀌어요',
                     style: lifeText(AppText.label, color: Colors.white),
                   ),
                 ],

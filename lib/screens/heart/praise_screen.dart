@@ -154,8 +154,10 @@ class _WishRequest extends ConsumerWidget {
         : await heartConfirm(
             context,
             '다음에 할까요?',
-            '하트 ${order.priceAtOrder}개가 아이에게 돌아가요. 왜 어려운지 직접 이야기해 주세요.',
-            '하트 돌려주기',
+            order.priceAtOrder == 0
+                ? '이 선물은 사라지고, 나온 주 안이면 아이가 게임을 한 번 더 할 수 있어요. 왜 어려운지 직접 이야기해 주세요.'
+                : '하트 ${order.priceAtOrder}개가 아이에게 돌아가요. 왜 어려운지 직접 이야기해 주세요.',
+            order.priceAtOrder == 0 ? '다음에 할게요' : '하트 돌려주기',
           );
     if (!yes || !context.mounted) return;
     final service = ref.read(heartServiceProvider);

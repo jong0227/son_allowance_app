@@ -203,7 +203,7 @@ void main() {
     await settle();
     for (var i = 0; i < 3; i++) {
       // 일주일 두 번을 넘겨도 된다
-      await tester.tap(find.textContaining('돌리기'));
+      await tester.tap(find.text('돌리기'));
       await settle(140);
       expect(find.textContaining('에서 나왔어!'), findsOneWidget, reason: '$i번째');
       if (i == 0) await shot('9_result');

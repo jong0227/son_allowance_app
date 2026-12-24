@@ -16,14 +16,12 @@ class HeartRules {
   /// 소원 가격은 이 여섯 칸만 쓴다(PLAN 2장).
   static const wishPrices = [10, 25, 50, 100, 200, 500];
 
-  /// 하트 룰렛: 한 번에 쓰는 하트, 일주일에 돌리는 횟수, 할인권 칸.
-  /// 할인권은 모두 낸 하트 이상이라 손해 보는 칸이 없다.
-  static const spinCost = 5;
+  /// 하트 게임: 하트를 내지 않는다. 일주일에 하는 횟수와, 가게에서 쓰는 할인권 칸.
   static const spinsPerWeek = 2;
-  static const spinCoupons = [5, 8, 15];
+  static const spinCoupons = [3, 5];
 
   /// 부모가 넣은 선물이 이만큼은 있어야 룰렛이 열린다.
-  static const spinMinGifts = 3;
+  static const spinMinGifts = 2;
   static const spinMaxGifts = 7;
 
   /// 아이는 그날 체크를 다음 날 이 시각까지 고칠 수 있다(자기 전에 깜빡한 것).

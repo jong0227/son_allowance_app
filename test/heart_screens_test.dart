@@ -697,11 +697,11 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('하트 게임'));
     await settle(tester);
-    await tester.tap(find.text('기본 선물 5개로 켜기'));
+    await tester.tap(find.text('기본 선물 3개로 켜기'));
     await settle(tester);
-    expect(find.text('선물 5개'), findsOneWidget);
+    expect(find.text('선물 3개'), findsOneWidget);
     await shot(tester, 'r_manage');
-    expect(await s.db.select(s.db.wishes).get(), hasLength(5));
+    expect(await s.db.select(s.db.wishes).get(), hasLength(3));
     await finish(tester);
 
     final c = await open(
@@ -715,7 +715,7 @@ void main() {
       },
     );
     await tab(tester, '하트 가게');
-    expect(find.text('저녁 메뉴 고르기'), findsNothing); // 선물은 소원 목록에 섞이지 않는다
+    expect(find.text('간식 하나 고르기'), findsNothing); // 선물은 소원 목록에 섞이지 않는다
     await shot(tester, 'r_shop');
     await tester.tap(find.text('하트 게임'));
     await settle(tester);
@@ -723,7 +723,7 @@ void main() {
     await tester.tap(find.text('하트 룰렛'));
     await settle(tester);
     await shot(tester, 'r_wheel');
-    await tester.tap(find.text('하트 5개로 돌리기'));
+    await tester.tap(find.text('돌리기'));
     await settle(tester);
     expect(find.text('두근두근…'), findsOneWidget);
     for (var i = 0; i < 5; i++) {
@@ -736,7 +736,7 @@ void main() {
       find.descendant(of: find.byType(Dialog), matching: find.text(keepWords(order.titleAtOrder))),
       findsOneWidget,
     );
-    expect(await c.balance('k'), 25);
+    expect(await c.balance('k'), 30); // 하트를 쓰지 않는다
     await tester.tap(find.text('좋아!'));
     await settle(tester);
     expect(find.text('이번 주에 1번 더 할 수 있어'), findsOneWidget);
@@ -766,12 +766,12 @@ void main() {
       await tester.tap(find.text(title));
       await settle(tester);
       if (pick != null) {
-        expect(find.text('하트 5개로 $go'), findsNothing); // 먼저 골라야 한다
+        expect(find.text(go), findsNothing); // 먼저 골라야 한다
         await tester.tap(find.text(pick).first);
         await settle(tester);
       }
       await shot(tester, '${title}_1');
-      await tester.tap(find.text('하트 5개로 $go'));
+      await tester.tap(find.text(go));
       await settle(tester);
       expect(find.text('두근두근…'), findsOneWidget);
       for (var i = 0; i < 60 && find.byType(Dialog).evaluate().isEmpty; i++) {
@@ -787,7 +787,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(await s.balance('k'), 25);
+      expect(await s.balance('k'), 30);
       await tester.tap(find.text('좋아!'));
       await settle(tester);
       expect(find.text('이번 주에 1번 더 할 수 있어'), findsOneWidget);
@@ -810,7 +810,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('구슬 오래 버티기'));
     await settle(tester);
-    await tester.tap(find.text('하트 5개로 구슬 떨어뜨리기'));
+    await tester.tap(find.text('구슬 떨어뜨리기'));
     await settle(tester);
     await tester.pageBack();
     await settle(tester);
@@ -961,7 +961,7 @@ void main() {
       seed: (s) async {
         await s.addWishStarters(by: '엄마');
         await s.addSpinStarters(by: '엄마');
-        await s.praise('k', message: '잘했어', hearts: 25, by: '엄마');
+        await s.praise('k', message: '잘했어', hearts: 20, by: '엄마');
         await s.spin('k', by: '아들', random: _Always(3)); // 두 번째 할인권 칸
       },
     );
@@ -969,12 +969,12 @@ void main() {
     await tester.tap(find.text('거실에서 다 같이 자기'));
     await settle(tester);
     expect(find.text('신청하기'), findsNothing); // 하트 20개로는 모자라다
-    await tester.tap(find.text('하트 8개 할인권 쓰기'));
+    await tester.tap(find.text('하트 5개 할인권 쓰기'));
     await settle(tester);
     await shot(tester, 'r_coupon');
     await tester.tap(find.text('신청하기'));
     await settle(tester);
-    expect(await s.balance('k'), 3);
+    expect(await s.balance('k'), 0);
     await finish(tester);
   });
 
@@ -1842,10 +1842,8 @@ void main() {
       expect(await s.balance('k'), 0);
     });
 
-    test('룰렛: 일주일 두 번까지, 하트가 모자라면 못 돌리고, 다음 주에 다시 열린다', () async {
-      Future<int> spin(DateTime at, [int slot = 1]) =>
-          s.spin('k', by: '아들', random: _Always(slot), now: at);
-      await s.praise('k', message: '잘했어', hearts: 14, by: '엄마', now: now);
+    test('룰렛: 하트 없이 일주일 두 번까지, 다음 주에 다시 열린다', () async {
+      Future<int> spin(DateTime at) => s.spin('k', by: '아들', random: _Always(1), now: at);
       await expectLater(spin(now), throwsA(isA<HeartRefused>())); // 아직 안 켰다
       await s.addSpinStarters(by: '엄마');
       await s.addSpinStarters(by: '아빠');
@@ -1853,44 +1851,73 @@ void main() {
       await spin(now);
       await spin(now);
       await expectLater(spin(now), throwsA(isA<HeartRefused>()));
-      final next = now.add(const Duration(days: 7));
-      await expectLater(spin(next), throwsA(isA<HeartRefused>())); // 4개 남음
-      await s.praise('k', message: '또 잘했어', hearts: 1, by: '엄마', now: next);
-      await spin(next);
+      await spin(now.add(const Duration(days: 7)));
+      expect(await s.balance('k'), 0);
+      expect(await s.db.select(s.db.heartLedger).get(), isEmpty);
+    });
+
+    test('룰렛 선물은 아이가 취소할 수 없고, 부모가 미루면 한 번 더 할 수 있다', () async {
+      await s.addSpinStarters(by: '엄마');
+      Future<int> spin() => s.spin('k', by: '아들', random: _Always(1), now: now);
+      await spin();
+      final id = (await s.db.select(s.db.wishOrders).get()).single.id;
+      await expectLater(s.cancelWish(id, by: '아들'), throwsA(isA<HeartRefused>()));
+      await s.rejectWish(id, by: '엄마');
+      await spin();
+      await spin();
+      await expectLater(spin(), throwsA(isA<HeartRefused>()));
+      expect(await s.db.select(s.db.wishOrders).get(), hasLength(3));
       expect(await s.balance('k'), 0);
     });
 
-    test('룰렛 선물은 아이가 취소할 수 없고, 부모가 미루면 하트가 돌아온다', () async {
-      await s.addSpinStarters(by: '엄마');
-      await s.praise('k', message: '잘했어', hearts: 5, by: '엄마');
-      await s.spin('k', by: '아들', random: _Always(1));
-      final id = (await s.db.select(s.db.wishOrders).get()).single.id;
-      await expectLater(s.cancelWish(id, by: '아들'), throwsA(isA<HeartRefused>()));
-      expect(await s.balance('k'), 0);
-      await s.rejectWish(id, by: '엄마');
-      expect(await s.balance('k'), 5);
+    test('켜 둔 게임 선물을 새 목록에 맞추되, 뺀 것과 직접 넣은 것은 그대로 둔다', () async {
+      Future<void> old(String id, String title, {bool gone = false}) => s.db
+          .into(s.db.wishes)
+          .insert(
+            WishesCompanion.insert(
+              id: id,
+              title: title,
+              price: 0,
+              enabled: const Value(false),
+              updatedAt: Value(now),
+              deletedAt: Value(gone ? now : null),
+            ),
+          );
+      await old('sg_s0', '저녁 메뉴 고르기');
+      await old('sg_s1', '보드게임 한 판 같이 하기');
+      await old('sg_s2', '15분 늦게 자기');
+      await old('sg_s3', '간식 하나 고르기');
+      await old('sg_s4', '엄마 아빠와 둘이 산책', gone: true);
+      await old('mine', '저녁 메뉴 고르기');
+      for (var i = 0; i < 2; i++) {
+        await s.seedStarters('k', now: now); // 여러 번 열어도 같다
+      }
+      final rows = await s.db.select(s.db.wishes).get();
+      expect(
+        {for (final w in rows.where(HeartService.isSpinGift)) w.id: w.title},
+        {'sg_s2': '잠자는 시간 10분 연장권', 'sg_s3': '간식 하나 고르기', 'mine': '저녁 메뉴 고르기'},
+      );
+      expect(
+        rows.singleWhere((w) => w.id == 'sg_s2').updatedAt,
+        now.add(const Duration(seconds: 1)),
+      );
     });
 
     test('할인권: 한 번만 쓰고, 신청을 취소하면 하트와 함께 돌아온다', () async {
       await s.addSpinStarters(by: '엄마');
       await s.addWishStarters(by: '엄마');
-      await s.praise('k', message: '잘했어', hearts: 40, by: '엄마');
-      await s.spin('k', by: '아들', random: _Always(6)); // 15개 할인권
+      await s.praise('k', message: '잘했어', hearts: 45, by: '엄마');
+      await s.spin('k', by: '아들', random: _Always(3)); // 5개 할인권
       final coupon = (await s.db.select(s.db.wishOrders).get()).single;
-      expect((coupon.status, coupon.priceAtOrder), ('coupon', 15));
-      // 할인보다 싼 소원에는 못 쓰고, 할인권도 그대로다
-      await expectLater(
-        s.requestWish('k', 'wi_s0', by: '아들', couponId: coupon.id),
-        throwsA(isA<HeartRefused>()),
-      );
-      final order = await s.requestWish('k', 'wi_s1', by: '아들', couponId: coupon.id);
-      expect(await s.balance('k'), 25); // 40 - 5 - (25 - 15)
+      expect((coupon.status, coupon.priceAtOrder), ('coupon', 5));
+      final order = await s.requestWish('k', 'wi_s0', by: '아들', couponId: coupon.id);
+      expect(await s.balance('k'), 40); // 10개짜리를 5개에
       await expectLater(
         s.requestWish('k', 'wi_s2', by: '아들', couponId: coupon.id),
         throwsA(isA<HeartRefused>()),
       );
       await s.cancelWish(order, by: '아들');
-      expect(await s.balance('k'), 35);
+      expect(await s.balance('k'), 45);
       final again = await s.requestWish('k', 'wi_s2', by: '아들', couponId: coupon.id);
       expect(await s.balance('k'), 0);
       await s.fulfillWish(again, by: '엄마');
