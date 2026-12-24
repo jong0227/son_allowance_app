@@ -159,7 +159,7 @@ class SettingsScreen extends ConsumerWidget {
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => BuddySettingsPage(child: child)),
+            MaterialPageRoute(builder: (_) => BuddySettingsPage(childId: child.id)),
           ),
         ),
         ListTile(

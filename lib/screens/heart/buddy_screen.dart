@@ -7,27 +7,57 @@ import '../../demo.dart';
 import '../../practice.dart';
 import '../../providers/buddy_provider.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../services/english_buddy.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import '../../widgets/parent_passcode_dialog.dart';
 import 'heart_widgets.dart';
 import 'story_screen.dart';
 
-/// 영어 일기 화면의 입구. 부모가 켜지 않았으면 나오지 않는다.
+/// 영어 일기 화면의 입구. 꺼져 있으면 같은 폰에서 부모가 켤 수 있게 안내한다.
 class BuddyEntry extends ConsumerWidget {
   const BuddyEntry({super.key, required this.childId});
   final String childId;
 
+  Future<void> _open(BuildContext context, WidgetRef ref) async {
+    if (ref.read(buddyOnProvider)) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(builder: (_) => BuddyPage(childId: childId)),
+      );
+      return;
+    }
+    final settings = ref.read(settingsProvider);
+    if (settings.isChild && !settings.hasParentPasscode) {
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('부모님이 먼저 켜 주세요'),
+          content: const Text(
+            '이 폰에서 설정 → 잠금과 사용자로 들어가 부모 모드로 바꾼 다음, '
+            '설정의 AI 영어 친구에서 켜 주세요.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('닫기')),
+          ],
+        ),
+      );
+      return;
+    }
+    if (!await askParentPasscode(context, ref) || !context.mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => BuddySettingsPage(childId: childId)),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    if (!ref.watch(buddyOnProvider)) return const SizedBox.shrink();
+    final on = ref.watch(buddyOnProvider);
     return LifeCard(
       color: LifeColors.lav,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      onTap: () => Navigator.of(
-        context,
-      ).pushReplacement(MaterialPageRoute<void>(builder: (_) => BuddyPage(childId: childId))),
+      onTap: () => _open(context, ref),
       child: Row(
         children: [
           const Fox(FoxFace.encourage, size: 60, always: true),
@@ -41,7 +71,7 @@ class BuddyEntry extends ConsumerWidget {
                   style: lifeText(AppText.titleLg, weight: FontWeight.w900, color: Colors.white),
                 ),
                 Text(
-                  '한국어로 말해도 영어로 바꿔 줘',
+                  on ? '한국어로 말해도 영어로 바꿔 줘' : '이 폰에서 부모님이 먼저 켜 주세요',
                   style: lifeText(AppText.body, weight: FontWeight.w700, color: Colors.white),
                 ),
               ],
@@ -498,8 +528,8 @@ class _ChatBubbleState extends State<ChatBubble> {
 
 /// 설정 > AI 영어 친구. 아이가 쓰는 폰에서 부모 모드로 들어와 켠다.
 class BuddySettingsPage extends ConsumerStatefulWidget {
-  const BuddySettingsPage({super.key, required this.child});
-  final Child child;
+  const BuddySettingsPage({super.key, required this.childId});
+  final String childId;
 
   @override
   ConsumerState<BuddySettingsPage> createState() => _BuddySettingsPageState();
@@ -537,7 +567,7 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
   @override
   Widget build(BuildContext context) {
     final on = ref.watch(buddyKeyProvider).valueOrNull != null;
-    final chats = ref.watch(buddyChatsProvider(widget.child.id));
+    final chats = ref.watch(buddyChatsProvider(widget.childId));
     final use = ref.watch(buddyUseProvider);
     final plan = ref.read(buddyUseProvider.notifier);
     final sub = lifeText(AppText.body, color: LifeColors.sub, height: 1.5);
