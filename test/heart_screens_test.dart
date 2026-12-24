@@ -697,11 +697,11 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('하트 게임'));
     await settle(tester);
-    await tester.tap(find.text('기본 선물 6개로 켜기'));
+    await tester.tap(find.text('기본 선물 7개로 켜기'));
     await settle(tester);
-    expect(find.text('선물 6개'), findsOneWidget);
+    expect(find.text('선물 7개'), findsOneWidget);
     await shot(tester, 'r_manage');
-    expect(await s.db.select(s.db.wishes).get(), hasLength(6));
+    expect(await s.db.select(s.db.wishes).get(), hasLength(7));
     await finish(tester);
 
     final c = await open(
@@ -1901,6 +1901,7 @@ void main() {
           'sg_s5': '아빠 코스터 1회권',
           'sg_s6': '차에서 들을 노래 정하기',
           'sg_s7': '모험 놀이 아빠 이용권',
+          'sg_s8': '댄스타임 10분',
           'mine': '저녁 메뉴 고르기',
         },
       );
