@@ -318,8 +318,8 @@ class HeartService {
     if (!childCanEdit(date, now ?? DateTime.now())) throw HeartDayLocked(dayOf(date));
   }
 
-  /// 체크(기록). 하트는 생기지 않는다.
-  Future<void> check(String childId, DateTime date, String taskId,
+  /// 체크(기록). 하트는 생기지 않는다. 아이가 오늘 한 Brilliant면 뽑기권을 준다.
+  Future<TicketGain?> check(String childId, DateTime date, String taskId,
       {String by = '', bool isParent = false, DateTime? now}) async {
     _assertCanEdit(date, isParent: isParent, now: now);
     final at = now ?? DateTime.now();
@@ -335,7 +335,15 @@ class HeartService {
           // 해제했다가 다시 체크하면 같은 행을 되살린다(이자 지급과 같은 함정).
           deletedAt: const Value(null),
         ));
+    if (isParent || dayOf(date) != dayOf(at)) return null;
+    final task =
+        await (db.select(db.heartTasks)..where((t) => t.id.equals(taskId))).getSingleOrNull();
+    if (task == null || !_brilliant.hasMatch(task.title)) return null;
+    return earnTicket(childId, _brilliantTicket(date), by: by, now: at);
   }
+
+  static final _brilliant = RegExp('brill?iant|브릴리언트', caseSensitive: false);
+  static String _brilliantTicket(DateTime date) => 'brilliant.${ymd(date)}';
 
   /// 체크 해제
   Future<void> uncheck(String childId, DateTime date, String taskId,
@@ -349,6 +357,14 @@ class HeartService {
       updatedAt: Value(at),
       editedBy: Value(by),
     ));
+    // 잘못 누른 체크로 받은 뽑기권은 아직 안 썼으면 거둔다.
+    final task =
+        await (db.select(db.heartTasks)..where((t) => t.id.equals(taskId))).getSingleOrNull();
+    if (task == null || !_brilliant.hasMatch(task.title)) return;
+    final id = ticketId(childId, _brilliantTicket(date));
+    if (!(await _tickets(childId)).any((t) => t.id == id)) return;
+    await (db.update(db.heartNotes)..where((n) => n.id.equals(id)))
+        .write(HeartNotesCompanion(deletedAt: Value(at), updatedAt: Value(at)));
   }
 
   /// '쉼'(아픈 날·여행). 부모가 정한다.
@@ -872,7 +888,64 @@ class HeartService {
   static bool usesSpin(WishOrder o) =>
       !(o.wishId == spinGift && o.status == 'rejected' && o.priceAtOrder == 0);
 
-  /// 룰렛 한 번. 결과를 먼저 저장하고 돌려주므로 도는 중에 앱을 꺼도 잃지 않는다.
+  // ---- 뽑기권: 탐색(놀이터·지도 심화 문제·경제왕 퀴즈·Brilliant)을 끝내면 받는다. ----
+  // - 받은 권 = 메모 줄(kind 'ticket', id = [ticketId]). 같은 일로는 한 번만 받는다.
+  // - 쓴 권 = id가 [ticketSpinPrefix]로 시작하는 뽑기 줄. 그래서 두 폰에서 써도 한 번이다.
+
+  static String ticketId(String childId, String what) => 'tk_${childId}_$what';
+  static String ticketSpinPrefix(String ticketId) => 'spint_$ticketId~';
+
+  /// 뽑기권 한 장. 반환이 null이면 게임이 꺼져 있거나 이미 그 일로 받았다.
+  /// [daily]가 false면(일주일에 한 번뿐인 퀴즈) 하루 한도에 넣지 않는다.
+  Future<TicketGain?> earnTicket(String childId, String what,
+          {required String by, bool daily = true, DateTime? now}) =>
+      db.transaction(() async {
+        final at = now ?? DateTime.now();
+        if ((await _spinGifts()).length < HeartRules.spinMinGifts) return null;
+        final all = await _ticketNotes(childId);
+        final id = ticketId(childId, what);
+        if (all.any((t) => t.id == id)) return null;
+        final monday = mondayOf(at);
+        if (all.where((t) => !t.date.isBefore(monday)).length >= HeartRules.ticketsPerWeek) {
+          return TicketGain.weekFull;
+        }
+        if (daily &&
+            all.any((t) => dayOf(t.date) == dayOf(at) && !t.message.startsWith('quiz.'))) {
+          return TicketGain.dayFull;
+        }
+        await _putNote(id, childId, 'ticket', what, dayOf(at), by, at);
+        return TicketGain.got;
+      });
+
+  /// 이번 주 퀴즈 [perWeek]문제를 다 풀었으면 뽑기권을 준다. 맞고 틀린 것은 보지 않는다.
+  Future<TicketGain?> earnQuizTicket(String childId,
+      {required int perWeek, required String by, DateTime? now}) async {
+    final monday = mondayOf(now ?? DateTime.now());
+    final solved = await (db.select(db.quizAttempts)
+          ..where((q) =>
+              q.childId.equals(childId) & q.weekStart.equals(monday) & q.deletedAt.isNull()))
+        .get();
+    if (solved.length < perWeek) return null;
+    return earnTicket(childId, 'quiz.${ymd(monday)}', by: by, daily: false, now: now);
+  }
+
+  Future<List<HeartNote>> _ticketNotes(String childId) => (db.select(db.heartNotes)
+        ..where((n) => n.childId.equals(childId) & n.kind.equals('ticket') & n.deletedAt.isNull())
+        ..orderBy([(n) => OrderingTerm.asc(n.date), (n) => OrderingTerm.asc(n.id)]))
+      .get();
+
+  /// 아직 안 쓴 뽑기권(먼저 받은 것부터)
+  Future<List<HeartNote>> _tickets(String childId) async => unusedTickets(
+        await _ticketNotes(childId),
+        await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId))).get(),
+      );
+
+  static List<HeartNote> unusedTickets(Iterable<HeartNote> tickets, Iterable<WishOrder> orders) => [
+        for (final t in tickets)
+          if (!orders.any((o) => o.id.startsWith(ticketSpinPrefix(t.id)) && usesSpin(o))) t,
+      ];
+
+  /// 룰렛 한 번. 이번 주 무료 횟수를 먼저 쓰고, 다 썼으면 뽑기권을 쓴다. 결과를 먼저 저장하고 돌려주므로 도는 중에 앱을 꺼도 잃지 않는다.
   /// 반환: 나온 칸([spinSlots] 순서)
   Future<int> spin(String childId, {required String by, Random? random, DateTime? now}) =>
       db.transaction(() async {
@@ -881,13 +954,15 @@ class HeartService {
         if (gifts.length < HeartRules.spinMinGifts) {
           throw HeartRefused('지금은 게임을 할 수 없어요.');
         }
-        final prefix = spinPrefix(childId, at);
-        final played = (await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId)))
-                .get())
-            .where((o) => o.id.startsWith(prefix));
-        if (played.where(usesSpin).length >= spinsPerWeek) {
-          throw HeartRefused('이번 주에는 다 했어요. 월요일에 다시 열려요.');
+        final orders =
+            await (db.select(db.wishOrders)..where((t) => t.childId.equals(childId))).get();
+        var prefix = spinPrefix(childId, at);
+        if (orders.where((o) => o.id.startsWith(prefix) && usesSpin(o)).length >= spinsPerWeek) {
+          final ticket = (await _tickets(childId)).firstOrNull;
+          if (ticket == null) throw HeartRefused('이번 주에는 다 했어요. 월요일에 다시 열려요.');
+          prefix = ticketSpinPrefix(ticket.id);
         }
+        final played = orders.where((o) => o.id.startsWith(prefix));
         final slots = spinSlots(gifts);
         final index = (random ?? Random()).nextInt(slots.length);
         final slot = slots[index];
@@ -1040,4 +1115,15 @@ class SpinSlot {
   final String title;
   final String icon;
   final int discount;
+}
+
+/// 뽑기권을 받으려 했을 때의 결과
+enum TicketGain {
+  got,
+
+  /// 오늘은 이미 한 장 받았다. 같은 놀이를 다른 날 다시 하면 받을 수 있다.
+  dayFull,
+
+  /// 이번 주에 받을 수 있는 만큼 다 받았다.
+  weekFull,
 }

@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,12 @@ import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/demo.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/data/economy_topics.dart';
 import 'package:son_allowance_app/screens/life_shell.dart';
+import 'package:son_allowance_app/screens/map_screen.dart';
+import 'package:son_allowance_app/screens/topic_explainer_screen.dart';
+import 'package:son_allowance_app/services/heart_service.dart';
+import 'package:son_allowance_app/theme/app_theme.dart';
 import 'package:son_allowance_app/screens/video_screen.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
@@ -49,7 +55,9 @@ class _Page extends PlatformWebViewController {
   _Page(super.params) : super.implementation();
   String html = '';
   bool canClose = false;
-  late JavaScriptChannelParams channel;
+  final channels = <String, JavaScriptChannelParams>{};
+  void say(String name, String message) =>
+      channels[name]!.onMessageReceived(JavaScriptMessage(message: message));
   _Nav? nav;
 
   @override
@@ -57,7 +65,8 @@ class _Page extends PlatformWebViewController {
   @override
   Future<void> setBackgroundColor(Color color) async {}
   @override
-  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async => channel = params;
+  Future<void> addJavaScriptChannel(JavaScriptChannelParams params) async =>
+      channels[params.name] = params;
   @override
   Future<void> setPlatformNavigationDelegate(PlatformNavigationDelegate handler) async =>
       nav = handler as _Nav;
@@ -138,10 +147,24 @@ void main() {
       final page = web.pages.single;
       expect(page.html, contains('window.LIFE={"dark":false'));
 
-      page.channel.onMessageReceived(const JavaScriptMessage(message: '{"v":1,"done":{}}'));
+      page.say('LifeSave', '{"v":1,"done":{}}');
       await settle();
       final saved = (await db.select(db.heartNotes).get()).where((n) => n.kind == 'map');
       expect(saved.length, owner == AppSettings.childRole ? 1 : 0);
+
+      // 장면을 다 만져 봐야 뽑기권을 받고, 부모 폰에서는 받지 않는다.
+      Future<int> tickets() async =>
+          (await db.select(db.heartNotes).get()).where((n) => n.kind == 'ticket').length;
+      await HeartService(db).addSpinStarters(by: '엄마');
+      final before = await tickets();
+      for (final bad in ['깨진 글', '{"id":"../x","miss":[]}', '{"id":"play.nines","miss":[2]}']) {
+        page.say('LifeDone', bad);
+      }
+      await settle();
+      expect(await tickets(), before);
+      page.say('LifeDone', '{"id":"play.nines","miss":[]}');
+      await settle();
+      expect(await tickets(), before + (owner == AppSettings.childRole ? 1 : 0));
 
       Future<NavigationDecision> go(String url) async =>
           page.nav!.ask(NavigationRequest(url: url, isMainFrame: true));
@@ -192,4 +215,60 @@ void main() {
       await db.close();
     });
   }
+
+  test('경제상식과 짝지은 놀이가 모두 진짜로 있다', () {
+    final html = File('assets/maps/economy.html').readAsStringSync();
+    final topics = {for (final t in kEconomyTopics) t.id};
+    for (final MapEntry(:key, :value) in economyPlays.entries) {
+      expect(topics, contains(key));
+      expect(html, contains('activities.$value='));
+    }
+  });
+
+  testWidgets('경제상식 글에서 놀이를 바로 열고, 뒤로가기로 글에 돌아온다', (tester) async {
+    final web = _Web();
+    WebViewPlatform.instance = web;
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    await seedDemo(db, prefs);
+    final c = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        databaseProvider.overrideWithValue(db),
+      ],
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+
+    final topic = kEconomyTopics.firstWhere((t) => t.id == 'game_items');
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: DefaultAssetBundle(
+          bundle: _Assets(),
+          child: MaterialApp(theme: buildLightTheme(), home: TopicExplainerScreen(topic: topic)),
+        ),
+      ),
+    );
+    await settle();
+    await tester.tap(find.text('직접 만져 보며 알아보기'));
+    await settle();
+    expect(web.pages.single.html, contains('"open":"gacha"'));
+    web.pages.single.canClose = true;
+    await tester.binding.handlePopRoute();
+    await settle();
+    expect(find.byType(EconomyPlayScreen), findsOneWidget); // 놀이 안에서 닫을 것이 있었다
+    await tester.binding.handlePopRoute();
+    await settle();
+    expect(find.byType(EconomyPlayScreen), findsNothing);
+    expect(find.byType(TopicExplainerScreen), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    await tester.pump(const Duration(seconds: 10));
+    await db.close();
+  });
 }

@@ -226,7 +226,9 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
                 color: LifeColors.warm,
                 child: Text(
                   '하트 없이 일주일에 ${HeartRules.spinsPerWeek}번까지 해요. '
-                  '구슬·사다리·낚시·상자·룰렛 가운데 골라요. 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 선물이 나오면 소원처럼 ‘칭찬하기’ 화면에 와요.',
+                  '구슬·사다리·낚시·상자·룰렛 가운데 골라요. 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 선물이 나오면 소원처럼 ‘칭찬하기’ 화면에 와요.\n\n'
+                  '놀이터·지도 심화 문제·경제왕 퀴즈·Brilliant를 끝내면 뽑기권을 받아 더 할 수 있어요. '
+                  '하루 1장, 일주일 ${HeartRules.ticketsPerWeek}장까지이고 같은 놀이로는 한 번만 받아요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),
               ),

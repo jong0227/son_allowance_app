@@ -56,8 +56,22 @@ enum HeartGame {
   };
 }
 
-/// 부모 체험에서는 횟수를 세어 보여 주지 않는다.
-bool _free(int left) => left > HeartRules.spinsPerWeek;
+/// 남은 횟수: 이번 주 무료 + 뽑기권. 부모 체험(free)에서는 세어 보여 주지 않는다.
+typedef _Left = ({int week, int tickets, bool free});
+
+_Left _leftOf(WidgetRef ref, String childId) {
+  final week = ref.watch(spinsLeftProvider(childId));
+  return (
+    week: week,
+    tickets: ref.watch(ticketsProvider(childId)).left,
+    free: week > HeartRules.spinsPerWeek,
+  );
+}
+
+extension on _Left {
+  bool get none => week == 0 && tickets == 0;
+  String get text => [if (week > 0) '이번 주 $week번', if (tickets > 0) '뽑기권 $tickets장'].join(' + ');
+}
 
 /// 하트 가게 맨 위: 게임 입구와 가진 할인권. 부모가 게임을 켜지 않았으면 입구가 없다.
 class GamesCard extends ConsumerWidget {
@@ -68,7 +82,7 @@ class GamesCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final open =
         (ref.watch(spinGiftsProvider).valueOrNull ?? const []).length >= HeartRules.spinMinGifts;
-    final left = ref.watch(spinsLeftProvider(childId));
+    final left = _leftOf(ref, childId);
     final coupons = ref.watch(couponsProvider(childId));
     if (!open && coupons.isEmpty) return const SizedBox.shrink();
     return Column(
@@ -96,11 +110,11 @@ class GamesCard extends ConsumerWidget {
                             ),
                           ),
                           Text(
-                            left == 0
+                            left.none
                                 ? '월요일에 다시 열려'
-                                : _free(left)
+                                : left.free
                                 ? '체험이라 몇 번이든 · 꽝 없음'
-                                : '이번 주 $left번 · 하트 없이도 할 수 있어',
+                                : '${left.text} · 하트 없이 해',
                             style: lifeText(
                               AppText.body,
                               weight: FontWeight.w700,
@@ -173,7 +187,7 @@ class GamesPage extends ConsumerWidget {
     final slots = HeartService.spinSlots(
       ref.watch(spinGiftsProvider).valueOrNull ?? const <Wish>[],
     );
-    final left = ref.watch(spinsLeftProvider(childId));
+    final left = _leftOf(ref, childId);
     return HeartSubPage(
       title: '하트 게임',
       child: HeartBody(
@@ -183,11 +197,11 @@ class GamesPage extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  left == 0
+                  left.none
                       ? '이번 주는 다 했어. 월요일에 다시 열려!'
-                      : _free(left)
+                      : left.free
                       ? '체험이라 몇 번이든 할 수 있어. 어떤 걸로 할까?'
-                      : '이번 주에 $left번 할 수 있어. 어떤 걸로 할까?',
+                      : '${left.text}! 어떤 걸로 할까?',
                   style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
                 ),
               ),
@@ -221,7 +235,53 @@ class GamesPage extends ConsumerWidget {
                 ],
               ),
             ),
+          _Tickets(childId),
           _Prizes(slots),
+        ],
+      ),
+    );
+  }
+}
+
+/// 뽑기권이 무엇이고 어디서 받는지
+class _Tickets extends ConsumerWidget {
+  const _Tickets(this.childId);
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = ref.watch(ticketsProvider(childId));
+    return LifeCard(
+      color: LifeColors.warm,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const PixelIcon('ticket', size: PixelSize.md),
+              const SizedBox(width: AppGap.cozy),
+              Expanded(
+                child: Text(
+                  '뽑기권 ${t.left}장',
+                  style: lifeText(AppText.titleLg, weight: FontWeight.w800),
+                ),
+              ),
+              Text(
+                '이번 주 ${t.week} / ${HeartRules.ticketsPerWeek}',
+                style: lifeText(AppText.body, color: LifeColors.sub),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppGap.sm),
+          Text(
+            '새로운 걸 끝까지 알아보면 하루에 한 장 받아.\n'
+            '· 놀이터 하나를 장면마다 만져 보기\n'
+            '· 수학·과학 지도에서 심화 문제 풀기\n'
+            '· 경제왕 이번 주 퀴즈 다 풀기\n'
+            '· Brilliant 하기\n'
+            '안 쓴 뽑기권은 다음 주에도 남아 있어.',
+            style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+          ),
         ],
       ),
     );
@@ -321,9 +381,9 @@ class _GamePageState extends ConsumerState<GamePage> {
     final gifts = ref.watch(spinGiftsProvider).valueOrNull;
     if (gifts == null) return HeartSubPage(title: game.title, child: const SizedBox.shrink());
     final slots = _playing ?? HeartService.spinSlots(gifts);
-    final left = ref.watch(spinsLeftProvider(widget.childId));
+    final left = _leftOf(ref, widget.childId);
     final busy = _playing != null;
-    final can = !busy && _ready && left > 0 && gifts.length >= HeartRules.spinMinGifts;
+    final can = !busy && _ready && !left.none && gifts.length >= HeartRules.spinMinGifts;
     return HeartSubPage(
       title: game.title,
       child: HeartBody(
@@ -345,7 +405,7 @@ class _GamePageState extends ConsumerState<GamePage> {
           PillButton(
             busy
                 ? '두근두근…'
-                : left == 0
+                : left.none
                 ? '월요일에 다시 열려'
                 : !_ready
                 ? game.pickFirst!
@@ -353,11 +413,11 @@ class _GamePageState extends ConsumerState<GamePage> {
             onPressed: can ? () => _play(slots) : null,
           ),
           Text(
-            left == 0
+            left.none
                 ? '이번 주 게임을 다 했어'
-                : _free(left)
+                : left.free
                 ? '체험이라 몇 번이든 할 수 있어'
-                : '이번 주에 $left번 더 할 수 있어',
+                : '${left.text} 남았어',
             textAlign: TextAlign.center,
             style: lifeText(AppText.body, color: LifeColors.sub),
           ),

@@ -4,6 +4,7 @@ import '../data/economy_topics.dart';
 import '../providers/topic_progress_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/ui_kit.dart';
+import 'map_screen.dart';
 
 /// 경제상식 주제 하나를 보여주는 공용 설명 화면.
 /// 주제 내용은 [EconomyTopic] 데이터로 정의돼 있어, 새 주제를 추가할 때
@@ -82,6 +83,7 @@ class _TopicExplainerScreenState extends ConsumerState<TopicExplainerScreen> {
                 ],
               ),
             ),
+            TryPlayButton(topicId: topic.id),
             const SizedBox(height: AppGap.xl),
             for (var i = 0; i < topic.sections.length; i++) ...[
               _SectionCard(

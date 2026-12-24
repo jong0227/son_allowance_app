@@ -207,12 +207,17 @@ final shownDDayProvider = Provider.family<DDay?, String>((ref, childId) {
   return days.where((d) => d.key == pin).firstOrNull ?? days.firstOrNull;
 });
 
-/// 지금 보고 있는 아이의 친구들
-final friendsProvider = Provider<List<HeartFriend>>((ref) {
+/// 지금 보고 있는 아이의 id
+final currentChildIdProvider = Provider<String?>((ref) {
   final settings = ref.watch(settingsProvider);
-  final id = (settings.isChild ? settings.deviceChildId : null) ??
+  return (settings.isChild ? settings.deviceChildId : null) ??
       ref.watch(selectedChildIdProvider) ??
       ref.watch(childrenListProvider).valueOrNull?.firstOrNull?.id;
+});
+
+/// 지금 보고 있는 아이의 친구들
+final friendsProvider = Provider<List<HeartFriend>>((ref) {
+  final id = ref.watch(currentChildIdProvider);
   return id == null ? HeartFriend.values : ref.watch(friendsOfProvider(id));
 });
 
@@ -564,6 +569,18 @@ final spinsLeftProvider = Provider.family<int, String>((ref, childId) {
       .where((o) => o.id.startsWith(prefix) && HeartService.usesSpin(o))
       .length;
   return max(0, ref.watch(heartServiceProvider).spinsPerWeek - used);
+});
+
+/// 뽑기권: 지금 쓸 수 있는 장수와 이번 주에 받은 장수
+final ticketsProvider = Provider.family<({int left, int week}), String>((ref, childId) {
+  final monday = mondayOf(ref.watch(todayProvider));
+  final all = (ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+      .where((n) => n.kind == 'ticket');
+  return (
+    left: HeartService.unusedTickets(all, ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+        .length,
+    week: all.where((n) => !n.date.isBefore(monday)).length,
+  );
 });
 
 /// 아직 안 쓴 할인권. 할인 하트는 priceAtOrder.

@@ -11,6 +11,8 @@
 | 앱 → 지도 | `lifeDark(bool)` | 켜 둔 채로 밝기가 바뀔 때 |
 | 앱 → 지도 | `lifeBack()` | 뒤로가기. 지도 안에서 닫을 것이 있었으면 `true`, 없으면 `false`(그러면 Heart로 간다) |
 | 지도 → 앱 | `LifeSave.postMessage(JSON)` | 배운 만큼 저장(`v`, `level`, `done`, `play`) |
+| 지도 → 앱 | `LifeDone.postMessage({"id":"play.gacha","miss":[2]})` | 놀이 끝(`play.`) 또는 심화 문제 정답(`topic.`). `miss`가 비면 뽑기권을 준다 |
+| 앱 → 지도 | `LIFE.open` | 경제 놀이터만. 곧바로 열 놀이 id. 뒤로가기는 부른 화면으로 돌아간다 |
 
 - 배운 만큼은 `HeartNotes` kind `'map'`, id `hm_{아이}_{math|science}` 한 줄에 덮어쓴다. 가족 동기화로 부모도 본다. **부모 폰에서는 저장하지 않는다.**
 - 지도가 여는 유튜브 영상 링크(`youtube.com/watch?v=`, `youtu.be/`)는 **앱 안의 영상 화면**(`video_screen.dart`)에서 열린다. 아이 폰은 유튜브가 막혀 있어서다.
@@ -18,6 +20,7 @@
 - 파일에 아이 이름, 글꼴, 인터넷에서 받아 오는 것을 넣지 않는다.
 
 ## 놀이터
+경제왕의 놀이터는 지도 없이 놀이만 있는 `economy.html`이다(`MapWeb` 하나를 세 과목이 같이 쓴다).
 수학은 '뇌정지 수학', 과학은 '세모과학' 영상의 주제를 직접 만지는 도구로 만든다. 영상의 글·그림은 옮기지 않고 개념만 새로 만들며 끝에 영상 링크를 단다.
 두 지도가 `math/play.js`·`play.css`·`play-kit.js`를 같이 쓴다. 넣기 전에 `check-app.cjs`와 서브에이전트의 직접 플레이 검토를 지난다.
 한 편씩 더하는 목록은 `C:\dev\lifecraft-maps\PLAYGROUND.md`.

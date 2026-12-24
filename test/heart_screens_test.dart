@@ -743,8 +743,15 @@ void main() {
     expect(await c.balance('k'), 30); // 하트를 쓰지 않는다
     await tester.tap(find.text('좋아!'));
     await settle(tester);
-    expect(find.text('이번 주에 1번 더 할 수 있어'), findsOneWidget);
+    expect(find.text('이번 주 1번 남았어'), findsOneWidget);
+    await c.earnTicket('k', 'math.play.nines', by: '아들');
+    await settle(tester);
+    expect(find.text('이번 주 1번 + 뽑기권 1장 남았어'), findsOneWidget);
     await shot(tester, 'r_after');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.scrollUntilVisible(find.text('뽑기권 1장'), 200, scrollable: find.byType(Scrollable).last);
+    await shot(tester, 'g_ticket');
     await finish(tester);
   });
 
@@ -794,7 +801,7 @@ void main() {
       expect(await s.balance('k'), 30);
       await tester.tap(find.text('좋아!'));
       await settle(tester);
-      expect(find.text('이번 주에 1번 더 할 수 있어'), findsOneWidget);
+      expect(find.text('이번 주 1번 남았어'), findsOneWidget);
       await finish(tester);
     });
   }

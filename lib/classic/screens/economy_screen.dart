@@ -13,6 +13,7 @@ import '../widgets/ui_kit.dart';
 import 'compound_simulator_screen.dart';
 import 'exchange_calculator_screen.dart';
 import 'interest_explainer_screen.dart';
+import '../../screens/map_screen.dart';
 import 'quiz_history_screen.dart';
 import 'quiz_screen.dart';
 import 'rates_explainer_screen.dart';
@@ -58,6 +59,15 @@ class EconomyScreen extends ConsumerWidget {
                   )),
                 ),
               ],
+            ),
+          ),
+          const SectionHeader('만져 보는 경제 놀이터'),
+          _NavCard(
+            emoji: '🍋',
+            title: '경제 놀이터',
+            subtitle: '가격·할인·뽑기·물가·무역·위험을 직접 만져 보기',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => EconomyPlayScreen(childId: child.id)),
             ),
           ),
           const SectionHeader('우리 동네 경제'),

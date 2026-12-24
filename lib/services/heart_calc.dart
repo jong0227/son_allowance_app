@@ -18,6 +18,9 @@ class HeartRules {
 
   /// 하트 게임: 하트를 내지 않는다. 일주일에 하는 횟수와, 가게에서 쓰는 할인권 칸.
   static const spinsPerWeek = 2;
+
+  /// 탐색을 끝내면 받는 뽑기권: 하루 1장, 일주일에 이만큼까지. 안 쓴 것은 다음 주에도 남는다.
+  static const ticketsPerWeek = 3;
   static const spinCoupons = [3, 5];
 
   /// 부모가 넣은 선물이 이만큼은 있어야 룰렛이 열린다.
