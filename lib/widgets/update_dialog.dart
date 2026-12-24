@@ -88,7 +88,9 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
   late final _service = ref.read(updateServiceProvider);
   late final AppLifecycleListener _life;
   _Step _step = _Step.ask;
-  double? _progress;
+  int _got = 0;
+  int? _total;
+  String? _retry;
   String _error = '';
   bool _closed = false;
 
@@ -133,16 +135,24 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       if (!mounted || _step == _Step.download) return;
       setState(() {
         _step = _Step.download;
-        _progress = 0;
+        _got = 0;
+        _total = widget.info.apkBytes;
+        _retry = null;
       });
       final apk = await _service.download(
         widget.info,
         cancelled: () => _closed,
-        onProgress: (p) {
-          // 1%가 바뀔 때만 다시 그린다.
-          if (mounted && (p == null || _progress == null || p - _progress! >= .01 || p == 1)) {
-            setState(() => _progress = p);
-          }
+        onProgress: (got, total) {
+          // 화면 숫자(0.1MB)가 바뀔 때만 다시 그린다.
+          if (!mounted || (_mb(got) == _mb(_got) && total == _total)) return;
+          setState(() {
+            _got = got;
+            _total = total;
+            _retry = null;
+          });
+        },
+        onRetry: (why) {
+          if (mounted) setState(() => _retry = why);
         },
       );
       if (apk == null || !mounted) return;
@@ -154,6 +164,8 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
       _fail('업데이트하지 못했어요. 릴리즈 페이지에서 받아 주세요.');
     }
   }
+
+  static String _mb(int bytes) => (bytes / (1 << 20)).toStringAsFixed(1);
 
   @override
   Widget build(BuildContext context) {
@@ -208,9 +220,20 @@ class _UpdateDialogState extends ConsumerState<UpdateDialog> {
           children: [
             if (body != null) Text(body),
             if (_step == _Step.download) ...[
-              LinearProgressIndicator(value: _progress),
+              // 아직 하나도 안 왔으면 0%로 멈춘 것처럼 보이지 않게 움직이는 막대를 보여 준다.
+              LinearProgressIndicator(
+                value: _got == 0 || (_total ?? 0) == 0 ? null : (_got / _total!).clamp(0, 1),
+              ),
               const SizedBox(height: AppGap.sm),
-              Text(_progress == null ? '받는 중' : '${(_progress! * 100).round()}%'),
+              Text(
+                _got == 0
+                    ? '파일을 부르고 있어요'
+                    : '${_mb(_got)}MB${_total == null ? '' : ' / ${_mb(_total!)}MB'}',
+              ),
+              if (_retry case final why?) ...[
+                const SizedBox(height: AppGap.sm),
+                Text('$why\n이어서 다시 받고 있어요.'),
+              ],
             ],
             if (_step == _Step.install) ...[
               const SizedBox(height: AppGap.lg),
