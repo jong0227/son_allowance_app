@@ -6,6 +6,7 @@ import '../../data/stickers.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/character_pop.dart';
 import '../../widgets/life_art.dart';
 import 'buddy_screen.dart';
 import 'heart_widgets.dart';
@@ -24,7 +25,7 @@ Future<void> askStory(
     builder: (context) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: Fox(FoxFace.cheer, size: 84)),
+        const Center(child: BlockBurst(child: BigFox(size: 150))),
         const SizedBox(height: AppGap.sm),
         Text(
           '해냈구나! 체크해 뒀어',

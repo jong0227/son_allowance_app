@@ -560,7 +560,7 @@ class _PraisePageState extends ConsumerState<PraisePage> {
     );
     if (!mounted) return;
     if (!ok) return setState(() => _busy = false);
-    heartToast(context, '칭찬 카드를 보냈어요');
+    popFox(context, const ['칭찬 카드를 보냈어요', '제가 잘 전해 줄게요!', '받으면 정말 좋아할 거예요']);
     Navigator.of(context).pop();
   }
 

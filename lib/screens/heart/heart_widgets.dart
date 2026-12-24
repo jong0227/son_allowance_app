@@ -9,6 +9,7 @@ import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/character_pop.dart';
 import '../../widgets/life_art.dart';
 import 'story_screen.dart';
 
@@ -662,7 +663,7 @@ Future<void> showCheer(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              picture ?? const Fox(FoxFace.cheer, size: 140),
+              picture ?? const BlockBurst(child: BigFox(size: 190)),
               const SizedBox(height: AppGap.md),
               Text(
                 small,
@@ -688,6 +689,33 @@ Future<void> showCheer(
     ),
   ),
 );
+
+/// 하나를 해냈을 때 친구가 튀어나온다. 아래에서 올라온 창에서는 목록과 단추를 가려서 나오지 않는다.
+void popDone(BuildContext context, String title) {
+  if (ModalRoute.of(context) is PopupRoute) return;
+  popFox(context, doneLines(title));
+}
+
+/// 대화 상자 안의 큰 친구. 누르면 움직인다.
+class BigFox extends StatefulWidget {
+  const BigFox({super.key, required this.size, this.onTurn});
+  final double size;
+  final ValueChanged<int>? onTurn;
+
+  @override
+  State<BigFox> createState() => _BigFoxState();
+}
+
+class _BigFoxState extends State<BigFox> {
+  final _cast = FoxCast();
+
+  @override
+  Widget build(BuildContext context) => ActingFigure(
+    (turn, size) => foxFigure(_cast, turn, size),
+    size: widget.size,
+    onTap: widget.onTurn,
+  );
+}
 
 /// 칭찬 카드 펼치기. 아이가 처음 여는 카드는 봉투부터 보여 준다.
 Future<void> openPraiseCard(BuildContext context, WidgetRef ref, HeartNote note) =>
@@ -715,6 +743,10 @@ class _PraiseCard extends ConsumerStatefulWidget {
 
 class _PraiseCardState extends ConsumerState<_PraiseCard> {
   late bool _sealed = widget.sealed;
+  int _turn = 0;
+
+  /// 친구를 누를 때마다 하는 말. 칭찬은 부모의 글이 주인공이라 짧게 거든다.
+  static const _says = ['짜잔! 너한테 온 거야', '와, 진짜 멋지다!', '나도 봤어!', '한 번 더 읽어 볼까?'];
 
   void _open() {
     HapticFeedback.mediumImpact();
@@ -780,12 +812,20 @@ class _PraiseCardState extends ConsumerState<_PraiseCard> {
         ],
       ),
       const SizedBox(height: AppGap.md),
+      Text(
+        _says[_turn % _says.length],
+        textAlign: TextAlign.center,
+        style: lifeText(AppText.titleLg, weight: FontWeight.w800, color: ink),
+      ),
+      Center(
+        child: BlockBurst(
+          child: BigFox(size: 200, onTurn: (turn) => setState(() => _turn = turn)),
+        ),
+      ),
       LifeCard(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
         child: Column(
           children: [
-            const Fox(FoxFace.cheer, size: 120),
-            const SizedBox(height: AppGap.sm),
             Text(
               keepWords(note.message),
               semanticsLabel: note.message,
@@ -1198,12 +1238,23 @@ Future<void> toggleTask(
     }
     return;
   }
-  if (await service.mark(childId, date) != DayMark.full) return;
+  if (await service.mark(childId, date) != DayMark.full) {
+    if (context.mounted) popDone(context, task.title);
+    return;
+  }
   final week = await service.fullDaysInWeek(childId, date);
   if (!context.mounted) return;
   if (week == 1) {
+    hideCharacter();
     await showCheer(context, small: '이번 주 첫 번째!', big: '기본 할 일을\n모두 해냈어');
   } else {
-    heartToast(context, '다 했다! 이번 주 해낸 날 $week일');
+    popFox(context, ['다 했다! 이번 주 해낸 날 $week일', '끝까지 해냈네!', '이제 신나게 놀자!']);
   }
+}
+
+/// 할 일을 체크하면 친구가 하는 말. 하트를 약속하지 않고, 해낸 일을 말한다.
+List<String> doneLines(String title) {
+  const lines = ['해냈다!', '직접 해냈구나!', '하나 끝!', '와, 했네 했어!', '네가 하는 거 봤어!'];
+  final from = title.length % lines.length;
+  return [for (var i = 0; i < lines.length; i++) lines[(from + i) % lines.length]];
 }

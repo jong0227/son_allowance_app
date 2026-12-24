@@ -10,6 +10,7 @@ import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/character_pop.dart';
 import '../widgets/money_mascot.dart';
 
 /// 해설을 실제로 읽도록 강제하는 최소 시간(초).
@@ -201,6 +202,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     final done = state.answeredThisWeek;
 
     return ListView(
+      key: ValueKey(q.id), // 다음 문제는 맨 위에서 시작한다
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         // 진행 상황
@@ -449,9 +451,16 @@ class _CorrectCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          MoneyMascot(
-            firstTry ? MascotPose.cheer : MascotPose.normal,
-            height: 76,
+          // 바로 아래에 '다음 문제'가 있어 화면 위로 띄우지 않고 카드 안에서 크게 나온다.
+          BlockBurst(
+            child: ActingFigure(
+              (turn, size) => mascotFigure(
+                turn,
+                size,
+                firstTry ? MascotPose.cheer : MascotPose.normal,
+              ),
+              size: 120,
+            ),
           ),
           const SizedBox(height: AppGap.snug),
           Text(

@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v1.37.1+62** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v1.38.0+63** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   두 모드 모두 제목줄 왼쪽은 얼굴, 오른쪽은 톱니바퀴다. Heart에서는 `SettingsPage`가 열린다.
@@ -42,6 +42,8 @@
   - **하트 친구들**(`data/friends.dart`, `widgets/life_art.dart`): `Fox`의 기본은 여우이고, 켜 둔 동물 친구(`assets/heart/friends/*.svg`)가 40% 확률로 나온다.
     영어 일기에는 동물 친구가 끼어들지 않는다. 부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다.
     enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것. 용돈 마스코트(`widgets/money_mascot.dart`)는 블록 탐험가 SVG 10장(`assets/mascot/`).
+  - **튀어나오는 캐릭터**(`widgets/character_pop.dart`): `popFox`·`popMascot`은 화면 위로 크게 띄우고, 누르면 동작·표정·말이 바뀐다.
+    단추가 있는 창이나 카드에서는 띄우지 말고 `ActingFigure`를 그 안에 넣을 것(띄우면 단추를 가려 눌리지 않는다). 하트나 보상을 약속하는 말은 쓰지 않는다.
   - **스킨**(`services/skin_package.dart`, `providers/skin_provider.dart`, `screens/skin_screen.dart`): 주인이 넣고 싶은 그림은 앱이 아니라 스킨 zip으로 각 폰에 넣는다.
     zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀌고, 없는 등급은 이모지다.
     적용했던 스킨은 `skins/` 아래 폴더로 모두 남아 다시 고를 수 있다(이름이 같으면 새 것으로 바꾼다).

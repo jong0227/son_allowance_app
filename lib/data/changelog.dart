@@ -29,6 +29,17 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '1.38.0',
+    date: '2026년 12월 24일',
+    headline: '친구들이 크게 튀어나와요!',
+    changes: [
+      '할 일을 체크하면 친구가 크게 튀어나와서 말을 걸어요.',
+      '칭찬 카드를 열면 친구가 카드에서 뛰어나와요.',
+      '나온 친구를 눌러 보세요. 뛰고, 빙글 돌고, 흔들흔들 움직여요. 말도 바뀌어요.',
+      '오늘 화면의 친구나 용돈 화면의 탐험가를 눌러서 부를 수도 있어요.',
+    ],
+  ),
+  ReleaseNote(
     version: '1.37.1',
     date: '2026년 12월 24일',
     headline: '기본 할 일이 처음부터 들어 있어요!',
