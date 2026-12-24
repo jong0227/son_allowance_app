@@ -22,11 +22,17 @@ import 'package:webview_flutter_platform_interface/webview_flutter_platform_inte
 
 /// 큰 파일은 다른 일꾼(isolate)이 읽어서 가짜 시간으로는 끝나지 않는다. 지도만 작은 글로 바꾼다.
 class _Assets extends CachingAssetBundle {
+  static const maps = {
+    'assets/maps/math.html',
+    'assets/maps/science.html',
+    'assets/maps/economy.html',
+  };
+
   @override
   Future<ByteData> load(String key) => rootBundle.load(key);
   @override
   Future<String> loadString(String key, {bool cache = true}) async =>
-      key.startsWith('assets/maps/') ? '<head><!--LIFE--></head>' : rootBundle.loadString(key);
+      maps.contains(key) ? '<head><!--LIFE--></head><body>$key</body>' : rootBundle.loadString(key);
 }
 
 /// 진짜 웹 화면 대신 앱이 보낸 것만 적어 둔다.
@@ -146,6 +152,7 @@ void main() {
       expect(find.text('지도'), findsOneWidget);
       final page = web.pages.single;
       expect(page.html, contains('window.LIFE={"dark":false'));
+      expect(page.html, contains('assets/maps/math.html'));
 
       page.say('LifeSave', '{"v":1,"done":{}}');
       await settle();
@@ -209,6 +216,13 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Math'));
       await settle();
       expect(web.pages.length, 1); // 다시 와도 보던 자리 그대로
+      await tester.tap(find.byType(ModeSwitch));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.bySemanticsLabel('Science'));
+      await settle();
+      expect(c.read(appModeProvider), AppMode.science);
+      expect(web.pages.last.html, contains('assets/maps/science.html'));
       await tester.pumpWidget(const SizedBox());
       c.dispose();
       await tester.pump(const Duration(seconds: 10));
@@ -258,6 +272,7 @@ void main() {
     await tester.tap(find.text('직접 만져 보며 알아보기'));
     await settle();
     expect(web.pages.single.html, contains('"open":"gacha"'));
+    expect(web.pages.single.html, contains('assets/maps/economy.html'));
     web.pages.single.canClose = true;
     await tester.binding.handlePopRoute();
     await settle();

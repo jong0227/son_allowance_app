@@ -68,7 +68,7 @@ class MapWebState extends ConsumerState<MapWeb> {
     final id = widget.childId;
     final bundle = DefaultAssetBundle.of(context);
     final saved = await ref.read(heartServiceProvider).mapState(id, widget.subject);
-    final html = await bundle.loadString('assets/maps/$widget.subject.html');
+    final html = await bundle.loadString('assets/maps/${widget.subject}.html');
     if (!mounted) return;
     final web = WebViewController();
     await web.setJavaScriptMode(JavaScriptMode.unrestricted);
