@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="ko">
+<head><!--LIFE-->
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>경제 놀이터</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#141B32;--ink:#f4f7ff;--sub:#acbed9;--paper:#101e38;--line:#2b3c59;--main:#76e2db;--op:#0b2440;--gold:#ffcd64;--soft:#1a2c48;--tint:#173450;--shadow:0 8px 25px #030a1c42;--focus:#fdd061}
+body.light{color-scheme:light;--bg:#F3F7FF;--ink:#142848;--sub:#536681;--paper:#fff;--line:#d9e1ed;--main:#086963;--op:#fff;--gold:#f59b24;--soft:#e8eff8;--tint:#e9f5f4;--shadow:0 5px 16px #1d3c6b12;--focus:#1574dc}
+html,body{margin:0;height:100%;overflow:hidden;font-size:17px;line-height:1.5;font-family:Pretendard,"Noto Sans KR",system-ui,sans-serif;letter-spacing:-.015em;word-break:keep-all;overflow-wrap:anywhere;color:var(--ink);background:var(--bg);overscroll-behavior:none;text-size-adjust:100%;-webkit-text-size-adjust:100%}
+button,input{font:inherit;letter-spacing:inherit;color:inherit}
+button{cursor:pointer;background:none;border:none;padding:0;display:inline-flex;font-weight:650;gap:8px;align-items:center;justify-content:center;min-height:44px;min-width:44px;touch-action:manipulation}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+main{position:relative;height:100%}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+@media(max-width:760px){header nav i{display:none}nav button{flex:auto!important}}
+.playing .tools{display:none}
+#play{position:absolute;inset:0;overflow:auto;padding:10px;font-size:16px;text-align:center;--peach:#ec8151;--blue:#498be6}
+#play article,#play .poster{margin:auto;width:min(100%,540px);background:var(--paper);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:23px;padding:10px}
+#play .poster{display:grid;grid-template-columns:30% 1fr;gap:5px;padding:12px 6px;margin-top:2vh;background:linear-gradient(155deg,var(--tint),var(--paper))}
+#play .poster svg{grid-row:1/4;width:100%;height:auto;justify-self:center;pointer-events:none}
+#play .poster strong{font-size:clamp(17px,5vw,24px)}
+#play .poster b{justify-self:center}
+#toy.nine{word-break:keep-all}
+#toy.nine button{min-width:44px;padding:6px}
+#toy.nine button:disabled{opacity:.55}
+.nine .layers{display:flex;gap:3px;padding:5px;border:2px solid var(--sub);border-radius:10px}
+.nine .layers i{flex:1;height:38px;background:var(--soft);border:1px dashed var(--sub);border-radius:4px}
+.nine .layers i.full{background:var(--main);border:0}
+.nine .rail{display:flex;gap:6px;justify-content:center;border-bottom:4px double var(--sub);padding-bottom:7px}
+.nine .rail b{position:relative;flex:1;background:var(--tint);border:2px solid var(--main);border-radius:12px;font-size:28px}
+.nine .rail b:after{content:"";position:absolute;bottom:-8px;left:15%;height:12px;width:12px;border-radius:50%;background:var(--sub);box-shadow:38px 0 var(--sub)}
+.nine .axis{margin:34px 35px 30px;border-top:3px solid var(--sub);position:relative}
+.nine .axis b{position:absolute;transform:translate(-50%,-55%);white-space:nowrap;color:var(--main)}
+.nine .axis span{position:absolute;left:50%;transform:translateX(-50%);top:20px}
+.nine .axis span.up{top:-22px}
+.nine .deck{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#toy.nine .deck button{font-size:14px;padding:2px}
+#toy.nine .deck button:disabled{opacity:1;color:var(--main);background:var(--tint);box-shadow:inset 0 0 0 1px var(--main)}
+.nine summary{cursor:pointer;line-height:44px}
+.nine .digits{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:no-preference){
+ .nine .pop{animation:nineZoom .22s ease-out}
+ @keyframes nineZoom{from{transform:scale(.65);opacity:.4}}
+}
+#play .poster b,#play .hot,#play button[aria-pressed=true]{background:var(--main);color:var(--op)}
+#play .poster b{padding:11px 25px;border-radius:18px}
+#play .row{display:flex;align-items:center;justify-content:space-between;gap:5px}
+#play .row strong{font-size:clamp(16px,4.9vw,22px)}
+#play .row b{font-size:14px;color:var(--sub);min-width:55px}
+#play button,#play a{background:var(--soft);border-radius:14px;padding:6px 10px;font-size:15px;min-height:44px}
+#play button:active{box-shadow:inset 0 0 0 2px var(--focus)}
+#play a{display:inline-flex;align-items:center;color:var(--main);font-weight:bold}
+#play progress{width:40%;height:9px;margin:0;accent-color:var(--main)}
+#toy{display:flex;flex-direction:column;justify-content:center;gap:8px;min-height:clamp(330px,58dvh,470px);margin:8px auto;line-height:1.45}
+#toy small{font-size:14px;color:var(--sub)}
+#toy output{font-size:19px;font-weight:bold;color:var(--main)}
+#toy input{width:100%;min-height:44px;accent-color:var(--main);margin:0}
+#toy input[type=text]{border:2px solid var(--line);border-radius:12px;background:var(--bg);padding:8px}
+#toy .buttons{display:flex;justify-content:center;gap:5px;align-items:center;flex-wrap:wrap}
+#toy .box{background:var(--tint);border-radius:15px;padding:10px}
+#toy svg{display:block;margin:auto;max-width:100%}
+#months{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#months>div{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;background:color-mix(in srgb,var(--month) 13%,var(--paper));padding:3px;border-radius:7px;grid-auto-rows:7px}
+#months b{grid-column:1/-1;line-height:14px;font-size:12px;grid-row:span 2}
+#months i{border-radius:2px;background:color-mix(in srgb,var(--month) 30%,var(--paper))}
+#months .lit{background:var(--main);border-radius:50%}
+#months .match{background:var(--gold);box-shadow:0 0 0 2px var(--ink);transform:scale(1.3)}
+#rooms{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;width:min(100%,265px);margin:auto}
+#rooms i{height:18px;line-height:18px;background:var(--soft);border-radius:4px;font-style:normal}
+#rooms .lit{background:var(--main);color:var(--op)}
+#circle{position:relative;width:316px;height:316px;margin:auto;max-width:100%}
+#circle button{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:44px;padding:0;background:transparent}
+#circle span{border-radius:50%;background:var(--soft);width:28px;line-height:28px;font-size:14px;box-shadow:0 0 0 1px var(--line)}
+#circle button[aria-pressed=true] span{background:var(--main)}
+#toy .big{font-size:32px;color:var(--main)}
+@media(max-height:660px){
+ #play{padding:4px}
+ #play article{padding:5px 8px}
+ #toy{gap:5px;margin:4px auto;font-size:15px}
+ #toy output{font-size:17px}
+ #toy:has(#circle){gap:0}
+}
+@media(prefers-reduced-motion:no-preference){
+ #months .match,#twins{animation:twinkle .55s ease-out}
+ @keyframes twinkle{50%{filter:brightness(1.6);transform:scale(1.6)}}
+}
+.nine mark{background:var(--gold);color:#18344e;border-radius:5px;padding:0 2px}
+#toy .grow{transition:width .35s,height .35s,y .35s}
+#toy.kit{word-break:keep-all}
+#toy.kit [role=button]{cursor:pointer}
+#toy.kit svg text{pointer-events:none}
+#toy.kit .ball{transition:transform .6s}
+.kit .sl{display:block;font-size:14px;color:var(--sub);text-align:left}
+.kit .sl input{display:block;min-height:36px!important}
+.kit .pair{display:flex;gap:12px;justify-content:center}
+.kit .pair>div{display:grid;gap:3px}
+.kit .pair strong{font-size:26px;color:var(--main)}
+.kit .cells{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:136px}
+.kit .cells i{height:12px;border-radius:3px;background:var(--soft)}
+.kit .cells.big100{width:min(100%,300px);margin:auto;gap:3px}
+.kit .cells.big100 i{height:25px;font-size:12px;line-height:25px;font-style:normal;font-weight:800;background:var(--blue);color:#fff}
+.kit i.win{background:var(--main)!important}
+.kit i.lose{background:color-mix(in srgb,var(--peach) 45%,var(--soft))!important}
+.kit i.mine{background:var(--gold)!important;color:#18344e!important}
+.kit .cells.big100 i.gone{background:var(--soft);opacity:.55}
+.kit .cells.big100 i.left{box-shadow:0 0 0 3px var(--peach)}
+#toy.kit .case{display:flex;align-items:center;gap:8px;width:100%;margin:4px 0;padding:6px 10px}
+.kit .case i{width:46px;height:40px;line-height:40px;border-radius:8px;background:var(--blue);color:#fff;font-style:normal;font-weight:800;font-size:18px;border:3px solid transparent;box-sizing:content-box}
+.kit .case i.gone{background:var(--paper);opacity:.6}
+.kit .case i.end{border-color:var(--ink)}
+.kit .case b{flex:1;color:var(--main)!important;font-size:17px!important}
+.kit .freq{display:grid;grid-template-columns:1fr auto;text-align:left;gap:2px 8px;margin-bottom:6px}
+.kit .freq div{grid-column:1/-1;display:grid;grid-template-columns:repeat(20,1fr);gap:2px;min-height:15px}
+.kit .freq i{height:14px;border-radius:4px;background:var(--sub)}
+.kit .gapbar{height:12px;border-radius:6px;background:var(--soft);overflow:hidden}
+.kit .gapbar i{display:block;height:100%;background:var(--peach);border-radius:6px}
+.kit summary{cursor:pointer;line-height:44px}
+.kit .bar3{display:grid;grid-template-columns:118px 1fr 44px;align-items:center;gap:7px;text-align:left;font-size:14px;margin-top:5px}
+.kit .bar3 div{height:16px;border-radius:8px;background:var(--soft);overflow:hidden}
+.kit .bar3 i{display:block;height:100%;border-radius:8px;transition:width .35s}
+.kit .blank{display:inline-block;min-width:70px;border-radius:9px;background:var(--gold);color:#18344e;padding:2px 8px}
+.kit .zoo{display:grid;grid-template-columns:repeat(10,1fr);gap:2px;width:min(100%,290px);margin:auto}
+.kit .zoo i{font-style:normal;font-size:19px;line-height:25px;transition:opacity .35s}
+.kit .cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:5px}
+.kit .cards3 .box{display:grid;padding:7px!important;font-size:14px}
+.kit .cards3 b{color:var(--main);font-size:17px}
+.kit .digits6{display:grid;gap:3px;justify-content:center;font-size:17px;font-variant-numeric:tabular-nums}
+.kit .digits6 small{display:inline-block;width:56px;text-align:left}
+.kit .digits6 i{display:inline-block;width:25px;line-height:25px;border-radius:7px;font-style:normal}
+.kit .digits6 .now{box-shadow:0 0 0 3px var(--gold)}
+.kit .digits6 .hit{background:var(--gold);color:#18344e;font-weight:800}
+.kit .digits6 .new{border-top:2px solid var(--line);padding-top:5px;font-weight:800}
+.kit .digits6 .new .hit{background:var(--main);color:var(--op)}
+#toy.kit button:disabled{opacity:.45}
+.kit .cells.big100 i.end{box-shadow:0 0 0 4px var(--ink)}
+.kit .host{background:var(--tint);border-radius:14px;padding:8px;margin-bottom:6px}
+.kit .host>div{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin:5px 0}
+.kit .host i{height:15px;border-radius:4px;background:var(--paper)}
+.kit .host i.gone{background:var(--sub)}
+.kit .host small{display:block}
+@media(prefers-reduced-motion:no-preference){
+ .nine .fillin{animation:nineFill .25s ease-out backwards}
+ @keyframes nineFill{from{opacity:0}}
+}
+#toy.nine .deck button{flex-direction:column;gap:2px;min-height:58px}
+
+#play .poster{margin-top:10px}
+#toy.kit output{display:block}
+.kit .who{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:min(100%,320px);margin:auto}
+.kit .who>div{border-radius:12px;background:var(--soft);padding:3px 0;font-size:24px;line-height:30px;border:2px solid transparent}
+.kit .who small{display:block;font-size:12px!important;line-height:16px}
+.kit .who .buy{border-color:var(--main);background:var(--tint)}
+.kit .who .sad{border-color:var(--peach)}
+.kit .who .pass{opacity:.45}
+.kit .cups{font-size:21px;line-height:30px;min-height:30px;letter-spacing:3px}
+.kit .cups s{opacity:.22;text-decoration:none}
+.kit .shops{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kit .shops .box{padding:6px!important}
+.kit .shops p{margin:0;font-size:19px;line-height:26px;min-height:52px}
+.kit .shops b{color:var(--main);font-size:18px}
+.kit .zoo i.off{opacity:.18}
+.kit .zoo i.best{background:var(--tint);border-radius:6px}
+.kit .bar2{display:grid;grid-template-columns:82px 1fr 56px;align-items:center;gap:6px;text-align:left;font-size:14px;margin-top:4px}
+.kit .bar2 div{height:15px;border-radius:8px;background:var(--soft);overflow:hidden}
+.kit .bar2 i{display:block;height:100%;border-radius:8px;background:var(--main);transition:width .3s}
+.kit .bar2 span:last-child{text-align:right;font-weight:700}
+.kit .baskets{display:flex;gap:6px;justify-content:center}
+.kit .baskets>div{border:3px solid var(--gold);border-radius:8px 8px 20px 20px;padding:5px;font-size:19px;line-height:25px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;min-height:96px;flex:1;max-width:190px}
+.kit .baskets .drop{border-color:var(--peach);border-style:dashed}
+.kit .deal{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#toy.kit .deal button{display:grid;gap:3px;padding:8px 4px;border:3px solid transparent;align-content:start}
+#toy.kit .deal .cheap{border-color:var(--main);opacity:1!important}
+.kit .deal p{margin:0;font-size:19px;line-height:25px;min-height:50px;word-break:break-all}
+.kit .cells i.cut1{background:color-mix(in srgb,var(--blue) 45%,var(--soft))!important}
+.kit .cells i.cut2{background:var(--gold)!important}
+.kit .cells i.stay{background:var(--main)!important}
+.kit .friends{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+#toy.kit .friends button{display:grid;gap:0;padding:5px 1px;border:3px solid transparent;font-size:13px;line-height:18px}
+#toy.kit .friends button.on{border-color:var(--gold)}
+#toy.kit .friends button.happy{border-color:var(--main);opacity:1}
+.kit .friends b{font-size:28px;line-height:36px}
+.kit .cost{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;height:74px;align-items:end;border-bottom:2px solid var(--line)}
+.kit .cost i{background:var(--peach);border-radius:4px 4px 0 0;min-height:2px;transition:height .3s}
+.kit .cost.pool i{background:var(--main)}
+.kit .grid100{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:2px;width:min(100%,310px);margin:auto}
+.kit .grid100 i{height:22px;overflow:hidden;border-radius:4px;background:var(--soft);font-style:normal;font-size:12px;line-height:22px}
+.kit .grid100 i.win{background:var(--gold)!important}
+.kit .grid100 i.lose{background:color-mix(in srgb,var(--sub) 38%,var(--soft))!important}
+
+</style></head>
+<body><main><section id="play"></section></main>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)]
+const games=[{"id":"price","title":"가격은 누가 정할까?","count":5},{"id":"deals","title":"진짜 싼 건 어느 쪽?","count":4},{"id":"gacha","title":"뽑기, 몇 번이면 나올까?","count":4},{"id":"infl","title":"돈을 많이 찍으면 부자가 될까?","count":4},{"id":"trade","title":"왜 서로 바꿀까?","count":5},{"id":"risk","title":"달걀을 나눠 담으면?","count":5}], activities={}
+// 놀이 파일들이 같이 쓰는 작은 도구. 숫자는 늘 계산해서 그린다.
+const kit={
+ many:(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),
+ svg:(w,h,s,label='')=>`<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" role="img" aria-label="${label}">${s}</svg>`,
+ text:(x,y,s,o='')=>`<text x="${x}" y="${y}" text-anchor="middle" font-size="14" fill="var(--ink)" ${o}>${s}</text>`,
+ btn:(a,s,o='')=>`<button data-a="${a}" ${o}>${s}</button>`,
+ // 여러 개 가운데 하나 고르기
+ pick:(a,names,now)=>'<div class="buttons">'+names.map((s,i)=>`<button data-a="${a}:${i}" aria-pressed="${i===now}">${s}</button>`).join('')+'</div>',
+ slide:(id,label,min,max,v,step=1)=>`<label class="sl"><span>${label}</span><input type="range" data-i="${id}" aria-label="${label}" min="${min}" max="${max}" step="${step}" value="${v}"></label>`,
+ // 화면(.v)만 다시 그려서 끌던 막대가 끊기지 않게 한다.
+ stage(t,html,acts){
+  t.classList.add('kit')
+  t.innerHTML=html
+  t.onclick=e=>{
+   const b=e.target.closest('[data-a]')
+   if(!b||b.disabled||!t.contains(b))return
+   played()
+   const [k,...v]=b.getAttribute('data-a').split(':')
+   acts[k](...v.map(Number))
+  }
+  t.oninput=e=>{const k=e.target.dataset.i;if(k){played();acts[k](Number(e.target.value))}}
+  return (sel,s)=>{const el=t.querySelector(sel);if(s!==undefined)el.innerHTML=s;return el}
+ },
+ end(t,{facts,more,video,name}){
+  t.classList.add('kit')
+  t.innerHTML='<strong>오늘 찾아낸 것</strong>'+facts.map(f=>'<div class="box">'+f+'</div>').join('')+
+   (more?'<details><summary>더 깊이</summary>'+more+'</details>':'')+
+   (video?`<div><a href="https://www.youtube.com/watch?v=${video}">▶ ${name} 영상 보기</a></div>`:'')
+  if(video)t.querySelector('a').onclick=played
+ }
+}
+
+const won=n=>Math.round(n).toLocaleString('ko-KR')+'원'
+activities.price=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['레모네이드 가게','갑자기 더워지면','레몬이 모자라면','옆에 가게가 생겼어','오늘의 발견']
+ // 줄 선 순서대로, 한 잔에 낼 수 있는 가장 큰 돈
+ const people=[1000,400,1600,800,2000,200,1400,600,1800,1200],faces=['🐻','🐰','🐱','🐶','🦊','🐼','🐸','🐵','🐯','🐷']
+ function sell(price,cups,shift=0){
+  let left=cups
+  const line=people.map(w=>{
+   w=Math.max(0,w+shift)
+   return [w,w<price?'pass':left?(left--,'buy'):'sad']
+  })
+  return {line,left,sad:line.filter(x=>x[1]==='sad').length,sold:cups-left}
+ }
+ const crowd=r=>`<div class="who">${r.line.map(([w,s],i)=>`<div class="${s}">${s==='buy'?'🥤':s==='sad'?'😢':faces[i]}<small>${w.toLocaleString('ko-KR')}</small></div>`).join('')}</div>`
+ const cups=r=>`<div class="cups">${many(r.sold,()=>'<s>🥤</s>')}${many(r.left,()=>'🥤')}</div>`
+ const verdict=r=>r.left?`<output>${r.left}잔이 남았어. 너무 비싼가 봐!</output>`:r.sad?`<output>${r.sad}명은 못 샀어. 너무 싼가 봐!</output>`:'<output>딱 맞아! 남은 컵도, 못 산 친구도 없어 🎉</output>'
+ const cover=svg(292,142,`<rect x="46" y="54" width="200" height="76" rx="8" fill="var(--gold)"/>${many(5,i=>`<path d="M${36+i*44} 54h44l-6-34h-32z" fill="${i%2?'var(--paper)':'var(--peach)'}"/>`)}<text x="146" y="112" text-anchor="middle" font-size="46">🥤</text><text x="214" y="104" text-anchor="middle" font-size="26" font-weight="800" fill="#18344e">?원</text>`)
+
+ function one(t){
+  let price=1800
+  const ui=stage(t,'<div>오늘은 6잔만 만들었어. 얼마에 팔까?<br><small>숫자는 그 친구가 낼 수 있는 가장 큰 돈이야.</small></div><div class="v"></div>'+slide('price','한 잔 값',200,2000,price,200)+'<div class="say"></div>',{
+   price(v){price=v;paint()}
+  })
+  function paint(){
+   const r=sell(price,6)
+   ui('.v',crowd(r)+cups(r))
+   ui('.say',`<strong>한 잔에 ${won(price)}</strong> · 번 돈 ${won(price*r.sold)}${verdict(r)}`)
+  }
+  paint()
+ }
+
+ // 상황이 바뀔 때마다 딱 맞는 값을 다시 찾아 값 줄에 남긴다.
+ function hunt(t,ask,cases,learn){
+  let now=1,price=1800
+  const found=cases.map(()=>0)
+  const ui=stage(t,`<div>${ask}</div><div class="p"></div><div class="v"></div>${slide('price','한 잔 값',200,2400,price,200)}<div class="say"></div>`,{
+   when(i){now=i;paint()},
+   price(v){price=v;paint()}
+  })
+  function paint(){
+   const c=cases[now],r=sell(price,c.cups,c.shift)
+   if(!r.left&&!r.sad)found[now]=price
+   const x=p=>22+(p-200)/2200*268
+   ui('.p',pick('when',cases.map(c=>c.name),now))
+   ui('.v',crowd(r)+cups(r)+svg(312,58,`<path d="M12 34H300" stroke="var(--sub)" stroke-width="3"/>${found.map((p,i)=>p?`<text x="${x(p)}" y="25" text-anchor="middle" font-size="21">${cases[i].icon}</text><circle cx="${x(p)}" cy="34" r="6" fill="var(--main)"/>${text(x(p),54,p.toLocaleString('ko-KR'),'font-weight="700"')}`:'').join('')}`,'딱 맞는 값을 적어 둔 줄'))
+   const n=found.filter(Boolean).length
+   ui('.say',`<strong>${won(price)}</strong> ${verdict(r)}${n===3?`<div><b>${learn}</b></div>`:!r.left&&!r.sad?'<small>다른 때도 찾아봐.</small>':''}`)
+  }
+  paint()
+ }
+
+ function shops(t){
+  let me=1500,other=1500,days=[[1500,1500]],day=1
+  const cost=500
+  const ui=stage(t,'<div>손님 10명은 더 싼 가게로 가. 한 잔 만드는 데 <b>500원</b>이 들어.</div><div class="v"></div>'+slide('me','우리 가게 값',300,1500,me,100)+'<div class="buttons">'+btn('next','다음 날 → 옆 가게 차례','class="hot"')+btn('reset','다시')+'</div><div class="say"></div>',{
+   me(v){me=v;days[days.length-1]=[me,other];paint()},
+   next(){other=Math.max(cost,Math.min(other,me-100));day++;days.push([me,other]);if(days.length>8)days.shift();paint()},
+   reset(){me=other=1500;day=1;days=[[me,other]];t.querySelector('input').value=me;paint()}
+  })
+  function paint(){
+   const mine=me<other?10:me>other?0:5,y=p=>92-(p-300)/1200*80,x=i=>30+i*36
+   const shop=(name,p,n)=>`<div class="box">${name}<br><b>${won(p)}</b><p>${many(n,i=>faces[i])||'텅 비었어'}</p><small>${p<cost&&n?'손해':'남긴 돈'} ${won(Math.abs(p-cost)*n)}</small></div>`
+   const line=(k,c,dash,r=5)=>`<polyline points="${days.map((d,i)=>x(i)+','+y(d[k])).join(' ')}" fill="none" stroke="${c}" stroke-width="4" ${dash}/>${days.map((d,i)=>`<circle cx="${x(i)}" cy="${y(d[k])}" r="${r}" fill="${c}"/>`).join('')}`
+   ui('.v',`<div class="shops">${shop('우리 가게',me,mine)}${shop('옆 가게',other,10-mine)}</div>`+svg(312,104,`<path d="M12 ${y(cost)}H300" stroke="var(--sub)" stroke-width="2" stroke-dasharray="5 5"/>${text(262,y(cost)-5,'만드는 돈 500')}${line(0,'var(--main)','')}${line(1,'var(--peach)','stroke-dasharray="6 9"',3)}`,'날마다 바뀐 두 가게의 값'))
+   ui('.say',`${day}일째 · <small>초록은 우리, 주황 점선은 옆 가게</small><output>${me<cost?'팔수록 손해야! 만드는 돈보다 싸잖아.':me===cost&&other===cost?'값이 만드는 돈까지 내려왔어. 사는 사람은 싸서 좋지!':me<other?'손님이 다 왔어! 다음 날은 어떨까?':me>other?'옆 가게가 더 싸. 값을 바꿔 볼래?':'값이 같으니 손님이 반반이야.'}</output>`)
+  }
+  paint()
+ }
+ const scenes=[one,
+  t=>hunt(t,'컵은 늘 6잔이야. 날씨마다 <b>딱 맞는 값</b>을 찾아봐.',[{name:'🍂 선선한 날',icon:'🍂',cups:6,shift:-400},{name:'⛅ 보통 날',icon:'⛅',cups:6,shift:0},{name:'🔥 더운 날',icon:'🔥',cups:6,shift:400}],'사고 싶은 마음이 커지면 값이 올라가!'),
+  t=>hunt(t,'친구들 마음은 그대로인데 컵 수가 달라져. <b>딱 맞는 값</b>은?',[{name:'🍋 많은 해',icon:'🍋',cups:9,shift:0},{name:'⛅ 보통 해',icon:'⛅',cups:6,shift:0},{name:'🏜️ 모자란 해',icon:'🏜️',cups:3,shift:0}],'물건이 귀해지면 값이 올라가!'),
+  shops,
+  t=>end(t,{facts:['가격은 가게 혼자 정하는 게 아니야. <b>사려는 사람과 팔려는 물건</b>이 함께 정해.','사려는 사람이 늘거나 물건이 모자라면 값이 올라가.','가게끼리 겨루면 값이 <b>만드는 돈 가까이</b> 내려가.'],
+   more:'사고 싶은 마음을 수요, 팔려고 내놓은 물건을 공급이라고 해. 딱 맞는 값은 균형 가격이야. 진짜 가게는 맛, 자리, 친절로도 겨뤄서 값이 끝까지 내려가지는 않아.'})]
+ return {cover,titles,novideo:true,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.deals=(()=>{
+ const {many,svg,text,btn,slide,stage,end}=kit
+ const titles=['한 개에 얼마일까?','할인에 또 할인','2+1이면 이득일까?','오늘의 발견']
+ const cover=svg(292,142,`${[[78,'🍪',3],[214,'🍪',6]].map(([x,e,n])=>`<rect x="${x-58}" y="14" width="116" height="112" rx="14" fill="var(--soft)" stroke="var(--line)" stroke-width="2"/>${many(n,i=>`<text x="${x-32+(i%3)*32}" y="${54+Math.floor(i/3)*32}" text-anchor="middle" font-size="26">${e}</text>`)}`).join('')}<circle cx="146" cy="70" r="24" fill="var(--gold)"/><text x="146" y="80" text-anchor="middle" font-size="28" font-weight="800" fill="#18344e">?</text>`)
+ // [그림, 이름, 왼쪽 개수, 왼쪽 값, 오른쪽 개수, 오른쪽 값]
+ const goods=[['🍪','과자',6,3000,10,4000],['🍦','아이스크림',3,2400,5,4500],['✏️','연필',4,2000,12,4800],['🧃','주스',6,4200,8,6400],['🍬','사탕',5,1000,20,3000]]
+
+ function unit(t){
+  let k=0,chosen=-1
+  const ui=stage(t,'<div class="say"></div><div class="v"></div><div class="c buttons"></div>',{
+   take(i){if(chosen<0){chosen=i;paint()}},
+   next(){k=(k+1)%goods.length;chosen=-1;paint()}
+  })
+  function paint(){
+   const [e,name,n1,p1,n2,p2]=goods[k],each=[p1/n1,p2/n2],best=each[0]<each[1]?0:1,open=chosen>=0
+   ui('.say',open?`<output>${chosen===best?'맞았어!':'따져 보니 반대야.'} 한 개 값은 ${best?'오른쪽':'왼쪽'}이 더 싸.</output>${best?'':'<br>큰 묶음이 늘 싼 건 아니네!'}`:`같은 ${name}야. 한 개로 따지면 어느 쪽이 더 쌀까?<br><b>눌러서 골라 봐.</b>`)
+   ui('.v','<div class="deal">'+[[n1,p1],[n2,p2]].map(([n,p],i)=>`<button data-a="take:${i}" ${open?'disabled':''} class="${open&&i===best?'cheap':''}"><p>${many(n,()=>e)}</p>${n}개<b>${won(p)}</b></button>`).join('')+'</div>'+
+    (open?each.map((v,i)=>`<div class="bar2"><span>${i?'오른쪽':'왼쪽'} 1개</span><div><i style="width:${v/10}%;background:var(--${i===best?'main':'peach'})"></i></div><span>${won(v)}</span></div>`).join('')+`<small>왼쪽: ${won(each[0])}씩 ${n1}개 = ${won(p1)}<br>오른쪽: ${won(each[1])}씩 ${n2}개 = ${won(p2)}</small>`:''))
+   ui('.c',open?btn('next','다른 물건 보기','class="hot"'):'')
+  }
+  paint()
+ }
+
+ function twice(t){
+  let a=50,b=0
+  const ui=stage(t,'<div>10,000원짜리 장난감을 <b>50%(절반)</b> 깎고, 거기서 <b>또 절반</b>을 깎아 준대. 그럼 공짜일까? 막대를 밀어 봐.</div><div class="v"></div>'+slide('a','첫 번째 할인',0,90,a,10)+slide('b','한 번 더 할인',0,90,b,10)+'<div class="say"></div>',{
+   a(v){a=v;paint()},b(v){b=v;paint()}
+  })
+  function paint(){
+   const after=100-a,cut2=after*b/100,stay=after-cut2
+   // 네모 하나가 100원. 반 칸은 색을 나눠 칠한다.
+   const cell=i=>{
+    if(i>=after)return '<i class="cut1"></i>'
+    const f=Math.max(0,Math.min(1,stay-i))
+    return f===1?'<i class="stay"></i>':f===0?'<i class="cut2"></i>':`<i style="background:linear-gradient(90deg,var(--main) ${f*100}%,var(--gold) 0)!important"></i>`
+   }
+   const sq=c=>`<i style="display:inline-block;width:13px;height:13px;border-radius:3px;margin:0 4px 0 8px;background:${c}"></i>`
+   ui('.v',`<div class="cells" style="width:190px;margin:auto">${many(100,cell)}</div><small>네모 하나가 100원이야.</small><br><small>${sq('color-mix(in srgb,var(--blue) 45%,var(--soft))')}처음 깎은 돈${sq('var(--gold)')}또 깎은 돈${sq('var(--main)')}낼 돈</small>`)
+   ui('.say',`<output>내야 할 돈 ${won(stay*100)}</output>${b?a+b>=100?`<div>${a}% + ${b}% = ${a+b}%지만 공짜가 아니야. 두 번째는 <b>남은 값에서만</b> 깎거든.</div>`:`<div>모두 합해 ${+(a+cut2).toFixed(1)}% 깎은 셈이야.</div>`:'<div>이제 아래 막대도 밀어 봐.</div>'}`)
+  }
+  paint()
+ }
+
+ function plus(t){
+  let need=1,tried=new Set([1])
+  const ui=stage(t,'<div>앞 가게는 주스 한 개 <b>1,000원</b>, 두 개 사면 하나 더(2+1).<br>옆 가게는 그냥 한 개 <b>800원</b>. 몇 개가 필요해?</div>'+slide('need','정말 먹을 개수',1,7,need)+'<div class="v"></div><div class="say"></div>',{
+   need(v){need=v;tried.add(v);paint()}
+  })
+  function paint(){
+   // 두 개를 사야 하면 덤도 따라온다.
+   const packs=Math.floor(need/3),rest=need%3,pay=packs*2000+rest*1000,get=packs*3+(rest===2?3:rest),extra=get-need,single=need*800
+   const row=(name,n,left,p,best)=>`<div class="box" style="margin-top:6px;${best?'box-shadow:inset 0 0 0 3px var(--main)':''}"><b>${name}</b> ${won(p)}<div style="font-size:22px;line-height:32px">${many(n,()=>'🧃')}${left?`<span style="border:2px dashed var(--peach);border-radius:8px;padding:2px">${many(left,()=>'🧃')}</span>`:''}</div><small>${left?'안 먹고 남는 것 '+left+'개':'남는 것 없음'}</small></div>`
+   ui('.v',row('2+1 가게',need,extra,pay,pay<single)+row('800원 가게',need,0,single,single<pay))
+   ui('.say',`<output>${pay===single?`${need}개면 값이 똑같아!`:`${need}개가 필요하면 ${pay<single?'2+1':'800원'} 가게가 ${won(Math.abs(pay-single))} 싸!`}</output>${tried.size>3?'<div>덤이 좋은지는 <b>몇 개가 필요한지</b>에 달렸어.</div>':'<div>개수를 바꿔 봐. 이기는 가게가 바뀔까?</div>'}`)
+  }
+  paint()
+ }
+ const scenes=[unit,twice,plus,t=>end(t,{facts:['묶음끼리 견줄 때는 <b>한 개 값</b>으로 바꿔서 봐.','할인에 또 할인은 <b>남은 값에서</b> 깎는 거야. 50%씩 두 번이면 75%야.','덤은 <b>정말 필요한 만큼</b>일 때만 이득이야.'],
+  more:'마트 가격표 구석에는 “100g당 얼마”, “10개당 얼마”가 작게 적혀 있어. 이것을 단위가격이라고 해. 다음에 장 보러 가면 찾아봐!'})]
+ return {cover,titles,novideo:true,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.gacha=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['백 번이면 꼭 나올까?','백 명이 함께 뽑으면','꽝이 쌓이면 다음은?','오늘의 발견']
+ const cover=svg(292,142,`<circle cx="146" cy="58" r="50" fill="var(--soft)" stroke="var(--line)" stroke-width="3"/>${[[122,52],[150,38],[172,62],[136,80],[160,86]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="13" fill="${i===2?'var(--gold)':['var(--blue)','var(--peach)'][i%2]}"/>`).join('')}<rect x="104" y="100" width="84" height="36" rx="8" fill="var(--peach)"/><circle cx="146" cy="118" r="10" fill="var(--paper)"/>`)
+
+ function hundred(t){
+  let k=0,rounds=[],guess=-1
+  const odds=[1,3,10]
+  let list=[]
+  const ui=stage(t,'<div class="say"></div><div class="v"></div><div class="c"></div><small class="log"></small>',{
+   guess(i){guess=i;paint()},
+   odds(i){k=i;list=[];rounds=[];paint()},
+   ten(){for(let r=0;r<10;r++){list=Array.from({length:100},()=>Math.random()*100<odds[k]);rounds.push(list.filter(Boolean).length)}paint()},
+   run(n){
+    if(list.length>=100)list=[]
+    for(let i=0;i<n&&list.length<100;i++)list.push(Math.random()*100<odds[k])
+    if(list.length===100)rounds.push(list.filter(Boolean).length)
+    paint()
+   }
+  })
+  function paint(){
+   const hit=list.filter(Boolean).length,full=list.length===100
+   ui('.say',guess<0?'반짝이가 나올 가능성은 1%, 백 번에 한 번꼴이야.<br><b>백 번 뽑으면 꼭 나올까?</b>':!list.length?`지금은 <b>${odds[k]}%</b>야. 백 번 뽑아 보자.`:full?`<output>${hit?`100번에 ${hit}개 나왔어!`:'100번 뽑았는데 하나도 안 나왔어!'}</output>`:`${list.length}번 뽑아서 ${hit}개`)
+   ui('.v',`<div class="grid100">${many(100,i=>`<i class="${i<list.length?list[i]?'win':'lose':''}">${list[i]?'✨':''}</i>`)}</div>`)
+   ui('.c',guess<0?`<div class="buttons">${btn('guess:0','꼭 나와!')}${btn('guess:1','안 나올 수도 있어')}</div>`:`<div class="buttons">${btn('run:10','10번 뽑기')}${btn('run:100',full?'또 100번':'100번까지','class="hot"')}${btn('ten','100번씩 10판')}</div>${pick('odds',odds.map(o=>o+'%'),k)}`)
+   const none=rounds.filter(x=>!x).length
+   ui('.log',rounds.length?`판마다 나온 개수: ${rounds.length>14?'… ':''}${rounds.slice(-14).join(', ')}<br>${rounds.length}판 가운데 하나도 안 나온 판 <b>${none}판</b>`:guess<0?'':'100번 뽑기를 여러 판 해 봐.')
+  }
+  paint()
+ }
+
+ function crowd(t){
+  let n=0
+  const ui=stage(t,'<div>백 명이 1% 뽑기를 해. 한 번에 500원이야.<br><b>몇 번씩 뽑으면 모두 받을까?</b></div><div class="v"></div>'+slide('n','한 사람이 뽑는 횟수',0,300,0,10)+'<div class="say"></div>',{n(v){n=v;paint()}})
+  function paint(){
+   const lucky=Math.round(100*(1-.99**n))
+   ui('.v',`<div class="grid100">${many(100,i=>`<i class="${i*37%100<lucky?'win':n?'lose':''}"></i>`)}</div>`)
+   ui('.say',`<strong>${n}번씩</strong> · 한 사람이 쓴 돈 ${won(n*500)}<output>받은 사람 ${lucky}명 · 못 받은 사람 ${100-lucky}명</output>${n<100?'':n<200?`<div>백 번을 뽑아도 셋에 하나쯤은 빈손이야!</div>`:`<div>이만큼 써도 못 받은 사람이 남아 있어.</div>`}<small>노란 칸이 받은 사람. 평균으로 계산한 수야. 진짜로 하면 조금씩 달라.</small>`)
+  }
+  paint()
+ }
+
+ function streak(t){
+  const games=[[],[]]
+  const ui=stage(t,'<div>당첨은 10번에 1번꼴이야. 왼쪽 친구들은 <b>이미 30번 꽝</b>이고, 오른쪽은 <b>처음</b>이야. 이번엔 누가 더 잘 뽑을까?</div><div class="v pair"></div><div class="buttons">'+btn('run:100','백 명씩 뽑기','class="hot"')+btn('run:1000','천 명씩')+btn('reset','다시')+'</div><div class="say"></div>',{
+   run(n){for(const g of games)for(let i=0;i<n;i++)g.push(Math.random()<.1);paint()},
+   reset(){games[0].length=games[1].length=0;paint()}
+  })
+  function paint(){
+   const n=games[0].length
+   ui('.v',games.map((g,k)=>{
+    const win=g.filter(Boolean).length,last=g.slice(-100)
+    return `<div><b>${k?'처음 뽑는 친구':'30번 꽝인 친구'}</b><div class="cells">${many(100,i=>`<i class="${i<last.length?last[i]?'mine':'lose':''}"></i>`)}</div><strong>${n?Math.round(100*win/n)+'명':'?'}</strong><small>백 명에 이만큼 당첨<br>(${n.toLocaleString('ko-KR')}명 중 ${win}명)</small></div>`
+   }).join(''))
+   ui('.say',n<1000?`<output>${n?'조금 차이 나네. 더 많이 해 봐!':'노란 칸이 당첨이야.'}</output>`:'<output>둘 다 백 명에 열 명쯤, 비슷해!</output><div>뽑기 기계는 앞에 꽝이 났던 걸 기억하지 못해.</div>')
+  }
+  paint()
+ }
+ const scenes=[hundred,crowd,streak,t=>end(t,{facts:['1%는 “백 번이면 꼭”이 아니야. 백 번 뽑아도 <b>셋에 하나쯤은 빈손</b>이야.','꽝이 많이 났다고 다음에 더 잘 나오지는 않아.','뽑기 전에 <b>얼마까지 쓸지</b> 먼저 정하면 마음이 편해.'],
+  more:'“여기까지 썼는데 아까워서” 더 쓰고 싶어지는 마음을 매몰비용의 함정이라고 해. 어떤 게임에는 정해진 횟수를 채우면 꼭 주는 규칙이 있어. 그런 규칙이 있는지는 게임 안 설명을 읽어 봐야 알 수 있어.'})]
+ return {cover,titles,novideo:true,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.infl=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['돈 찍는 기계','만 원으로 산 과자','이자와 물가의 달리기','오늘의 발견']
+ const cover=svg(292,142,`${many(5,i=>`<rect x="${20+i*7}" y="${86-i*13}" width="96" height="46" rx="6" fill="var(--main)" stroke="var(--paper)" stroke-width="3"/>`)}<text x="96" y="68" text-anchor="middle" font-size="22" font-weight="800" fill="var(--op)">1000</text><text x="162" y="84" text-anchor="middle" font-size="34" font-weight="800" fill="var(--sub)">=</text><text x="226" y="96" text-anchor="middle" font-size="66">🍎</text>`)
+
+ function island(t){
+  let money=10,apples=10,guess=-1,prints=0
+  const ui=stage(t,'<div class="say"></div><div class="v"></div><div class="c buttons"></div><div class="w"></div>',{
+   guess(i){guess=i;paint()},
+   print(){money*=2;prints++;paint()},
+   grow(){apples*=2;paint()},
+   reset(){money=apples=10;prints=0;paint()}
+  })
+  function paint(){
+   const per=money/apples,h=apples>10?96:102,rows=apples/10
+   // 사과 하나 위에 그 값만큼 천 원짜리를 쌓는다. 500원이면 반쪽.
+   const stack=(x,y)=>per<1?`<rect x="${x-12}" y="${y-31}" width="12" height="6" rx="1" fill="var(--main)"/>`:many(per,j=>`<rect x="${x-12}" y="${y-31-j*8}" width="24" height="6" rx="1" fill="var(--main)"/>`)
+   ui('.say',guess<0?'이 섬에는 친구 10명, 사과 10개, 돈 10,000원이 있어. 그래서 사과 하나가 1,000원이야.<br><b>돈을 두 배로 찍으면 사과를 더 많이 먹을까?</b>':'돈을 찍거나 사과를 더 키워 봐.')
+   ui('.v',svg(312,rows*h+4,many(apples,i=>{const x=19+(i%10)*30.4,y=(Math.floor(i/10)+1)*h-4;return `${stack(x,y)}<text x="${x}" y="${y}" text-anchor="middle" font-size="22">🍎</text>`}),'사과마다 쌓인 돈'))
+   ui('.c',guess<0?btn('guess:0','응, 두 배로 먹어')+btn('guess:1','아니, 똑같을걸'):btn('print','💵 돈 두 배로 찍기',money>=80?'disabled':'class="hot"')+btn('grow','🍎 사과 두 배로 키우기',apples>=20?'disabled':'')+btn('reset','다시'))
+   ui('.w',`<strong>사과 하나 ${won(per*1000)}</strong><br>똑같이 나누면 한 명이 가진 돈 ${won(money*100)}<output>한 명이 먹을 사과 ${apples/10}개</output>${prints&&apples===10?`<div>${guess?'네 생각이 맞았어!':'생각과 달랐지?'} 돈만 늘고 먹을 건 그대로야.</div>`:apples>10?'<div>사과가 늘어야 진짜로 더 먹을 수 있어.</div>':''}`)
+  }
+  paint()
+ }
+ // 과자를 조각까지 그린다. n은 소수여도 된다.
+ const snacks=(n,color,label,slots=10)=>{
+  const rows=Math.ceil(slots/10)
+  return svg(312,rows*32,many(slots,i=>{const x=5+(i%10)*30.4,y=2+Math.floor(i/10)*32,f=Math.max(0,Math.min(1,n-i));return `<rect x="${x}" y="${y}" width="27" height="27" rx="7" fill="var(--soft)"/>${f?`<rect x="${x}" y="${y}" width="${27*f}" height="27" rx="${f>.5?7:3}" fill="${color}"/>`:''}`}),label)
+ }
+
+ function years(t){
+  let y=0,k=1
+  const rates=[1,2,5]
+  const ui=stage(t,'<div>서랍에 만 원을 넣어 뒀어. 과자 하나는 1,000원, 그런데 값이 해마다 올라. <b>시간을 밀어 봐.</b></div><div class="p"></div><small class="r"></small><div class="v"></div>'+slide('y','지난 시간',0,30,0)+'<div class="say"></div>',{
+   y(v){y=v;paint()},rate(i){k=i;paint()}
+  })
+  function paint(){
+   const up=(1+rates[k]/100)**y,n=10/up
+   ui('.p',pick('rate',['조금씩','보통','빠르게'],k))
+   ui('.r',`100원짜리가 1년 뒤 ${100+rates[k]}원 (해마다 ${rates[k]}%)`)
+   ui('.v',`<small>처음에 살 수 있던 과자 10개</small>${snacks(10,'var(--gold)','처음 과자')}<small>${y?y+'년 뒤 같은 만 원으로 살 수 있는 과자':'지금 살 수 있는 과자'}</small>${snacks(n,'var(--main)','지금 과자')}`)
+   ui('.say',`<strong>${y}년 뒤</strong> 과자 하나 ${won(1000*up)}<output>만 원 = 과자 ${+n.toFixed(1)}개</output>${y>=10?'<div>돈은 만 원 그대로인데 살 수 있는 건 줄었어.</div>':''}`)
+  }
+  paint()
+ }
+
+ function race(t){
+  let a=3,b=3,moved=false
+  const seen=[false,false,false]
+  const ui=stage(t,'<div>만 원을 은행에 10년 맡겼어. 돈도 불어나고 물건값도 올라. <b>누가 더 빠를까?</b></div>'+slide('a','은행 이자 (해마다)',0,6,a)+slide('b','물건값이 오르는 빠르기 (해마다)',0,6,b)+'<div class="v"></div><div class="say"></div>',{
+   a(v){a=v;moved=true;paint()},b(v){b=v;moved=true;paint()}
+  })
+  function paint(){
+   const m=(1+a/100)**10,p=(1+b/100)**10,n=10*m/p,s=a>b?2:a<b?0:1
+   if(moved)seen[s]=true
+   const bar=(name,v,c,label)=>`<div class="bar2"><span>${name}</span><div style="position:relative"><i style="width:${v/1.8*100}%;background:var(--${c})"></i><s style="position:absolute;left:55.6%;top:0;bottom:0;width:3px;background:var(--ink)"></s></div><span>${label}</span></div>`
+   ui('.v',`<small>100원이 1년 뒤에 · 내 돈 ${100+a}원, 과자값 ${100+b}원</small>`+bar('내 돈',m,'main',won(m*10000).replace('원',''))+bar('과자값',p,'peach',won(p*1000).replace('원',''))+`<small>세로줄이 처음 크기야. 10년 뒤 살 수 있는 과자 (처음에는 10개)</small>${snacks(n,'var(--main)','10년 뒤 과자',20)}`)
+   ui('.say',`<output>${!moved?'막대를 움직여 봐!':s===2?`과자가 ${+n.toFixed(1)}개로 늘었어! 이자가 이겼어.`:s?(a?'돈은 늘었는데 ':'')+'과자는 그대로 10개야.':`돈은 ${a?'늘었는데':'그대로인데'} 과자는 ${+n.toFixed(1)}개로 줄었어!`}</output>${seen.every(Boolean)?'<div>숫자보다 <b>살 수 있는 것</b>이 늘었는지를 봐야 해.</div>':''}`)
+  }
+  paint()
+ }
+ const scenes=[island,years,race,t=>end(t,{facts:['돈만 늘고 물건이 그대로면 <b>값만 올라가</b>.','물가가 오르면 같은 만 원으로 살 수 있는 게 줄어들어.','이자가 물가보다 커야 돈이 <b>진짜로</b> 불어난 거야.'],
+  more:'섬 이야기는 모두가 가진 돈을 전부 사과 사는 데 쓴다고 쉽게 바꾼 거야. 진짜 세상은 더 복잡하지만, 돈을 너무 많이 찍은 나라에서 빵값이 엄청나게 뛴 일이 정말로 있었어. 그래서 중앙은행이 돈의 양과 금리를 살펴봐.'})]
+ return {cover,titles,novideo:true,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.trade=(()=>{
+ const {many,svg,text,btn,slide,stage,end}=kit
+ const titles=['잘하는 걸 맡으면','만든 걸 바꾸기','한 명이 다 잘해도?','서로 원하는 게 다르면','오늘의 발견']
+ const cover=svg(292,142,`<text x="62" y="92" text-anchor="middle" font-size="60">🐻</text><text x="230" y="92" text-anchor="middle" font-size="60">🐰</text><text x="146" y="58" text-anchor="middle" font-size="34">🍞</text><text x="146" y="122" text-anchor="middle" font-size="34">🍓</text><path d="M104 66h70m-10-8 10 8-10 8M188 86h-70m10-8-10 8 10 8" fill="none" stroke="var(--main)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`)
+ const H=6,made=(p,h)=>[p.bread*h,p.jam*(H-h)]
+ const range=Array.from({length:H+1},(_,i)=>i)
+ // 혼자서 빵과 잼을 다 만들 때 가장 많이 만드는 샌드위치
+ const alone=p=>Math.max(...range.map(h=>Math.min(...made(p,h))))
+ const both=(a,b,h,k)=>made(a,h).map((v,i)=>v+made(b,k)[i])
+ const bar=(name,v,max,c)=>`<div class="bar2"><span>${name}</span><div><i style="width:${v/max*100}%;background:var(--${c})"></i></div><span>${v}개</span></div>`
+ const lunch=(n,best,slots)=>`<div class="zoo">${many(slots,i=>`<i class="${i<n?'':'off'} ${i<best?'best':''}">🥪</i>`)}</div>`
+
+ // 두 친구의 시간을 나눠 함께 만든다.
+ function make(t,a,b,ask,win,ha,hb){
+  const solo=alone(a)+alone(b),top=Math.max(...range.flatMap(h=>range.map(k=>Math.min(...both(a,b,h,k)))))
+  const ui=stage(t,`<div>${ask}<br><small>빵 하나 + 잼 하나 = 샌드위치 하나. 하루에 ${H}시간 일해.</small></div>
+   <div class="shops">${[a,b].map(p=>`<div class="box">${p.icon} ${p.name}<br><small>1시간에 🍞${p.bread} 또는 🍓${p.jam}</small></div>`).join('')}</div>
+   ${slide('a',a.icon+' 빵 굽는 시간 (나머지는 잼)',0,H,ha)}${slide('b',b.icon+' 빵 굽는 시간 (나머지는 잼)',0,H,hb)}<div class="v"></div><div class="say"></div>`,{
+   a(v){ha=v;paint()},b(v){hb=v;paint()}
+  })
+  function paint(){
+   const [x,y]=both(a,b,ha,hb),n=Math.min(x,y)
+   ui('.v',bar('🍞 빵',x,42,'gold')+bar('🍓 잼',y,42,'peach')+lunch(n,solo,top)+`<small>칠한 칸: 저마다 혼자 만들 때 가장 많은 ${solo}개</small>`)
+   ui('.say',`${a.icon} 빵 ${ha}시간, 잼 ${H-ha}시간 · ${b.icon} 빵 ${hb}시간, 잼 ${H-hb}시간<output>${n===top?`${n}개! 이보다 많이는 못 만들어 🎉`:`함께 만든 샌드위치 ${n}개`}</output>${n===top?`<div>${win}</div>`:`<small>${x>y?'잼이 모자라.':x<y?'빵이 모자라.':'딱 맞지만 더 만들 수 있어!'} 시간을 바꿔 봐.</small>`}`)
+  }
+  paint()
+ }
+ const bear={icon:'🐻',name:'곰',bread:3,jam:1},rabbit={icon:'🐰',name:'토끼',bread:1,jam:3}
+ const big={icon:'🐘',name:'코끼리',bread:6,jam:4},small={icon:'🐭',name:'생쥐',bread:1,jam:2}
+
+ function swap(t){
+  let n=0
+  const ui=stage(t,'<div>곰은 빵만 18개, 토끼는 잼만 18개 만들었어. 이대로는 샌드위치가 0개야. <b>서로 바꿔 봐!</b></div><div class="v"></div><div class="buttons">'+btn('go:1','🍞3 ↔ 🍓3 바꾸기','class="hot"')+btn('go:-1','되돌리기')+'</div><div class="say"></div>',{
+   go(d){n=Math.max(0,Math.min(6,n+d));paint()}
+  })
+  function paint(){
+   const mine=[[18-3*n,3*n],[3*n,18-3*n]],k=Math.min(...mine[0])
+   ui('.v','<div class="shops">'+mine.map((m,i)=>`<div class="box">${i?'🐰 토끼':'🐻 곰'}<br>🍞 ${m[0]}개 · 🍓 ${m[1]}개<div class="zoo" style="grid-template-columns:repeat(5,1fr)">${many(10,j=>`<i class="${j<k?'':'off'} ${j<4?'best':''}">🥪</i>`)}</div><b>샌드위치 ${k}개</b></div>`).join('')+'</div>')
+   ui('.say',`<small>칠한 칸: 혼자 다 만들 때 가장 많은 4개</small><output>${k===9?'둘 다 9개! 혼자 할 때의 두 배가 넘어 🎉':n>3?'너무 많이 바꿨어. 이제 다른 게 모자라.':k>4?'벌써 둘 다 혼자 할 때보다 많아!':n?'둘 다 늘어나고 있어!':'바꾸면 누가 이득일까?'}</output>${k===9?'<div>바꾸기는 한 명이 이기는 게 아니라 <b>둘 다 좋아질 수</b> 있어.</div>':''}`)
+  }
+  paint()
+ }
+
+ function money(t){
+  const kids=[['🐻','곰은','🍯','꿀'],['🐱','고양이는','🐟','생선'],['🐑','양은','🧶','털실'],['🐰','토끼는','🥕','당근']]
+  // i번째 친구는 다음 친구의 물건을 원한다. 그래서 둘끼리는 절대로 맞지 않는다.
+  let coin=false,sel=-1,fails=0,got=[],shells=[1,1,1,1],say=''
+  const want=i=>kids[(i+1)%4]
+  const ui=stage(t,'<div class="q"></div><div class="v friends"></div><div class="c buttons"></div><div class="say"></div>',{
+   tap(i){
+    if(coin){if(!got.includes(i)){got.push(i);shells[i]--;shells[(i+1)%4]++;say=`${kids[i][1]} ${want(i)[0]}에게 조개를 주고 ${want(i)[3]}을 샀어!`}}
+    else if(sel<0){sel=i;say=`${kids[i][0]} ${kids[i][3]}을 누구 것과 바꿀까?`}
+    else if(sel===i){sel=-1;say=''}
+    else{
+     // 원하는 게 안 맞는 쪽을 골라 까닭을 말해 준다.
+     const [p,q]=want(sel)===kids[i]?[i,sel]:[sel,i]
+     say=`안 돼! ${kids[p][1]} ${want(p)[3]}을 원하는데 ${kids[q][0]} 것은 ${kids[q][3]}이야.`
+     fails++;sel=-1
+    }
+    paint()
+   },
+   coin(){coin=true;sel=-1;say='누구부터 사 줄까?';paint()},
+   reset(){coin=false;sel=-1;fails=0;got=[];shells=[1,1,1,1];say='';paint()}
+  })
+  function paint(){
+   const done=got.length===4
+   // 팔고 나면 내 물건은 산 친구에게 가 있다.
+   const has=i=>(got.includes((i+3)%4)?'':kids[i][2])+(got.includes(i)?want(i)[2]:'')
+   ui('.q',coin?'이제 모두 조개를 하나씩 가졌어. 조개는 <b>누구나 받아 줘</b>.<br>친구를 눌러 원하는 걸 사 줘.':'물건끼리 바꾸려면 <b>서로가 서로의 것을</b> 원해야 해.<br>두 친구를 차례로 눌러 짝을 찾아 줘.')
+   ui('.v',kids.map((k,i)=>`<button data-a="tap:${i}" class="${got.includes(i)?'happy':sel===i?'on':''}" ${got.includes(i)?'disabled':''}><b>${k[0]}</b><b style="font-size:23px;min-height:36px">${has(i)}</b>${coin?`<span style="min-height:22px;font-size:16px">${many(shells[i],()=>'🐚')}</span>`:''}<span>${got.includes(i)?'신난다!':want(i)[2]+' 원해'}</span></button>`).join(''))
+   ui('.c',coin?btn('reset','처음부터'):btn('coin','🐚 조개 돈 쓰기',fails>1?'class="hot"':'disabled'))
+   ui('.say',`<output>${done?'네 명 다 원하는 걸 얻었어! 🎉':say||(fails>=2?'아무리 해도 짝이 안 맞네!':'누구와 누구를 이어 줄까?')}</output>${done?'<div>조개는 돌고 돌아 다시 하나씩이야. 돈은 바꾸고 싶은 마음을 이어 주는 다리야.</div>':!coin?`<small>안 맞은 횟수 ${fails}번${fails<2?' · 두 번 해 보면 조개 돈이 열려':''}</small>`:''}`)
+  }
+  paint()
+ }
+ const scenes=[
+  t=>make(t,bear,rabbit,'곰은 빵을, 토끼는 잼을 잘 만들어. <b>샌드위치를 가장 많이</b> 만들려면?','저마다 잘하는 것만 맡으니 혼자 할 때의 두 배가 넘어!',3,3),
+  swap,
+  t=>make(t,big,small,'코끼리는 빵도 잼도 더 잘 만들어. 그럼 생쥐는 <b>도움이 안 될까?</b>','다 못해도 괜찮아. <b>덜 못하는 일</b>을 맡으면 큰 도움이 돼!',3,6),
+  money,
+  t=>end(t,{facts:['저마다 잘하는 것을 맡아 바꾸면 <b>모두가 더 많이</b> 가질 수 있어.','한 명이 다 잘해도, 나눠서 하면 더 많이 만들 수 있어.','<b>돈</b>이 있으면 서로 원하는 게 달라도 바꿀 수 있어.'],
+   more:'나라끼리 물건을 사고파는 무역도 같은 까닭이야. 나라마다 더 잘 만드는 것이 달라. 덜 못하는 일을 맡는 것을 비교우위라고 불러. 하지만 한 가지만 만들면 그 물건이 안 팔릴 때 힘들어질 수도 있어.'})]
+ return {cover,titles,novideo:true,draw(i,t){return scenes[i-1](t)}}
+})()
+
+activities.risk=(()=>{
+ const {many,svg,text,btn,pick,stage,end}=kit
+ const titles=['바구니 몇 개에 담을까?','백 번 옮겨 보기','한 트럭에 실으면?','같이 모으는 우산 값','오늘의 발견']
+ const cover=svg(292,142,`${[78,214].map((x,k)=>`<path d="M${x-52} 62h104l-14 62h-76z" fill="${k?'var(--main)':'var(--gold)'}"/>${many(3,i=>`<text x="${x-28+i*28}" y="58" text-anchor="middle" font-size="30">🥚</text>`)}`).join('')}`)
+ // 바구니(또는 트럭)는 하나하나 따로, 네 번에 한 번꼴로 넘어진다.
+ const falls=n=>Array.from({length:n},()=>Math.random()<.25)
+
+ function one(t){
+  let k=0,drop=null,log=[]
+  const sizes=[1,2,4]
+  const ui=stage(t,'<div>달걀 12개를 옮길 거야. 바구니는 네 번에 한 번꼴로 떨어져.<br><b>몇 개에 나눠 담을까?</b></div><div class="p"></div><div class="v"></div><div class="buttons">'+btn('go','옮기기!','class="hot"')+'</div><div class="say"></div>',{
+   size(i){k=i;drop=null;log=[];paint()},
+   go(){drop=falls(sizes[k]);log.unshift(drop.filter(x=>!x).length*12/sizes[k]);log=log.slice(0,8);paint()}
+  })
+  function paint(){
+   const n=sizes[k],left=drop?log[0]:12
+   ui('.p',pick('size',sizes.map(s=>`바구니 ${s}개`),k))
+   ui('.v','<div class="baskets">'+many(n,i=>`<div class="${drop?.[i]?'drop':''}">${many(12/n,()=>`<span>${drop?.[i]?'💥':'🥚'}</span>`)}</div>`)+'</div>')
+   ui('.say',`<output>${!drop?'옮겨 볼까?':left===12?'모두 무사해! 🎉':left?`${left}개가 남았어.`:'앗, 몽땅 깨졌어!'}</output><small>${log.length?'남은 달걀: '+log.join(', '):'여러 번 옮겨 봐.'}</small>`)
+  }
+  paint()
+ }
+ // 남은 달걀 수마다 몇 번 나왔는지 막대로 센다.
+ const tally=(list,name,c)=>`<div class="box" style="padding:6px"><b>${name}</b>${[12,9,6,3,0].map(v=>{const n=list.filter(x=>x===v).length;return `<div class="bar2" style="grid-template-columns:64px 1fr 44px;margin-top:1px;line-height:19px"><span>${v}개 남음</span><div><i style="width:${list.length?n/list.length*100:0}%;background:var(--${v?c:'peach'})"></i></div><span>${n}번</span></div>`}).join('')}<small>평균 ${list.length?(list.reduce((a,b)=>a+b,0)/list.length).toFixed(1)+'개 남음':'?'}</small></div>`
+
+ function many100(t){
+  const a=[],b=[]
+  const ui=stage(t,'<div><b>어느 쪽이 달걀을 더 잘 지킬까?</b></div><div class="v" style="display:grid;gap:6px"></div><div class="buttons">'+btn('run:1','한 번씩')+btn('run:100','백 번씩','class="hot"')+btn('reset','다시')+'</div><div class="say"></div>',{
+   run(n){for(let i=0;i<n;i++){a.push(falls(1)[0]?0:12);b.push(falls(4).filter(x=>!x).length*3)}paint()},
+   reset(){a.length=b.length=0;paint()}
+  })
+  function paint(){
+   ui('.v',tally(a,'바구니 1개에 다','gold')+tally(b,'바구니 4개에 나눠','main'))
+   ui('.say',a.length<100?'<small>주황 막대가 몽땅 깨진 날이야.</small>':'<output>몽땅 깨지는 날이 거의 없어졌어!</output><small>평균으로 남은 달걀은 비슷해.</small>')
+  }
+  paint()
+ }
+
+ function trucks(t){
+  let k=0,last=null
+  const sizes=[1,2,4],runs=[[0,0],[0,0],[0,0]]
+  const ui=stage(t,'<div>이번엔 바구니 말고 <b>트럭</b>이 넘어져(네 번에 한 번꼴). 바구니 4개를 트럭 몇 대에 실을까?</div><div class="p"></div><div class="v"></div><div class="buttons">'+btn('run:1','한 번 달리기')+btn('run:100','백 번 달리기','class="hot"')+'</div><div class="say"></div>',{
+   size(i){k=i;last=null;paint()},
+   run(n){for(let i=0;i<n;i++){last=falls(sizes[k]);runs[k][0]++;if(last.every(Boolean))runs[k][1]++}paint()}
+  })
+  function paint(){
+   const n=sizes[k]
+   ui('.p',pick('size',sizes.map(s=>`트럭 ${s}대`),k))
+   ui('.v',`<div class="baskets">${many(n,i=>`<div class="${last?.[i]?'drop':''}" style="min-height:76px;border-radius:10px;border-color:${last?.[i]?'':'var(--blue)'}"><span style="font-size:28px;width:100%">${last?.[i]?'💥':'🚚'}</span>${many(4/n,()=>`<span>${last?.[i]?'💥':'🧺'}</span>`)}</div>`)}</div>
+    <small>몽땅 잃은 횟수</small>${sizes.map((s,i)=>{const [r,z]=runs[i];return `<div class="bar2" style="grid-template-columns:62px 1fr 92px"><span>트럭 ${s}대</span><div><i style="width:${r?z/r*300:0}%;background:var(--peach)"></i></div><span>${r>=100?`100번에 ${Math.round(z/r*100)}번`:r?`${r}번에 ${z}번`:'?'}</span></div>`}).join('')}`)
+   ui('.say',runs.every(r=>r[0]>=100)?'<output>바구니를 나눠도 한 트럭이면 소용없어!</output><div>함께 넘어지지 않게 <b>서로 다른 곳에</b> 나눠야 해.</div>':`<output>${runs[k][0]>=100?'다른 트럭 수도 백 번 달려 봐.':'백 번씩 달려서 견줘 봐.'}</output>`)
+  }
+  paint()
+ }
+
+ function umbrella(t){
+  let month=0,cost=Array(10).fill(0),lost=0,now=[]
+  const fee=1200,price=10000
+  const ui=stage(t,'<div>친구 10명이 있어. 달마다 저마다 <b>열에 하나꼴</b>로 우산을 잃어버리고, 새 우산은 10,000원이야.</div><div class="v"></div><div class="c buttons"></div><div class="say"></div>',{
+   run(n){if(month>=60)return;for(let i=0;i<n;i++){now=cost.map((_,j)=>Math.random()<.1?j:-1).filter(j=>j>=0);for(const j of now)cost[j]+=price;lost+=now.length;month++}paint()},
+   reset(){month=lost=0;cost=Array(10).fill(0);now=[];paint()}
+  })
+  function paint(){
+   const each=month*fee,pot=each*10-lost*price,top=Math.max(20000,each,...cost)
+   const row=(list,c)=>`<div class="cost ${c}">${list.map(v=>`<i style="height:${v/top*100}%"></i>`).join('')}</div>`
+   ui('.c',btn('run:1','한 달',month<60?'class="hot"':'disabled')+btn('run:12','열두 달',month<60?'':'disabled')+btn('reset','다시',month<60?'':'class="hot"'))
+   ui('.v',`<b>저마다 자기 돈으로 사면</b>${row(cost,'')}<small>가장 많이 쓴 친구 ${won(Math.max(...cost))} · 가장 적게 쓴 친구 ${won(Math.min(...cost))}</small><br><b>달마다 1,200원씩 같이 모으면</b>${row(cost.map(()=>each),'pool')}<small>모두 똑같이 ${won(each)} · 모은 돈에서 ${pot<0?won(-pot)+' 모자라!':won(pot)+' 남음'}</small>`)
+   ui('.say',`<strong>${month}달째</strong> ${month?`이번 달에 잃어버린 우산 ${now.length}개`:'막대가 높을수록 돈을 많이 쓴 거야.'}<output>${month<12?'열두 달을 지내 볼까?':pot<0?'운 나쁘게 많이 잃어버려서 모은 돈이 모자라.':'운 나쁜 친구도 큰돈을 안 써도 돼!'}</output>${month>=12?`<div>${pot<0?'그래서 보험은 <b>아주 많은 사람</b>이 함께 모아.':'대신 안 잃어버린 친구는 조금 더 냈어. 남은 돈은 다음에 쓰려고 모아 둬.'}</div>`:''}`)
+  }
+  paint()
+ }
+ const scenes=[one,many100,trucks,umbrella,t=>end(t,{facts:['나눠 담아도 평균은 비슷해. 대신 <b>몽땅 잃는 날</b>이 거의 사라져.','함께 넘어지는 곳에 나누면 소용없어. <b>서로 다른 곳</b>에 나눠야 해.','보험은 여럿이 조금씩 모아 <b>운 나쁜 한 사람</b>을 돕는 거야.'],
+  more:'여러 회사에 나눠 투자하는 것도 같은 생각이고, 분산투자라고 해. 그래도 온 세상 값이 한꺼번에 떨어지는 날에는 나눠 담아도 함께 줄어들 수 있어. 위험이 줄어드는 것이지 없어지는 것은 아니야.'})]
+ return {cover,titles,novideo:true,draw(i,t){return scenes[i-1](t)}}
+})()
+
+const playground=$('#play')
+let activeGame,returnMap='all',scene=0,cleanup
+// 이번에 앱을 켠 뒤 직접 만진 장면. 넘기기만 한 것은 끝까지 한 것으로 치지 않는다.
+const touched={}
+function leaveGame(){
+ cleanup?.()
+ cleanup=activeGame=null
+ scene=0
+ playground.replaceChildren()
+ document.body.classList.remove('playing')
+}
+function gameList(){
+ playground.innerHTML=games.map(g=>`<button class="poster" onclick="startGame('${g.id}')">
+ ${activities[g.id].cover}<strong>${g.title}</strong>
+ <span>${state.play[g.id]?.length||0} / ${g.count}장면 해 봤어</span><b>놀러 가기 →</b></button>`).join('')
+}
+function startGame(id){
+ go('play')
+ activeGame=games.find(g=>g.id===id)
+ document.body.classList.add('playing')
+ showScene(1)
+}
+function played(){
+ (touched[activeGame.id]??=new Set()).add(scene)
+ const list=state.play[activeGame.id]??=[]
+ if(!list.includes(scene)){list.push(scene);save()}
+}
+function showScene(i){
+ cleanup?.()
+ scene=i
+ const {id,count}=activeGame,game=activities[id]
+ playground.innerHTML=`<article>
+ <div class="row"><button onclick="go('play')">☰ 목록</button><strong>${game.titles[i-1]}</strong><b>${i} / ${count}</b></div>
+ <div id="toy"></div>
+ <div class="row"><button id="prevScene" onclick="lifeBackScene()">← ${i===1?'목록':'이전'}</button>
+ <progress value="${i}" max="${count}"></progress>
+ <button class="hot" id="nextScene" onclick="nextScene()">${i===count?'끝내기':'다음 →'}</button></div></article>`
+ cleanup=game.draw(i,$('#toy'))
+ playground.scrollTop=0
+}
+function lifeBackScene(){if(scene===1)go('play');else showScene(scene-1)}
+// 앱에 '끝까지 했다' 또는 '아직 안 만져 본 장면'을 알린다(뽑기권).
+function finished(){
+ const {id,count}=activeGame,miss=[]
+ for(let i=1;i<=count;i++)if(!touched[id].has(i))miss.push(i)
+ window.LifeDone?.postMessage(JSON.stringify({id:'play.'+id,miss}))
+}
+function nextScene(){
+ if(scene===activeGame.count){played();finished();go('play')}
+ else showScene(scene+1)
+}
+// 지도 없이 놀이터만 있는 틀. 앱과의 약속은 son_allowance_app/docs/MAPS.md.
+// LIFE.open에 놀이 id가 있으면 그 놀이부터 열고, 뒤로가기는 부른 화면으로 돌아간다.
+const storageKey='lifecraft.economy.v1'
+let direct=false
+function loadState(){
+ let raw=window.LIFE?.state
+ if(!window.LIFE&&!window.LifeSave)try{raw=JSON.parse(localStorage.getItem(storageKey))}catch{}
+ const result={v:1,play:{}}
+ if(!raw||raw.v!==1)return result
+ for(const {id,count} of games){
+  const list=raw.play?.[id]
+  if(Array.isArray(list))result.play[id]=[...new Set(list.filter(i=>Number.isInteger(i)&&i>=1&&i<=count))]
+ }
+ return result
+}
+const state=loadState()
+function save(){
+ try{
+  if(window.LifeSave)window.LifeSave.postMessage(JSON.stringify(state))
+  else localStorage.setItem(storageKey,JSON.stringify(state))
+ }catch{}
+}
+function go(){direct=false;leaveGame();gameList();playground.scrollTop=0}
+window.lifeBack=()=>{
+ if(!activeGame||direct)return false
+ go();return true
+}
+window.lifeDark=dark=>document.body.classList.toggle('light',dark!==true)
+lifeDark(window.LIFE?.dark===true)
+go()
+if(games.some(g=>g.id===window.LIFE?.open)){startGame(LIFE.open);direct=true}
+
+</script></body></html>

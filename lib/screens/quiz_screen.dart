@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
 import '../data/quiz_bank.dart';
+import '../providers/heart_provider.dart';
+import '../services/heart_service.dart';
+import '../widgets/ticket_toast.dart';
 import '../providers/database_provider.dart';
 import '../providers/quiz_provider.dart';
 import '../providers/settings_provider.dart';
@@ -82,6 +85,13 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             pickedIndex: picked,
             editedBy: ref.read(settingsProvider).deviceOwner ?? '',
           );
+      // 이번 주 문제를 다 풀면(맞고 틀린 것과 상관없이) 하트 게임 뽑기권을 준다.
+      final gain = await ref.read(heartServiceProvider).earnQuizTicket(
+            widget.child.id,
+            perWeek: kQuizPerWeek,
+            by: ref.read(settingsProvider).deviceOwner ?? '',
+          );
+      if (mounted && gain == TicketGain.got) showTicket(context, gain);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

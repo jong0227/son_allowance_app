@@ -11,6 +11,7 @@ import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/character_pop.dart';
 import '../../widgets/life_art.dart';
+import '../../widgets/ticket_toast.dart';
 import 'story_screen.dart';
 
 // 하트 모드 화면들이 같이 쓰는 부품.
@@ -1373,13 +1374,16 @@ Future<void> toggleTask(
   final isChild = ref.read(settingsProvider).isChild;
   final on = !day.done.contains(task.id);
   final by = editorName(ref);
-  final ok = await heartTry(
-    context,
-    () => on
-        ? service.check(childId, date, task.id, by: by, isParent: !isChild)
-        : service.uncheck(childId, date, task.id, by: by, isParent: !isChild),
-  );
+  TicketGain? gain;
+  final ok = await heartTry(context, () async {
+    if (on) {
+      gain = await service.check(childId, date, task.id, by: by, isParent: !isChild);
+    } else {
+      await service.uncheck(childId, date, task.id, by: by, isParent: !isChild);
+    }
+  });
   if (!ok || !on || !isChild) return;
+  if (gain == TicketGain.got && context.mounted) showTicket(context, gain);
   HapticFeedback.lightImpact();
   if (task.group == 'power') {
     if ((HeartPower.of(task.power)?.byStory ?? false) &&

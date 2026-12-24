@@ -585,8 +585,8 @@ const kit={
   t.classList.add('kit')
   t.innerHTML='<strong>오늘 찾아낸 것</strong>'+facts.map(f=>'<div class="box">'+f+'</div>').join('')+
    (more?'<details><summary>더 깊이</summary>'+more+'</details>':'')+
-   `<div><a href="https://www.youtube.com/watch?v=${video}">▶ ${name} 영상 보기</a></div>`
-  t.querySelector('a').onclick=played
+   (video?`<div><a href="https://www.youtube.com/watch?v=${video}">▶ ${name} 영상 보기</a></div>`:'')
+  if(video)t.querySelector('a').onclick=played
  }
 }
 
@@ -928,6 +928,8 @@ activities.infinity=(()=>{
 
 const playground=$('#play')
 let activeGame,returnMap='all',scene=0,cleanup
+// 이번에 앱을 켠 뒤 직접 만진 장면. 넘기기만 한 것은 끝까지 한 것으로 치지 않는다.
+const touched={}
 function leaveGame(){
  cleanup?.()
  cleanup=activeGame=null
@@ -947,6 +949,7 @@ function startGame(id){
  showScene(1)
 }
 function played(){
+ (touched[activeGame.id]??=new Set()).add(scene)
  const list=state.play[activeGame.id]??=[]
  if(!list.includes(scene)){list.push(scene);save()}
 }
@@ -964,8 +967,14 @@ function showScene(i){
  playground.scrollTop=0
 }
 function lifeBackScene(){if(scene===1)go('play');else showScene(scene-1)}
+// 앱에 '끝까지 했다' 또는 '아직 안 만져 본 장면'을 알린다(뽑기권).
+function finished(){
+ const {id,count}=activeGame,miss=[]
+ for(let i=1;i<=count;i++)if(!touched[id].has(i))miss.push(i)
+ window.LifeDone?.postMessage(JSON.stringify({id:'play.'+id,miss}))
+}
 function nextScene(){
- if(scene===activeGame.count){played();go('play')}
+ if(scene===activeGame.count){played();finished();go('play')}
  else showScene(scene+1)
 }
 let labState={}
@@ -1288,6 +1297,7 @@ function gradeAnswer(){
  state.done[chosen+(l?'.advanced':'.basic')]=true
  marks[chosen]=won(chosen)+1
  quiz.kept=save();refreshEarned();drawQuestion()
+ if(l)window.LifeDone?.postMessage(JSON.stringify({id:'topic.'+chosen,miss:[]}))
 }
 function openBank(){
  let list=Object.keys(bank),count=Object.keys(state.done).length
