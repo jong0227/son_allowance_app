@@ -441,7 +441,7 @@ void main() {
     await tester.tap(find.text('넣기'));
     await settle(tester);
     expect(find.text('새 기본 할 일'), findsNothing);
-    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length));
+    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length - (DateTime.now().weekday > 5 ? 1 : 0)));
     await tester.tap(find.text('디데이'));
     await settle(tester);
     expect(find.text('기다리는 날 추가'), findsOneWidget);
@@ -1064,7 +1064,7 @@ void main() {
 
   testWidgets('넣은 일이 없는 마음 힘은 이야기로 이어진다', (tester) async {
     await open(tester, AppSettings.childRole, seed: full);
-    await tester.tap(find.text('도전'));
+    await tester.tap(find.text('마음'));
     await settle(tester);
     expect(find.text('이야기 남기기'), findsOneWidget);
     expect(find.byType(TickMark), findsNWidgets(5)); // 뒤에 있는 기본 할 일 넷과 오늘의 도전
@@ -1253,7 +1253,7 @@ void main() {
     await tab(tester, '할 일·소원');
     await tester.tap(find.text('한 번에 넣기'));
     await settle(tester);
-    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length));
+    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length - (DateTime.now().weekday > 5 ? 1 : 0)));
     await shot(tester, '8_tasks');
     await tester.ensureVisible(find.text('할 일 추가'));
     await tester.tap(find.text('할 일 추가'));
@@ -1802,7 +1802,7 @@ void main() {
     test('기본 할 일 넣기는 두 번 눌러도 한 벌', () async {
       await s.addStarters('k', by: '엄마', now: now);
       await s.addStarters('k', by: '아빠', now: now);
-      expect(await s.tasksFor('k', now), hasLength(HeartService.starters.length));
+      expect(await s.tasksFor('k', now), hasLength(HeartService.starters.length - (DateTime.now().weekday > 5 ? 1 : 0)));
     });
 
     test('같은 소원을 기다리는 중에는 또 신청할 수 없다', () async {

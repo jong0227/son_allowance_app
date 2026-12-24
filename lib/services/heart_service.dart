@@ -33,7 +33,10 @@ class HeartRefused implements Exception {
 /// - 룰렛       spin_{아이}_{그 주 월요일}_{몇 번째}
 class HeartService {
   final AppDatabase db;
-  const HeartService(this.db);
+
+  /// 일주일에 할 수 있는 게임 횟수. 부모 체험(`practice.dart`)에서만 늘린다.
+  final int spinsPerWeek;
+  const HeartService(this.db, {this.spinsPerWeek = HeartRules.spinsPerWeek});
 
   static String dayId(String childId, DateTime date) => 'hd_${childId}_${ymd(date)}';
   static String checkId(String childId, DateTime date, String taskId) =>
@@ -91,12 +94,14 @@ class HeartService {
     ('양치 스스로 하기', 1, null),
     ('샤워 스스로 하기', 1, null),
     ('숙제 먼저 하기', 2, null),
-    ('브릴리언트 1레슨', 2, null),
+    ('Brilliant 즐기기', 4, null),
     ('골고루 먹기', 5, null),
     // 번호가 id라 새 할 일은 뒤에만 붙인다.
     ('내가 먹은 그릇 정리하기', 1, null),
     ('집에 오면 편한 옷 갈아입기', null, null),
+    (_schoolMeal, 4, null),
   ];
+  static const _schoolMeal = '학교에서 잡곡밥 잘 먹기';
 
   /// 이 번호부터는 앱을 쓰던 중에 더해졌다. 이미 쓰던 가족에게는 부모 화면에서 넣을지 묻는다.
   static const laterStarters = 10;
@@ -122,7 +127,7 @@ class HeartService {
       power: Value(power),
       title: title,
       timeLabel: Value(time),
-      weekdays: const Value(127),
+      weekdays: Value(title == _schoolMeal ? 31 : 127), // 급식은 월~금
       sortOrder: Value(i),
       startedAt: Value(dayOf(at)),
       graduatedAt: const Value(null),
@@ -135,16 +140,36 @@ class HeartService {
   /// 할 일이 한 번도 없던 아이에게 기본 할 일을 저절로 넣는다. 지운 줄이라도 있으면 넣지 않는다.
   /// 고친 시각을 옛날로 적어, 다른 폰에서 고치거나 지운 것이 동기화되면 언제나 그쪽이 이긴다.
   Future<void> seedStarters(String childId, {DateTime? now}) => db.transaction(() async {
-        final any = await (db.select(db.heartTasks)
-              ..where((t) => t.childId.equals(childId))
-              ..limit(1))
+        final rows = await (db.select(db.heartTasks)..where((t) => t.childId.equals(childId)))
             .get();
-        if (any.isNotEmpty) return;
+        if (rows.isNotEmpty) return _renewStarters(childId, rows, now ?? DateTime.now());
         for (var i = 0; i < starters.length; i++) {
           await db.into(db.heartTasks).insert(
               _starter(childId, i, '', now ?? DateTime.now(), updatedAt: DateTime(2020)));
         }
       });
+
+  /// 이미 쓰던 가족의 할 일에 v2.1.0에서 바뀐 두 가지를 맞춘다. 부모가 고치거나 지운 것은 건드리지 않는다.
+  Future<void> _renewStarters(String childId, List<HeartTask> rows, DateTime at) async {
+    for (final t in rows) {
+      // 레슨 수를 적어 두니 숙제처럼 느껴졌다. '먼저 하기'에서 '도전하기'로 옮긴다.
+      if (t.title != '브릴리언트 1레슨' || t.power != 2 || t.deletedAt != null) continue;
+      final (title, power, _) = starters[8];
+      await (db.update(db.heartTasks)..where((x) => x.id.equals(t.id))).write(HeartTasksCompanion(
+          title: Value(title),
+          power: Value(power),
+          // 1초만 뒤로 적어, 다른 폰에서 그 뒤에 고친 것이 이긴다.
+          updatedAt: Value(t.updatedAt.add(const Duration(seconds: 1)))));
+    }
+    final meal = starters.indexWhere((s) => s.$1 == _schoolMeal);
+    final usesStarters = rows.any(
+        (t) => t.deletedAt == null && t.id.startsWith('ht_${childId}_s'));
+    if (usesStarters && rows.every((t) => t.id != starterId(childId, meal))) {
+      await db
+          .into(db.heartTasks)
+          .insert(_starter(childId, meal, '', at, updatedAt: DateTime(2020)));
+    }
+  }
 
   /// id가 고정이라 두 부모가 각자 눌러도 같은 할 일이 두 벌 생기지 않는다.
   Future<void> addStarters(String childId, {required String by, DateTime? now}) {
@@ -780,7 +805,7 @@ class HeartService {
                 .get())
             .where((o) => o.id.startsWith(prefix))
             .length;
-        if (used >= HeartRules.spinsPerWeek) {
+        if (used >= spinsPerWeek) {
           throw HeartRefused('이번 주에는 다 했어요. 월요일에 다시 열려요.');
         }
         final have = await balance(childId);

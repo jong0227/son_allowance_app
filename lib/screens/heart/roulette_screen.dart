@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'game_stages.dart';
 import 'heart_widgets.dart';
+import '../../practice.dart';
 
 /// 룰렛 원판
 class WheelStage extends GameStage {
@@ -229,6 +230,7 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),
               ),
+              PracticeCard(childTab: 3, title: '게임을 직접 해 볼까요?'),
               if (gifts.isEmpty)
                 PillButton(
                   '기본 선물 ${HeartService.spinStarters.length}개로 켜기',

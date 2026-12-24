@@ -29,6 +29,17 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '2.1.0',
+    date: '2026년 12월 24일',
+    headline: '맨 위 단추가 작아지고, 엄마 아빠도 게임을 해 볼 수 있어요!',
+    changes: [
+      '맨 위에는 지금 보는 곳만 작게 보여요. 누르면 Heart, Money, Math, Science가 아래로 펼쳐져요.',
+      '도전하기에 "Brilliant 즐기기"와 "학교에서 잡곡밥 잘 먹기"가 들어왔어요.',
+      '엄마 아빠는 "아이 기록"에서 "아이처럼 직접 해 보기"를 누르면 게임과 하트 가게를 마음껏 해 볼 수 있어요. 진짜 기록은 바뀌지 않아요.',
+      '칭찬 카드를 쓸 때 예시 문구를 골라서 바로 보낼 수 있어요.',
+    ],
+  ),
+  ReleaseNote(
     version: '2.0.0',
     date: '2026년 12월 24일',
     headline: 'Lifecraft 2.0! 수학 지도와 과학 지도가 생겼어요!',

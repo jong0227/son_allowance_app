@@ -108,16 +108,20 @@ void insertText(TextEditingController c, String text, {bool newLine = true}) {
 
 /// 첫마디 버튼 묶음
 class StarterChips extends StatelessWidget {
-  const StarterChips(this.starters, {super.key, required this.controller, this.color});
+  const StarterChips(this.starters, {super.key, required this.controller, this.color, this.leading});
   final List<String> starters;
   final TextEditingController controller;
   final Color? color;
+
+  /// 첫마디 앞에 놓는 단추
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: AppGap.snug,
     runSpacing: AppGap.snug,
     children: [
+      ?leading,
       for (final s in starters)
         ActionChip(
           label: Text(s),

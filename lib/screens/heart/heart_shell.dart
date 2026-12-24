@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../practice.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../life_shell.dart';
@@ -75,16 +76,18 @@ class _HeartShellState extends ConsumerState<HeartShell> {
     final now = DateTime.now();
     final last = _lastBackAt;
     if (last != null && now.difference(last) < const Duration(seconds: 2)) {
-      SystemNavigator.pop();
+      (ref.read(practiceProvider) ?? SystemNavigator.pop)();
       return;
     }
     _lastBackAt = now;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('한 번 더 누르면 앱이 꺼져요'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(
+            ref.read(practiceProvider) == null ? '한 번 더 누르면 앱이 꺼져요' : '한 번 더 누르면 체험이 끝나요',
+          ),
+          duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
       );

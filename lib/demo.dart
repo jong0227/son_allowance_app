@@ -260,9 +260,21 @@ Future<void> seedDemo(AppDatabase db, SharedPreferences prefs, {DateTime? now}) 
 
 /// 모든 화면 위에 붙는 시험용 줄: 아이 화면 / 부모 화면 / 처음으로
 class DemoFrame extends ConsumerWidget {
-  const DemoFrame({super.key, required this.navigator, required this.child});
+  const DemoFrame({
+    super.key,
+    required this.navigator,
+    required this.child,
+    this.childId = demoChildId,
+    this.label,
+    this.onEnd,
+  });
   final GlobalKey<NavigatorState> navigator;
   final Widget child;
+  final String childId;
+
+  /// 부모 체험(`practice.dart`)에서 맨 앞에 붙는 말과 '끝내기'. 없으면 시험용 앱의 '처음으로'.
+  final String? label;
+  final VoidCallback? onEnd;
 
   static const height = 40.0;
 
@@ -273,7 +285,7 @@ class DemoFrame extends ConsumerWidget {
     ref.read(mainTabIndexProvider.notifier).state = 0;
     final settings = ref.read(settingsProvider.notifier);
     await settings.setDeviceOwner(owner);
-    if (owner == AppSettings.childRole) await settings.setDeviceChildId(demoChildId);
+    if (owner == AppSettings.childRole) await settings.setDeviceChildId(childId);
   }
 
   Future<void> _askRestart() async {
@@ -330,10 +342,24 @@ class DemoFrame extends ConsumerWidget {
               child: MediaQuery.withNoTextScaling(
                 child: Row(
                   children: [
+                    if (label != null)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 14, right: 4),
+                        child: Text(
+                          label!,
+                          style: const TextStyle(
+                            fontSize: AppText.label,
+                            fontWeight: FontWeight.w700,
+                            color: LifeColors.fire,
+                          ),
+                        ),
+                      ),
                     item('아이 화면', on: isChild, onTap: () => _become(ref, AppSettings.childRole)),
                     item('부모 화면', on: !isChild, onTap: () => _become(ref, '아빠')),
                     const Spacer(),
-                    item('처음으로', onTap: _askRestart),
+                    onEnd == null
+                        ? item('처음으로', onTap: _askRestart)
+                        : item('끝내기', onTap: onEnd!),
                   ],
                 ),
               ),

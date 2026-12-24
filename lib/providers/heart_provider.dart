@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
@@ -8,11 +9,16 @@ import '../data/stickers.dart';
 import '../data/heart_prompts.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
+import '../practice.dart';
 import 'database_provider.dart';
 import 'settings_provider.dart';
 import 'tier_provider.dart';
 
-final heartServiceProvider = Provider((ref) => HeartService(ref.watch(databaseProvider)));
+final heartServiceProvider = Provider(
+  (ref) => ref.watch(practiceProvider) == null
+      ? HeartService(ref.watch(databaseProvider))
+      : HeartService(ref.watch(databaseProvider), spinsPerWeek: practiceSpins),
+);
 
 /// 오늘 날짜. 앱을 켜 둔 채 자정이 지나도 화면이 어제에 머물지 않게 1분마다 확인한다
 /// (날짜가 바뀔 때만 화면을 다시 그린다).
@@ -557,7 +563,7 @@ final spinsLeftProvider = Provider.family<int, String>((ref, childId) {
   final used = (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
       .where((o) => o.id.startsWith(prefix))
       .length;
-  return used >= HeartRules.spinsPerWeek ? 0 : HeartRules.spinsPerWeek - used;
+  return max(0, ref.watch(heartServiceProvider).spinsPerWeek - used);
 });
 
 /// 아직 안 쓴 할인권. 할인 하트는 priceAtOrder.
