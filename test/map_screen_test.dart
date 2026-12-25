@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -33,6 +34,18 @@ class _Assets extends CachingAssetBundle {
   @override
   Future<String> loadString(String key, {bool cache = true}) async =>
       maps.contains(key) ? '<head><!--LIFE--></head><body>$key</body>' : rootBundle.loadString(key);
+}
+
+/// 처음에는 파일을 읽지 못하거나([hang]이면 끝나지 않는다) 두 번째에는 되는 앱 파일
+class _Broken extends _Assets {
+  _Broken({required this.hang});
+  final bool hang;
+  int tries = 0;
+  @override
+  Future<String> loadString(String key, {bool cache = true}) {
+    if (!key.startsWith('assets/maps/') || tries++ > 0) return super.loadString(key);
+    return hang ? Completer<String>().future : Future.error(FlutterError('없는 파일'));
+  }
 }
 
 /// 진짜 웹 화면 대신 앱이 보낸 것만 적어 둔다.
@@ -227,6 +240,83 @@ void main() {
       c.dispose();
       await tester.pump(const Duration(seconds: 10));
       await db.close();
+    });
+  }
+
+  Future<(ProviderContainer, AppDatabase)> pumpMap(
+    WidgetTester tester,
+    String subject, {
+    AssetBundle? bundle,
+  }) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    final c = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        databaseProvider.overrideWithValue(db),
+      ],
+    );
+    final app = MaterialApp(
+      theme: buildLightTheme(),
+      home: Scaffold(body: MapWeb(childId: 'c1', subject: subject)),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: bundle == null ? app : DefaultAssetBundle(bundle: bundle, child: app),
+      ),
+    );
+    return (c, db);
+  }
+
+  Future<void> close(WidgetTester tester, ProviderContainer c, AppDatabase db) async {
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    await tester.pump(const Duration(seconds: 10));
+    await db.close();
+  }
+
+  for (final (subject, title) in [('math', '수학 지도'), ('science', '과학'), ('economy', '경제')]) {
+    testWidgets('앱에 든 진짜 $subject 파일이 끝까지 열린다', (tester) async {
+      final web = _Web();
+      WebViewPlatform.instance = web;
+      late ProviderContainer c;
+      late AppDatabase db;
+      await tester.runAsync(() async {
+        (c, db) = await pumpMap(tester, subject);
+        for (var i = 0; i < 100 && find.text('지도').evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
+      });
+      expect(find.text('지도'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      final html = web.pages.single.html;
+      expect(html, contains('window.LIFE={"dark":false'));
+      expect(html, contains(title));
+      expect(html.trimRight(), endsWith('</html>'));
+      await close(tester, c, db);
+    });
+  }
+
+  for (final hang in [false, true]) {
+    testWidgets('열다가 ${hang ? '멈춰도' : '실패해도'} 끝없이 돌지 않고 다시 열 수 있다', (tester) async {
+      WebViewPlatform.instance = _Web();
+      final (c, db) = await pumpMap(tester, 'math', bundle: _Broken(hang: hang));
+      await tester.pump(const Duration(milliseconds: 100));
+      if (hang) {
+        expect(find.byType(CircularProgressIndicator), findsOneWidget);
+        await tester.pump(MapWebState.patience);
+      }
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.tap(find.text('다시 열기'));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(find.text('지도'), findsOneWidget);
+      await close(tester, c, db);
     });
   }
 

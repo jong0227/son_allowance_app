@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -51,8 +52,12 @@ class MapWeb extends ConsumerStatefulWidget {
 }
 
 class MapWebState extends ConsumerState<MapWeb> {
+  /// 이보다 오래 걸리면 멈춘 것으로 보고 다시 열기를 보여 준다.
+  static const patience = Duration(seconds: 15);
+
   WebViewController? _web;
   bool? _dark;
+  bool _stuck = false;
 
   @override
   void didChangeDependencies() {
@@ -61,15 +66,27 @@ class MapWebState extends ConsumerState<MapWeb> {
     if (_dark == dark) return;
     final first = _dark == null;
     _dark = dark;
-    first ? _load() : _web?.runJavaScript('window.lifeDark && lifeDark($dark)');
+    first ? _open() : _web?.runJavaScript('window.lifeDark && lifeDark($dark)');
   }
 
-  Future<void> _load() async {
+  /// 여는 중에 무엇이 잘못되어도 끝없이 돌지 않게, 까닭을 남기고 다시 열기를 보여 준다.
+  Future<void> _open() async {
+    if (_stuck) setState(() => _stuck = false);
+    try {
+      final web = await _load().timeout(patience);
+      if (mounted && web != null) setState(() => _web = web);
+    } catch (e, st) {
+      debugPrint('지도 열기 실패(${widget.subject}): $e\n$st');
+      if (mounted) setState(() => _stuck = true);
+    }
+  }
+
+  Future<WebViewController?> _load() async {
     final id = widget.childId;
     final bundle = DefaultAssetBundle.of(context);
     final saved = await ref.read(heartServiceProvider).mapState(id, widget.subject);
     final html = await bundle.loadString('assets/maps/${widget.subject}.html');
-    if (!mounted) return;
+    if (!mounted) return null;
     final web = WebViewController();
     await web.setJavaScriptMode(JavaScriptMode.unrestricted);
     await web.setBackgroundColor(Colors.transparent);
@@ -100,7 +117,7 @@ class MapWebState extends ConsumerState<MapWeb> {
       ),
     );
     await web.loadHtmlString(mapPage(html, dark: _dark!, state: saved, open: widget.open));
-    if (mounted) setState(() => _web = web);
+    return web;
   }
 
   void _save(String message) {
@@ -149,9 +166,18 @@ class MapWebState extends ConsumerState<MapWeb> {
     ref.watch(heartNotesProvider(widget.childId));
     ref.watch(spinGiftsProvider);
     final web = _web;
-    return web == null
-        ? const Center(child: CircularProgressIndicator())
-        : WebViewWidget(controller: web);
+    if (web != null) return WebViewWidget(controller: web);
+    if (!_stuck) return const Center(child: CircularProgressIndicator());
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('화면을 열지 못했어.', style: TextStyle(fontSize: AppText.titleLg)),
+          const SizedBox(height: AppGap.md),
+          FilledButton(onPressed: _open, child: const Text('다시 열기')),
+        ],
+      ),
+    );
   }
 }
 
