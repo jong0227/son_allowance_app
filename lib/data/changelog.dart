@@ -29,6 +29,12 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '2.3.3',
+    date: '2026년 12월 25일',
+    headline: 'Math와 Science가 끝없이 도는 문제를 고쳤어요',
+    changes: ['Math, Science, 경제 놀이터가 바로 안 열리면 계속 돌지 않고 "다시 열기" 단추가 나와요.'],
+  ),
+  ReleaseNote(
     version: '2.3.2',
     date: '2026년 12월 24일',
     headline: '영어 일기에서 AI 친구를 찾기 쉬워졌어요',
