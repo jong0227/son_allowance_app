@@ -33,6 +33,7 @@ import '../widgets/release_notes_sheet.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/update_dialog.dart';
 import 'allowance_history_screen.dart';
+import 'heart/story_talk.dart';
 import 'skin_screen.dart';
 import 'tier_settings_screen.dart';
 import '../providers/buddy_provider.dart';
@@ -515,6 +516,16 @@ class SettingsScreen extends ConsumerWidget {
             ),
       ),
     ),
+    if (!ref.watch(settingsProvider).isChild)
+      Card(
+        child: ListTile(
+          leading: TalkFace(childId: child.id, who: ref.watch(settingsProvider).deviceOwner ?? ''),
+          title: const Text('댓글에 나올 내 얼굴'),
+          subtitle: const Text('아이 이야기에 댓글을 달 때 옆에 보여요. 가족 폰에 같이 저장돼요.'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => pickMyFace(context, ref),
+        ),
+      ),
   ];
 
   List<Widget> _family(

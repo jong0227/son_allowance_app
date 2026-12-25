@@ -316,6 +316,45 @@ pre{white-space:pre-wrap}
 
 @media(max-width:599px){body:not(.open):not(.personal) #stage{bottom:68px}}
 
+#world.mind button{min-width:0;min-height:0}
+.mind .paths path{fill:none;stroke-linecap:round}
+.mind .limb{stroke-width:15;opacity:.5}
+.mind .twig{stroke-width:5;opacity:.55}
+.mind .road{stroke-width:5;stroke-dasharray:3 15;opacity:.55;transition:opacity .3s}
+.mind .road.on{opacity:1;stroke-width:6}
+.mind .road.pick{opacity:1;stroke-width:9;stroke-dasharray:4 18;stroke:var(--gold)}
+#world.mind .leaf{min-height:66px;padding:8px 18px 8px 14px;gap:9px;font-size:25px;width:max-content;max-width:235px;white-space:normal;text-align:left;border-width:2px}
+.mind .leaf .dot{width:15px;height:15px;flex:none;background:transparent;border:3px solid var(--c);box-shadow:none}
+.mind .leaf.l2 .dot{background:var(--c)}
+.mind .leaf.l3 .dot{background:var(--gold);border-color:var(--gold)}
+#world.mind .leaf.pick{border-color:var(--gold);box-shadow:0 0 0 6px color-mix(in srgb,var(--gold) 40%,transparent)}
+#world.mind .branch b{top:calc(100% - 4px);font-size:31px;padding:0 9px;border-radius:12px;background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.mind .tree{transition:opacity .3s}
+.mind .tree.dim .leaf:not(.pick),.mind .tree.dim .branch{opacity:.45}
+.mind .zone{display:none}
+#world.mind .core{width:150px;height:150px;font-size:42px}
+#world.mind.far .core{width:200px;height:200px;font-size:66px}
+.mind.far .branch .orb{width:190px;height:190px;border-width:5px}
+#world.mind.far .branch b{top:calc(100% - 26px);font-size:57px;line-height:1.1}
+#world.mind.far .leaf{font-size:0;padding:0;min-height:0;border:0;background:none!important;box-shadow:none!important;gap:0}
+.mind.far .leaf .badge{display:none}
+.mind.far .leaf .dot{width:34px;height:34px;border-width:7px;background:var(--bg)}
+.mind.far .leaf.l2 .dot{background:var(--c)}
+.mind.far .leaf.l3 .dot{background:var(--gold);border-color:var(--gold)}
+.mind.far .road{stroke-width:7;stroke-dasharray:4 20}
+.mind.far .twig{stroke-width:8}
+.mind.far .limb{stroke-width:22}
+.mind.far .zone{display:block;width:520px;height:500px;border-radius:40px;z-index:4}
+#stageBar:has(.say),#stageBar:has(.roads){position:absolute;left:0;right:0;top:0;padding:4px 8px;display:block;transform:none;width:auto;max-width:none;z-index:2;pointer-events:none}
+#stageBar .say{margin:2px auto 0;width:fit-content;max-width:100%;padding:5px 13px;border-radius:14px;background:var(--glass);border:1px solid var(--line);font-size:14px;line-height:1.35;text-align:center}
+.roads{display:flex;gap:6px;overflow-x:auto;pointer-events:auto;scrollbar-width:none}
+.roads::-webkit-scrollbar{display:none}
+#stageBar .roads button{flex:none;white-space:nowrap;font-size:14px;padding:4px 12px;min-height:44px;border-radius:14px;background:var(--glass);border:1.5px solid color-mix(in srgb,var(--c,var(--line)) 60%,var(--line))}
+#stageBar .roads button[aria-pressed=true]{border-color:var(--gold);background:var(--soft)}
+.roads i{font-style:normal;color:var(--c)}
+#stageBar .roads+.say{border-color:var(--gold);font-size:15px;color:var(--ink)}
+body:not(.open):not(.personal) #stage{bottom:62px}
+
 @media(max-width:760px){header nav i{display:none}nav button{flex:auto!important}}
 .playing .tools{display:none}
 #play{position:absolute;inset:0;overflow:auto;padding:10px;font-size:16px;text-align:center;--peach:#ec8151;--blue:#498be6}
@@ -447,6 +486,10 @@ pre{white-space:pre-wrap}
  @keyframes nineFill{from{opacity:0}}
 }
 #toy.nine .deck button{flex-direction:column;gap:2px;min-height:58px}
+
+#pace{margin:0 auto 2px;width:min(100%,540px);padding:9px 14px;border-radius:16px;background:var(--tint);font-weight:700;font-size:15px}
+#play .poster:disabled{opacity:.55;cursor:default}
+#play .poster:disabled b{background:var(--soft);color:var(--sub)}
 
 </style></head>
 <body><header>
@@ -1519,6 +1562,7 @@ function loadState(){
   const list=raw.play?.[id]
   if(Array.isArray(list))result.play[id]=[...new Set(list.filter(i=>Number.isInteger(i)&&i>=1&&i<=count))]
  }
+ loadPace(raw,result)
  for(const id of Object.keys(bank)){
   const level=record(raw.level)?raw.level[id]:0
   if(record(raw.done)){
@@ -1544,6 +1588,7 @@ function save(){
 window.lifeBack=()=>{
  if($('#modal').open){$('#modal').close();return true}
  if(chosen){backOne();return true}
+ if(view==='all'&&hub){nearTo('');return true}
  if(view==='play'){if(activeGame)go('play');else go(returnMap);return true}
  return false
 }
@@ -1571,21 +1616,42 @@ function leaveGame(){
  playground.replaceChildren()
  document.body.classList.remove('playing')
 }
+// 아이 폰(LIFE.paced)에서는 과목마다 하루에 놀이 하나. 먼저 만진 놀이가 오늘 놀이가 된다.
+// state.day={d:날짜, id:오늘 놀이, over:끝까지 했는지}, state.fin={놀이: 끝까지 해 본 날}
+const dayNow=()=>{const t=new Date;return String(t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate())}
+const dayGame=()=>window.LIFE?.paced&&state.day?.d===dayNow()?state.day:null
+const locked=id=>{const d=dayGame();return !!d&&(d.over||d.id!==id)}
+function loadPace(raw,result){
+ result.fin={}
+ for(const {id} of games)if(/^\d{8}$/.test(raw.fin?.[id]))result.fin[id]=raw.fin[id]
+ const d=raw.day
+ if(d&&/^\d{8}$/.test(d.d)&&games.some(g=>g.id===d.id))result.day={d:d.d,id:d.id,over:d.over===true}
+}
+function paceNote(){
+ if(!window.LIFE?.paced)return ''
+ const d=dayGame()
+ return '<p id="pace">'+(!d?'놀이는 하루에 하나씩! 오늘은 어떤 걸 해 볼까?'
+  :d.over?'오늘 놀이는 끝까지 다 했어! 내일 새 놀이를 골라 봐.'
+  :'오늘 놀이는 ‘'+games.find(g=>g.id===d.id).title+'’야. 다른 놀이는 내일 열려.')+'</p>'
+}
 function gameList(){
- playground.innerHTML=games.map(g=>`<button class="poster" onclick="startGame('${g.id}')">
+ playground.innerHTML=paceNote()+games.map(g=>`<button class="poster" ${locked(g.id)?'disabled':''} onclick="startGame('${g.id}')">
  ${activities[g.id].cover}<strong>${g.title}</strong>
- <span>${state.play[g.id]?.length||0} / ${g.count}장면 해 봤어</span><b>놀러 가기 →</b></button>`).join('')
+ <span>${state.play[g.id]?.length||0} / ${g.count}장면 해 봤어</span><b>${locked(g.id)?'내일 열려':'놀러 가기 →'}</b></button>`).join('')
 }
 function startGame(id){
  go('play')
+ if(locked(id))return
  activeGame=games.find(g=>g.id===id)
  document.body.classList.add('playing')
  showScene(1)
 }
 function played(){
  (touched[activeGame.id]??=new Set()).add(scene)
- const list=state.play[activeGame.id]??=[]
- if(!list.includes(scene)){list.push(scene);save()}
+ const list=state.play[activeGame.id]??=[],fresh=window.LIFE?.paced&&state.day?.d!==dayNow()
+ if(fresh)state.day={d:dayNow(),id:activeGame.id,over:false}
+ if(!list.includes(scene))list.push(scene);else if(!fresh)return
+ save()
 }
 function showScene(i){
  cleanup?.()
@@ -1605,6 +1671,9 @@ function lifeBackScene(){if(scene===1)go('play');else showScene(scene-1)}
 function finished(){
  const {id,count}=activeGame,miss=[]
  for(let i=1;i<=count;i++)if(!touched[id].has(i))miss.push(i)
+ if(state.play[id].length===count)(state.fin??={})[id]??=dayNow()
+ if(!miss.length&&dayGame()?.id===id)state.day.over=true
+ save()
  window.LifeDone?.postMessage(JSON.stringify({id:'play.'+id,miss}))
 }
 function nextScene(){
@@ -1625,14 +1694,8 @@ function mount(list,edges,center){
  let buttons=list.map(n=>'<button style="left:'+n.x+'px;top:'+n.y+'px;--c:'+color(n.k)+'" class="'+(n.group?'branch':'leaf')+(n.id===chosen?' selected':'')+'" data-id="'+n.id+'" onclick="visit(this.dataset.id)">'+(n.group?'<span class="orb">'+emblem(n.k)+'</span><b>'+n.name+'</b>':'<span class="dot"></span>'+n.name)+badge(n.id)+'</button>').join('')
  world.innerHTML='<svg class="paths" viewBox="0 0 1400 740" aria-hidden="true">'+edges+'</svg>'+(center?'<button class="core" aria-label="전체 지도 맞추기" style="left:700px;top:370px" onclick="fit()">'+orbit+subject+'</button>':'')+buttons
 }
-function mapAll(){
- bounds=[0,0,1400,740]
- let lines=''
- for(let id of parentIds){let n=nodes[id];lines+=segment({x:700,y:370,id:'center'},n,color(n.k))
- for(let cid of n.children.slice(0,4))lines+=segment(n,nodes[cid],color(n.k))}
- mount(Object.values(nodes).filter(n=>n.x!==undefined),lines,true)
-}
 function paint(glide=false){
+ if(mind())mindFar()
  if(world.classList.contains('cards')){
   const limit=(pos,size,total)=>Math.min(0,Math.max(size-total*scale,pos))
   tx=limit(tx,stage.clientWidth,bounds[2])
@@ -1640,6 +1703,7 @@ function paint(glide=false){
  }
  world.classList.toggle('glide',glide);world.style.transform='translate('+tx+'px,'+ty+'px) scale('+scale+')';$('#pct').textContent=Math.round(scale/unit*100)+'%'}
 function fit(glide=true){
+ if(mind()){mindFit(glide);return}
  let [x,y,w,h]=bounds,W=stage.clientWidth,H=stage.clientHeight
  if(world.classList.contains('cards')){
   unit=scale=1;tx=ty=0;paint(glide);return
@@ -1729,6 +1793,114 @@ function listBank(){
 }
 function toQuiz(id){$('#modal').close();visit(id,4)}
 
+// 다른 분야끼리 이어지는 길: [개념, 개념, 왜 이어지는지]
+const bridges=[
+['frac','ratio','분수는 두 수의 비를 나타내기도 해.'],
+['mul','area','가로와 세로를 곱하면 직사각형의 넓이가 나와.'],
+['root','area','정사각형의 넓이에서 한 변의 길이를 찾는 게 제곱근이야.'],
+['negative','coord','0보다 작은 수가 있어서 왼쪽과 아래쪽 자리도 나타내.'],
+['i','rotate','허수 i를 곱하면 평면에서 90도 돌아가.'],
+['add','magic','가로, 세로, 대각선의 합을 모두 같게 맞추는 놀이야.'],
+['add','eq','어떤 수를 더해야 같아질까? 그게 방정식이야.'],
+['mul','count','윗옷 3벌과 바지 2벌은 3×2가지로 입을 수 있어.'],
+['frac','chance','확률은 0과 1 사이의 분수로 나타내.'],
+['div','avg','모두 더해서 사람 수로 나누면 평균이야.'],
+['pi','ratio','원주율은 원의 둘레와 지름의 비야.'],
+['coord','graph','식에 맞는 점을 좌표에 찍으면 그래프가 돼.'],
+['coord','game','게임 속 캐릭터의 자리도 좌표야.'],
+['vector','matrix','행렬은 벡터를 한꺼번에 돌리고 늘려.'],
+['area','integ','아주 얇게 잘라 더하면 굽은 모양의 넓이도 나와.'],
+['repeat','pattern','규칙을 찾으면 컴퓨터에게 반복해서 시킬 수 있어.'],
+['comb','chance','모든 경우를 세면 확률을 구할 수 있어.'],
+['slope','diff','한 점에서의 기울기를 구하는 게 미분이야.'],
+['seq','series','수열을 차례로 더하면 급수가 돼.'],
+['normal','integ','종 모양 아래의 넓이가 확률이야.']]
+
+// 전체 지도: 가운데에서 여섯 분야로, 분야에서 개념으로 뻗는 마인드맵. 두 지도가 같이 쓴다.
+// 멀리서는 분야 이름과 점만, 가까이 가면 개념 이름이 보인다. 점선은 다른 분야끼리 이어지는 길(bridges).
+let hub='',road=-1
+const pairs=(...rows)=>rows.flatMap(([x,y])=>[[-x,y],[x,y]])
+/** 분야 하나에 딸린 개념 n개의 자리(가운데에서 떨어진 거리) */
+function around(n){
+ const list=n<6?[...pairs([100,-205],[200,8]),[0,196]]
+  :n<7?pairs([100,-205],[200,-15],[130,178])
+  :n<10?[...pairs([100,-205],[190,-108],[200,8],[190,124]),[0,196]]
+  :[[0,-240],...pairs([200,-215],[200,-122],[205,-30],[200,62]),...(n>11?pairs([195,154],[105,240]):pairs([125,178]))]
+ if(n>list.length)throw Error('자리가 모자라: '+n)
+ return list
+}
+let spot={},area=[1240,1560]
+const mind=()=>world.classList.contains('mind')
+function mindMap(){
+ const tall=stage.clientWidth<stage.clientHeight*1.15
+ area=tall?[1240,1610]:[1980,1060]
+ const [W,H]=area
+ const at=tall?[[320,285],[270,805],[320,1325],[920,285],[970,805],[920,1325]]
+              :[[330,280],[990,235],[1650,280],[330,790],[990,835],[1650,790]]
+ spot={}
+ parentIds.forEach((id,k)=>{
+  spot[id]=at[k]
+  const seat=around(nodes[id].children.length)
+  nodes[id].children.forEach((c,i)=>spot[c]=[at[k][0]+seat[i][0],at[k][1]+seat[i][1]])
+ })
+ bounds=[0,0,W,H]
+ world.className='mind'
+ const [mx,my]=[W/2,H/2]
+ const curve=([x,y],[u,v],bend)=>'M'+x+' '+y+'Q'+((x+u)/2+(v-y)*bend)+' '+((y+v)/2+(x-u)*bend)+' '+u+' '+v
+ let art=''
+ parentIds.forEach((id,k)=>{
+  const c=color(k),p=spot[id]
+  art+='<path class="limb" d="'+curve([mx,my],p,k%2?.12:-.12)+'" stroke="'+c+'"/>'
+  for(const x of nodes[id].children)art+='<path class="twig" d="'+curve(p,spot[x],.08)+'" stroke="'+c+'"/>'
+ })
+ bridges.forEach(([a,b],i)=>art+='<path class="road" data-road="'+i+'" d="'+curve(spot[a],spot[b],.14)+'" stroke="'+color(nodes[a].k)+'"/>')
+ const place=id=>'left:'+spot[id][0]+'px;top:'+spot[id][1]+'px;--c:'+color(nodes[id].k)
+ world.innerHTML='<svg class="paths" viewBox="0 0 '+W+' '+H+'" style="width:'+W+'px;height:'+H+'px" aria-hidden="true">'+art+'</svg>'+
+  '<button class="core" style="left:'+mx+'px;top:'+my+'px" onclick="nearTo(\'\')">'+subject+'</button>'+
+  parentIds.map(id=>'<div class="tree" data-tree="'+id+'">'+
+   nodes[id].children.map(c=>'<button class="leaf l'+(marks[c]||0)+'" data-id="'+c+'" style="'+place(c)+'" onclick="visit(this.dataset.id)"><span class="dot"></span>'+nodes[c].name+badge(c)+'</button>').join('')+
+   '<button class="branch" data-id="'+id+'" style="'+place(id)+'" onclick="hub===this.dataset.id?visit(hub):nearTo(this.dataset.id)"><span class="orb">'+emblem(nodes[id].k)+'</span><b>'+nodes[id].name+'</b></button>'+
+   '<button class="zone" style="'+place(id)+'" aria-label="'+nodes[id].name+' 가까이 보기" onclick="nearTo(\''+id+'\')"></button></div>').join('')
+ mindBar()
+}
+function mindBar(){
+ $('#stageBar')?.remove()
+ const mine=bridges.map((b,i)=>[...b,i]).filter(([a,b])=>hub&&(nodes[a].k===nodes[hub].k||nodes[b].k===nodes[hub].k))
+ $$('#world .road').forEach((r,i)=>r.classList.toggle('on',hub?mine.some(m=>m[3]===i):false))
+ $$('#world .road').forEach((r,i)=>r.classList.toggle('pick',i===road))
+ const ends=road<0?[]:bridges[road].slice(0,2)
+ $$('#world .leaf').forEach(b=>b.classList.toggle('pick',ends.includes(b.dataset.id)))
+ $$('#world .tree').forEach(t=>t.classList.toggle('dim',!!hub&&t.dataset.tree!==hub))
+ if(!hub){stageBar('<p class="say">동그라미를 누르면 가까이 가. 점선은 이어진 생각!</p>');return}
+ stageBar('<div class="roads"><button class="ghost" onclick="nearTo(\'\')">'+icon('back',16)+'전체</button>'+mine.map(([a,b,,i])=>{
+  const [from,to]=nodes[a].k===nodes[hub].k?[a,b]:[b,a]
+  return '<button class="ghost" aria-pressed="'+(i===road)+'" style="--c:'+color(nodes[to].k)+'" onclick="follow('+i+',\''+to+'\')">'+nodes[from].name+' <i>⋯</i> '+nodes[to].name+'</button>'
+ }).join('')+'</div>'+(road<0?'':'<p class="say">'+bridges[road][2]+'</p>'))
+}
+/** 분야 하나로 다가간다. 빈 글이면 전체로 물러난다. */
+function nearTo(id){hub=id;road=-1;mindBar();mindFit(true)}
+/** 점선을 따라 건너편 분야로 간다. */
+function follow(i,to){hub=parentIds[nodes[to].k];road=i;mindBar();mindFit(true);$('.roads [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})}
+function mindFit(glide){
+ const W=stage.clientWidth,H=stage.clientHeight,top=52
+ unit=Math.min((W-8)/area[0],(H-top-4)/area[1])
+ if(hub){
+  const [x,y]=spot[hub],h=H-top-(road<0?0:44)
+  scale=Math.min((W-10)/590,h/560,1.25)
+  tx=W/2-x*scale;ty=H-h/2-y*scale
+ }else{
+  scale=unit
+  tx=(W-area[0]*scale)/2;ty=top+(H-top-area[1]*scale)/2
+ }
+ paint(glide)
+}
+/** 확대한 정도에 따라 보여 줄 것을 바꾼다. paint가 부른다. */
+function mindFar(){
+ const far=scale<.45
+ world.classList.toggle('far',far)
+ if(far&&hub){hub='';road=-1;mindBar()}
+}
+
 const gradesBox=$('#grades'),panel=$('#detail')
 const mood=['','궁금해','알아','설명할 수 있어'],marks=state.level
 let trail=[],gIndex=1,mineFilter=0,toastId=0,prev=null
@@ -1740,6 +1912,7 @@ function applyTheme(){document.body.classList.toggle('light',isLight);sky()}
 function home(){go('all')}
 function go(v){
  if(view!=='play')returnMap=view
+ if(!chosen)hub='',road=-1
  leaveGame()
  document.body.classList.remove('experiment');view=v;chosen='';trail=[];prev=null;stop();panel.hidden=true;panel.innerHTML=''
  $$('nav button').forEach(b=>{b.classList.toggle('active',b.dataset.view===v);b.setAttribute('aria-pressed',b.dataset.view===v)})
@@ -1760,8 +1933,7 @@ function layout(reset=true){
  if(chosen){
   panel.style.setProperty('--c',color(nodes[chosen].k));localMap(chosen)
  } else if(view==='mine')personalMap()
- else if(small())miniMap()
- else mapAll()
+ else mindMap()
  if(reset)fit(false)
 }
 function stageBar(s){$('main').insertAdjacentHTML('beforeend','<div id="stageBar">'+s+'</div>')}
@@ -1779,7 +1951,6 @@ function cardMap(ids){
  }).join('')
  bounds=[0,0,stage.clientWidth,world.offsetHeight]
 }
-function miniMap(){cardMap(parentIds)}
 const arrow=(a,b,c,rev=false,label='',dash=false)=>{
  let p=rev?b:a,q=rev?a:b,ang=Math.atan2(q.y-p.y,q.x-p.x),L=Math.hypot(q.x-p.x,q.y-p.y)
  let x=(p.x+q.x)/2,y=(p.y+q.y)/2,ax=x+Math.cos(ang)*(label?34:0),ay=y+Math.sin(ang)*(label?34:0)

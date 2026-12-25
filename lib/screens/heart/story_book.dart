@@ -9,6 +9,7 @@ import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 import 'praise_screen.dart';
 import 'story_screen.dart';
+import 'story_talk.dart';
 
 /// 이야기 책으로 들어가는 칸: 종류마다 몇 개 모았는지
 class StoryBookCard extends ConsumerWidget {
@@ -354,9 +355,9 @@ class _StoryBookPageState extends ConsumerState<StoryBookPage> {
                         style: lifeText(AppText.label, color: LifeColors.sub),
                       ),
                     ),
-                    if (s.seen case final seen? when seen.message.isNotEmpty)
+                    if (_talkOf(s) case final talk?)
                       Text(
-                        '답장',
+                        talk,
                         style: lifeText(
                           AppText.label,
                           weight: FontWeight.w800,
@@ -385,6 +386,12 @@ class _StoryBookPageState extends ConsumerState<StoryBookPage> {
         ],
       ),
     );
+  }
+
+  String? _talkOf(Story s) {
+    final n = ref.watch(commentsProvider(widget.childId))[s.id]?.length ?? 0;
+    if (n > 0) return '댓글 $n';
+    return s.seen?.message.isNotEmpty ?? false ? '답장' : null;
   }
 
   /// 책장 한 칸(책 세 권)
@@ -459,9 +466,12 @@ class StoryReadPage extends ConsumerStatefulWidget {
 class _StoryReadPageState extends ConsumerState<StoryReadPage> {
   late int _at = widget.start;
   late final _pages = PageController(initialPage: widget.start);
+  final _focus = FocusNode();
+  StoryComment? _replyTo;
 
   @override
   void dispose() {
+    _focus.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -476,6 +486,9 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
   Widget build(BuildContext context) {
     final byId = {for (final s in ref.watch(storiesProvider(widget.childId))) s.id: s};
     final n = widget.ids.length;
+    final now = byId[widget.ids[_at]];
+    if (now != null) _read(now.id);
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     return HeartSubPage(
       title: byId[widget.ids[_at]]?.kind.label ?? '이야기',
       child: Column(
@@ -484,16 +497,19 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
             child: PageView.builder(
               controller: _pages,
               itemCount: n,
-              onPageChanged: (i) => setState(() => _at = i),
+              onPageChanged: (i) => setState(() {
+                _at = i;
+                _replyTo = null;
+              }),
               itemBuilder: (_, i) {
                 final s = byId[widget.ids[i]];
                 return s == null
-                    ? const SizedBox.shrink()
+                    ? const Center(child: Text('지운 이야기'))
                     : HeartBody(gap: AppGap.md, children: _story(s));
               },
             ),
           ),
-          if (n > 1)
+          if (n > 1 && !typing)
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -510,9 +526,44 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
                 ),
               ],
             ),
+          if (now != null)
+            CommentBar(
+              key: ValueKey(now.id),
+              childId: widget.childId,
+              storyId: now.id,
+              focus: _focus,
+              replyTo: _replyTo,
+              onDone: () => setState(() => _replyTo = null),
+            ),
         ],
       ),
     );
+  }
+
+  /// 펼쳐 본 이야기의 댓글은 더는 새 댓글이 아니다.
+  void _read(String storyId) {
+    if (!ref.watch(newCommentsProvider(widget.childId)).containsKey(storyId)) return;
+    final ids = [
+      for (final c in ref.read(commentsProvider(widget.childId))[storyId] ?? const <StoryComment>[])
+        c.id,
+    ];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(openedCardsProvider.notifier).openAll(ids);
+    });
+  }
+
+  Future<void> _delete(Story s, bool isChild) async {
+    final yes = await heartConfirm(
+      context,
+      isChild ? '이 이야기를 지울까?' : '이 이야기를 지울까요?',
+      isChild ? '댓글도 같이 안 보이게 돼. 되돌릴 수 없어.' : '댓글도 같이 안 보이고 되돌릴 수 없어요. 아이 폰에서도 사라져요.',
+      '지우기',
+    );
+    if (!yes || !mounted) return;
+    await ref.read(heartServiceProvider).deleteStory(s.id);
+    if (!mounted) return;
+    heartToast(context, isChild ? '이야기를 지웠어' : '이야기를 지웠어요');
+    Navigator.of(context).pop();
   }
 
   List<Widget> _story(Story s) {
@@ -528,7 +579,7 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
       LifeCard(
         padding: const EdgeInsets.all(AppGap.xl),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 260),
+          constraints: const BoxConstraints(minHeight: 180),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -580,23 +631,43 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
           ),
         ),
       ),
-      if (seen != null)
-        LifeCard(
-          color: LifeColors.warm,
-          child: Text(
-            seen.message.isEmpty ? '${seen.author}가 봤어요' : '${seen.author}: ${seen.message}',
-            style: lifeText(AppText.titleLg, weight: FontWeight.w700, height: 1.5),
-          ),
-        )
-      else if (isChild)
+      if (!isChild && seen == null)
+        StoryReply(childId: widget.childId, story: s)
+      else if (!isChild && s.kind != StoryKind.suggest && seen!.message.isEmpty)
         PillButton(
-          '고치기',
+          '칭찬 카드 쓰기',
+          small: true,
           dark: false,
-          onPressed: () =>
-              openHeartPage(context, StoryPage(childId: widget.childId, kind: s.kind, editing: s)),
-        )
-      else
-        StoryReply(childId: widget.childId, story: s),
+          onPressed: () => openHeartPage(context, PraisePage.of(widget.childId, s)),
+        ),
+      StoryTalk(
+        childId: widget.childId,
+        story: s,
+        onReply: (c) {
+          setState(() => _replyTo = c);
+          _focus.requestFocus();
+        },
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          if (isChild && seen == null)
+            TextButton(
+              onPressed: () => openHeartPage(
+                context,
+                StoryPage(childId: widget.childId, kind: s.kind, editing: s),
+              ),
+              child: Text('고치기', style: lifeText(AppText.bodyLg, color: LifeColors.sub)),
+            ),
+          TextButton(
+            onPressed: () => _delete(s, isChild),
+            child: Text(
+              isChild ? '지우기' : '이야기 지우기',
+              style: lifeText(AppText.bodyLg, color: LifeColors.sub),
+            ),
+          ),
+        ],
+      ),
     ];
   }
 }

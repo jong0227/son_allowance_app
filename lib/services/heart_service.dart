@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' show Random, min;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
@@ -569,6 +570,82 @@ class HeartService {
         ));
   }
 
+  // ---------------- 이야기 지우기 · 댓글 ----------------
+
+  /// 잘못 쓴 이야기를 지운다(아이도 부모도). 줄은 지운 표시로 남아 다른 폰에서도 사라진다.
+  Future<void> deleteStory(String id, {DateTime? now}) => db.transaction(() async {
+        final at = Value(now ?? DateTime.now());
+        await (db.update(db.heartActivities)..where((t) => t.id.equals(id)))
+            .write(HeartActivitiesCompanion(deletedAt: at, updatedAt: at));
+        await deleteNote(id, now: now);
+      });
+
+  /// 글 하나(자랑·댓글)를 지운다.
+  Future<void> deleteNote(String id, {DateTime? now}) {
+    final at = Value(now ?? DateTime.now());
+    return (db.update(db.heartNotes)..where((t) => t.id.equals(id)))
+        .write(HeartNotesCompanion(deletedAt: at, updatedAt: at));
+  }
+
+  /// 이야기에 다는 댓글. [replyTo]는 답글을 다는 댓글 id.
+  /// 부모가 달면 그 이야기는 '봤어요'도 된다(기다리는 이야기 목록에서 빠진다).
+  Future<String> addComment(String childId, String storyId, String text,
+          {String? replyTo, required String by, required bool isParent, DateTime? now}) =>
+      db.transaction(() async {
+        final body = text.trim();
+        if (body.isEmpty) throw HeartRefused('댓글을 적어 주세요.');
+        final at = now ?? DateTime.now();
+        final id = 'hc_${const Uuid().v4()}';
+        await _putNote(id, childId, 'comment',
+            StoryComment.encode(storyId: storyId, replyTo: replyTo, text: body), at, by, at);
+        if (isParent) {
+          final seen = await (db.select(db.heartNotes)
+                ..where((n) => n.id.equals(seenId(storyId)) & n.deletedAt.isNull()))
+              .getSingleOrNull();
+          if (seen == null) await markSeen(childId, storyId, by: by, now: at);
+        }
+        return id;
+      });
+
+  static String likeId(String targetId, String who) => 'hk_${targetId}_$who';
+
+  /// 이야기나 댓글에 누르는 하트. 모으는 하트와는 상관없다. 한 사람에 하나, 다시 누르면 꺼진다.
+  Future<void> toggleLike(String childId, String targetId, {required String by, DateTime? now}) =>
+      db.transaction(() async {
+        final at = now ?? DateTime.now();
+        final id = likeId(targetId, by);
+        final old =
+            await (db.select(db.heartNotes)..where((n) => n.id.equals(id))).getSingleOrNull();
+        if (old != null && old.deletedAt == null) return deleteNote(id, now: at);
+        // 월별 문서가 바뀌지 않게 처음 누른 날짜를 지킨다.
+        await _putNote(id, childId, 'like', targetId, old?.date ?? at, by, at);
+      });
+
+  static String faceId(String childId, String who) => 'hv_${childId}_$who';
+
+  /// 댓글 옆에 나올 엄마·아빠 얼굴([png64]는 작게 줄인 그림). 빈 글이면 사진을 뺀다.
+  Future<void> saveFace(String childId, String who, String png64, {DateTime? now}) =>
+      _putNote(faceId(childId, who), childId, 'face', png64, DateTime(2026), who, now);
+
+  // ---------------- 가족회의 ----------------
+
+  static String feedbackId(String childId, DateTime monday, String who) =>
+      'hwf_${childId}_${ymd(monday)}_$who';
+
+  /// 발표를 들은 부모의 한마디. 한 사람에 하나라 고치면 덮어쓴다.
+  Future<void> saveFeedback(String childId, DateTime monday, String text,
+          {required String by, DateTime? now}) =>
+      _putNote(feedbackId(childId, monday, by), childId, 'weekback', text.trim(), monday, by, now);
+
+  static String weekendGiftId(String childId, DateTime monday) =>
+      'hwg_${childId}_${ymd(monday)}';
+
+  /// 부모가 가족회의에서 정하는 주말 선물. 고른 것이 없으면 지운 것과 같다.
+  Future<void> saveWeekendGift(String childId, DateTime monday, List<String> items,
+          {required String by, DateTime? now}) =>
+      _putNote(weekendGiftId(childId, monday), childId, 'weekgift', jsonEncode(items), monday, by,
+          now);
+
   // ---------------- 칭찬과 하트 ----------------
 
   /// 칭찬 카드. 하트는 **이 길로만** 생긴다.
@@ -1074,6 +1151,28 @@ class HeartService {
   Future<void> rejectWish(String orderId, {required String by, DateTime? now}) =>
       _setOrder(orderId, 'rejected', by, refund: true, now: now);
 
+  /// 아이가 쿠폰함의 게임 선물을 쓰고 싶다고 부탁한다. 부탁한 것만 부모 화면 맨 위에 나온다.
+  /// 게임에서 나온 선물은 처음에 'requested'이고(옛 버전과 같다), 부탁하면 'asked'가 된다.
+  Future<void> askGift(String orderId, {required String by, DateTime? now}) =>
+      _moveGift(orderId, 'requested', 'asked', by, now);
+
+  /// 부탁을 물리거나 부모가 '다음에'를 누르면 쿠폰함으로 돌아간다. 선물은 없어지지 않는다.
+  Future<void> keepGift(String orderId, {required String by, DateTime? now}) =>
+      _moveGift(orderId, 'asked', 'requested', by, now);
+
+  Future<void> _moveGift(String orderId, String from, String to, String by, DateTime? now) async {
+    final at = now ?? DateTime.now();
+    final n = await (db.update(db.wishOrders)
+          ..where((t) =>
+              t.id.equals(orderId) &
+              t.wishId.equals(spinGift) &
+              t.status.equals(from) &
+              t.deletedAt.isNull()))
+        .write(WishOrdersCompanion(
+            status: Value(to), editedBy: Value(by), updatedAt: Value(at)));
+    if (n == 0) throw HeartRefused('이미 바뀐 쿠폰이에요.');
+  }
+
   Future<void> _setOrder(String orderId, String status, String by,
       {required bool refund, DateTime? now}) {
     final at = now ?? DateTime.now();
@@ -1081,7 +1180,7 @@ class HeartService {
       final order = await (db.select(db.wishOrders)..where((t) => t.id.equals(orderId)))
           .getSingleOrNull();
       if (order == null || order.deletedAt != null) throw HeartRefused('없는 신청이에요.');
-      if (order.status != 'requested') throw HeartRefused('이미 처리된 신청이에요.');
+      if (!const {'requested', 'asked'}.contains(order.status)) throw HeartRefused('이미 처리된 신청이에요.');
       // 룰렛 선물을 취소하고 다시 돌리면 마음에 드는 것이 나올 때까지 돌릴 수 있다.
       if (status == 'cancelled' && order.wishId == spinGift) {
         throw HeartRefused('게임에서 나온 선물은 취소할 수 없어요.');

@@ -3,13 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../data/playgrounds.dart';
+import '../practice.dart';
 import '../providers/database_provider.dart';
 import '../providers/heart_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/child_avatar.dart';
 import '../widgets/life_art.dart';
 import 'heart/heart_shell.dart';
+import 'heart/play_status.dart';
 import 'main_shell.dart';
 import 'map_screen.dart';
 
@@ -81,10 +85,31 @@ class _LifeShellState extends ConsumerState<LifeShell> {
     if (widget.child.heartEnabled) ref.read(heartServiceProvider).seedStarters(widget.child.id);
   }
 
+  /// 아이가 놀이를 끝낸 기록이 오면 부모 폰에 한 번 알린다. 새 놀이를 언제 넣을지 알 수 있게 남은 수도 적는다.
+  void _tellPlay(Child child, List<(PlaySubject, PlayGame)> news) {
+    if (news.isEmpty || !ref.read(settingsProvider).notificationsEnabled) return;
+    ref.read(openedCardsProvider.notifier).openAll([for (final (_, g) in news) g.mark]);
+    final all = ref.read(playStatusProvider(child.id));
+    for (final (s, g) in news) {
+      NotificationService.instance
+          .showPlayDone(
+            slot: s.index,
+            title: '${child.name} · ${s.label} 놀이터',
+            body: '‘${g.title}’ 놀이를 다 했어요. ${playLeft(all[s]!)}',
+          )
+          .catchError((Object e) => debugPrint('놀이터 알림 실패: $e'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     final child = isChild ? widget.child.copyWith(heartEnabled: true) : widget.child;
+    if (!isChild && ref.watch(practiceProvider) == null) {
+      for (final c in ref.watch(childrenListProvider).valueOrNull ?? const <Child>[]) {
+        ref.listen(newlyPlayedProvider(c.id), (_, next) => _tellPlay(c, next));
+      }
+    }
     if (!child.heartEnabled) return MainShell(child: child);
     final mode = ref.watch(appModeProvider);
     _opened.add(mode);

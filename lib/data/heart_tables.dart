@@ -136,6 +136,8 @@ class WishOrders extends Table {
   IntColumn get priceAtOrder => integer()();
 
   /// 'requested' | 'done'(들어줌) | 'cancelled'(아이가 취소) | 'rejected'(부모가 거절)
+  /// 게임에서 나온 것(wishId가 spin_으로 시작): 'requested'(쿠폰함에 있음) → 'asked'(아이가 쓰고 싶다고 부탁)
+  /// → 'done'. 할인권은 'coupon' → 'used'.
   TextColumn get status => text().withDefault(const Constant('requested'))();
   DateTimeColumn get requestedAt => dateTime().withDefault(currentDateAndTime)();
   TextColumn get decidedBy => text().nullable()();
@@ -166,6 +168,10 @@ class HeartNotes extends Table {
   /// | 'invest'(모의 투자에서 살 때 고른 까닭. id = iv_{거래 id})
   /// | 'map'(수학·과학 지도에서 배운 만큼. id = hm_{아이}_{과목})
   /// | 'seen'(부모의 '봤어요'. id = hs_{대상 id}, message = 답장 글, 없으면 빈 글)
+  /// | 'comment'(이야기 댓글. StoryComment JSON) | 'like'(하트 누르기. id = hk_{대상}_{누가}, message = 대상 id)
+  /// | 'face'(댓글 옆 엄마·아빠 얼굴. 작은 그림 base64. id = hv_{아이}_{누가})
+  /// | 'weekback'(가족회의 부모 한마디. id = hwf_{아이}_{월요일}_{누가})
+  /// | 'weekgift'(가족회의 주말 선물 목록 JSON. id = hwg_{아이}_{월요일})
   TextColumn get kind => text()();
   IntColumn get power => integer().nullable()();
   TextColumn get message => text()();

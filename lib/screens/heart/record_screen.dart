@@ -17,11 +17,25 @@ class RecordScreen extends ConsumerWidget {
   const RecordScreen({super.key, required this.child});
   final Child child;
 
+  /// 가족회의에서 받은 한마디와 주말 선물. 이번 주 것이 없으면 지난주 것.
+  List<Widget> _answer(WidgetRef ref) {
+    final now = mondayOf(ref.watch(todayProvider));
+    for (final monday in [now, DateTime(now.year, now.month, now.day - 7)]) {
+      final key = (childId: child.id, monday: monday);
+      if (ref.watch(feedbackProvider(key)).isNotEmpty ||
+          ref.watch(weekendGiftProvider(key)) != null) {
+        return [FamilyAnswer(childId: child.id, monday: monday)];
+      }
+    }
+    return const [];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => HeartBody(
     children: [
       Text('내 기록', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
       PitchEntry(childId: child.id),
+      ..._answer(ref),
       GrowthCard(childId: child.id),
       _PraiseBook(childId: child.id),
       _MonthCard(childId: child.id),

@@ -82,15 +82,42 @@ HeartPower? guessPower(String text) {
 
 /// 가족회의 발표: 고른 자랑(글)과 하고 싶은 말. HeartNotes kind 'week'에 JSON으로 남긴다.
 class WeekPitch {
-  const WeekPitch({this.say = '', this.picks = const [], this.powers = const {}});
+  const WeekPitch(
+      {this.say = '',
+      this.picks = const [],
+      this.powers = const {},
+      this.why = const {},
+      this.cards = const []});
   final String say;
+
+  /// 아이가 **스스로 한 일** 가운데 고른 자랑. 부모가 써 준 칭찬 글은 [cards]에 따로 둔다.
   final List<String> picks;
 
   /// 고른 자랑 → 힘 번호. 없으면 '기타 자랑하기'.
   final Map<String, int> powers;
 
+  /// 고른 자랑 → 어떻게 했는지, 왜 뿌듯한지 한 줄
+  final Map<String, String> why;
+
+  /// 같이 보여 줄 받은 칭찬 카드 id
+  final List<String> cards;
+
   /// 여섯 힘과 기타에서 하나씩이면 딱 일곱. 고르는 일이 생각하는 연습이라 전부 늘어놓지 않는다.
   static const most = 7;
+  static const mostCards = 3;
+
+  WeekPitch copyWith(
+          {String? say,
+          List<String>? picks,
+          Map<String, int>? powers,
+          Map<String, String>? why,
+          List<String>? cards}) =>
+      WeekPitch(
+          say: say ?? this.say,
+          picks: picks ?? this.picks,
+          powers: powers ?? this.powers,
+          why: why ?? this.why,
+          cards: cards ?? this.cards);
 
   HeartPower? powerOf(String pick) => HeartPower.of(powers[pick]);
 
@@ -104,29 +131,57 @@ class WeekPitch {
   /// 고르거나 뺀다. 자리가 없으면 null.
   WeekPitch? toggle(String text, int? power) {
     if (picks.contains(text)) {
-      return WeekPitch(
-          say: say, picks: [...picks]..remove(text), powers: {...powers}..remove(text));
+      return copyWith(
+          picks: [...picks]..remove(text),
+          powers: {...powers}..remove(text),
+          why: {...why}..remove(text));
     }
     if (picks.length >= most) return null;
-    return WeekPitch(
-        say: say, picks: [...picks, text], powers: {...powers, if (power != null) text: power});
+    return copyWith(picks: [...picks, text], powers: {...powers, if (power != null) text: power});
   }
 
-  bool get isEmpty => say.isEmpty && picks.isEmpty;
+  /// 칭찬 카드를 고르거나 뺀다. 자리가 없으면 null.
+  WeekPitch? toggleCard(String id) {
+    if (cards.contains(id)) return copyWith(cards: [...cards]..remove(id));
+    return cards.length >= mostCards ? null : copyWith(cards: [...cards, id]);
+  }
 
-  String encode() => jsonEncode({'say': say, 'picks': picks, 'powers': powers});
+  WeekPitch explain(String pick, String text) =>
+      copyWith(why: {...why}..remove(pick)..addAll({if (text.isNotEmpty) pick: text}));
+
+  /// 예전에는 칭찬 카드의 글이 자랑에 섞여 아빠 말이 아이 말처럼 나왔다. 카드로 옮긴다.
+  /// [messages]는 카드 글 → 카드 id.
+  WeekPitch splitCards(Map<String, String> messages) {
+    final mixed = picks.where(messages.containsKey).toList();
+    if (mixed.isEmpty) return this;
+    return copyWith(
+      picks: picks.where((p) => !messages.containsKey(p)).toList(),
+      powers: {...powers}..removeWhere((k, _) => messages.containsKey(k)),
+      cards: {...cards, for (final m in mixed) messages[m]!}.take(mostCards).toList(),
+    );
+  }
+
+  bool get isEmpty => say.isEmpty && picks.isEmpty && cards.isEmpty;
+
+  String encode() =>
+      jsonEncode({'say': say, 'picks': picks, 'powers': powers, 'why': why, 'cards': cards});
 
   static WeekPitch decode(String raw) {
     try {
       final j = jsonDecode(raw) as Map<String, dynamic>;
+      Map<String, T> map<T>(String key) => {
+            if (j[key] case final Map m)
+              for (final e in m.entries)
+                if (e.value is T) '${e.key}': e.value as T,
+          };
+      List<String> list(String key, int most) =>
+          (j[key] as List? ?? const []).whereType<String>().take(most).toList();
       return WeekPitch(
         say: j['say'] as String? ?? '',
-        picks: (j['picks'] as List? ?? const []).whereType<String>().take(most).toList(),
-        powers: {
-          if (j['powers'] case final Map m)
-            for (final e in m.entries)
-              if (e.value is int) '${e.key}': e.value as int,
-        },
+        picks: list('picks', most),
+        powers: map<int>('powers'),
+        why: map<String>('why'),
+        cards: list('cards', mostCards),
       );
     } catch (_) {
       return const WeekPitch();
@@ -137,6 +192,62 @@ class WeekPitch {
   bool operator ==(Object other) => other is WeekPitch && other.encode() == encode();
   @override
   int get hashCode => encode().hashCode;
+}
+
+/// 이야기에 달린 댓글 하나. HeartNotes kind 'comment'에 JSON으로 남긴다.
+class StoryComment {
+  const StoryComment(
+      {required this.id,
+      required this.storyId,
+      required this.author,
+      required this.text,
+      required this.date,
+      this.replyTo});
+  final String id, storyId, author, text;
+  final DateTime date;
+
+  /// 답글이면 그 댓글의 id
+  final String? replyTo;
+
+  static String encode({required String storyId, String? replyTo, required String text}) =>
+      jsonEncode({'to': storyId, 're': ?replyTo, 'text': text});
+
+  static StoryComment? decode(String id, String author, DateTime date, String raw) {
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      return StoryComment(
+          id: id,
+          author: author,
+          date: date,
+          storyId: j['to'] as String,
+          replyTo: j['re'] as String?,
+          text: j['text'] as String);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// 댓글을 인스타처럼 늘어놓는다: 댓글, 그 아래 답글들. 답글의 답글도 같은 묶음에 들어간다.
+/// 원래 댓글이 지워졌으면 답글이 댓글 자리로 올라온다.
+List<({StoryComment top, List<StoryComment> replies})> threads(Iterable<StoryComment> all) {
+  final byId = {for (final c in all) c.id: c};
+  StoryComment root(StoryComment c) {
+    final passed = <String>{};
+    while (c.replyTo != null && byId[c.replyTo] != null && passed.add(c.id)) {
+      c = byId[c.replyTo]!;
+    }
+    return c;
+  }
+
+  final sorted = all.toList()..sort((a, b) => a.date.compareTo(b.date));
+  final out = <String, ({StoryComment top, List<StoryComment> replies})>{};
+  for (final c in sorted) {
+    final r = root(c);
+    final t = out.putIfAbsent(r.id, () => (top: r, replies: []));
+    if (r.id != c.id) t.replies.add(c);
+  }
+  return out.values.toList();
 }
 
 /// 영어 낱말 수

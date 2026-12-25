@@ -247,8 +247,9 @@ void main() {
     WidgetTester tester,
     String subject, {
     AssetBundle? bundle,
+    String? owner,
   }) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'deviceOwner': ?owner});
     final prefs = await SharedPreferences.getInstance();
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     final c = ProviderContainer(
@@ -258,7 +259,7 @@ void main() {
       ],
     );
     final app = MaterialApp(
-      theme: buildLightTheme(),
+      // 앱 테마는 글꼴을 인터넷에서 받으려 해서, 진짜 시간이 흐르는 이 테스트에서는 쓰지 않는다.
       home: Scaffold(body: MapWeb(childId: 'c1', subject: subject)),
     );
     await tester.pumpWidget(
@@ -299,6 +300,24 @@ void main() {
       await close(tester, c, db);
     });
   }
+
+  testWidgets('놀이터 하루 하나는 아이 폰에서만 켜진다', (tester) async {
+    for (final (owner, paced) in [(AppSettings.childRole, true), ('아빠', false)]) {
+      final web = _Web();
+      WebViewPlatform.instance = web;
+      await tester.runAsync(() async {
+        final (c, db) = await pumpMap(tester, 'economy', owner: owner);
+        for (var i = 0; i < 100 && web.pages.isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+          await tester.pump();
+        }
+        await tester.pumpWidget(const SizedBox());
+        c.dispose();
+        await db.close();
+      });
+      expect(web.pages.single.html.contains('"paced":true'), paced, reason: owner);
+    }
+  });
 
   for (final hang in [false, true]) {
     testWidgets('열다가 ${hang ? '멈춰도' : '실패해도'} 끝없이 돌지 않고 다시 열 수 있다', (tester) async {

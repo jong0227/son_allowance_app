@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import '../data/app_database.dart';
+import '../practice.dart';
 import '../providers/heart_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/heart_calc.dart';
@@ -16,8 +17,8 @@ import 'settings_screen.dart';
 import 'video_screen.dart';
 
 /// 지도 파일에 밝기와 배운 만큼을 끼워 넣는다. 약속은 `docs/MAPS.md`.
-/// [open]은 곧바로 열 놀이 id(경제 놀이터).
-String mapPage(String html, {required bool dark, String? state, String? open}) {
+/// [open]은 곧바로 열 놀이 id(경제 놀이터). [paced]면 놀이터를 하루에 놀이 하나만 연다.
+String mapPage(String html, {required bool dark, String? state, String? open, bool paced = false}) {
   Object saved = const <String, Object?>{};
   try {
     final decoded = jsonDecode(state ?? '{}');
@@ -25,7 +26,12 @@ String mapPage(String html, {required bool dark, String? state, String? open}) {
   } on FormatException {
     // 깨진 기록이면 처음부터 시작한다.
   }
-  final life = jsonEncode({'dark': dark, 'state': saved, if (open != null) 'open': open}).replaceAll('<', r'\u003c');
+  final life = jsonEncode({
+    'dark': dark,
+    'state': saved,
+    'open': ?open,
+    if (paced) 'paced': true,
+  }).replaceAll('<', r'\u003c');
   return html.replaceFirst('<!--LIFE-->', '<script>window.LIFE=$life</script>');
 }
 
@@ -116,7 +122,11 @@ class MapWebState extends ConsumerState<MapWeb> {
         },
       ),
     );
-    await web.loadHtmlString(mapPage(html, dark: _dark!, state: saved, open: widget.open));
+    // 부모가 미리 볼 때와 체험에서는 하루 하나로 막지 않는다.
+    final paced = ref.read(settingsProvider).isChild && ref.read(practiceProvider) == null;
+    await web.loadHtmlString(
+      mapPage(html, dark: _dark!, state: saved, open: widget.open, paced: paced),
+    );
     return web;
   }
 

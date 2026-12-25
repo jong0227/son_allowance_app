@@ -146,6 +146,10 @@ main{position:relative;height:100%}
 }
 #toy.nine .deck button{flex-direction:column;gap:2px;min-height:58px}
 
+#pace{margin:0 auto 2px;width:min(100%,540px);padding:9px 14px;border-radius:16px;background:var(--tint);font-weight:700;font-size:15px}
+#play .poster:disabled{opacity:.55;cursor:default}
+#play .poster:disabled b{background:var(--soft);color:var(--sub)}
+
 #play .poster{margin-top:10px}
 #toy.kit output{display:block}
 .kit .who{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;width:min(100%,320px);margin:auto}
@@ -667,21 +671,42 @@ function leaveGame(){
  playground.replaceChildren()
  document.body.classList.remove('playing')
 }
+// 아이 폰(LIFE.paced)에서는 과목마다 하루에 놀이 하나. 먼저 만진 놀이가 오늘 놀이가 된다.
+// state.day={d:날짜, id:오늘 놀이, over:끝까지 했는지}, state.fin={놀이: 끝까지 해 본 날}
+const dayNow=()=>{const t=new Date;return String(t.getFullYear()*10000+(t.getMonth()+1)*100+t.getDate())}
+const dayGame=()=>window.LIFE?.paced&&state.day?.d===dayNow()?state.day:null
+const locked=id=>{const d=dayGame();return !!d&&(d.over||d.id!==id)}
+function loadPace(raw,result){
+ result.fin={}
+ for(const {id} of games)if(/^\d{8}$/.test(raw.fin?.[id]))result.fin[id]=raw.fin[id]
+ const d=raw.day
+ if(d&&/^\d{8}$/.test(d.d)&&games.some(g=>g.id===d.id))result.day={d:d.d,id:d.id,over:d.over===true}
+}
+function paceNote(){
+ if(!window.LIFE?.paced)return ''
+ const d=dayGame()
+ return '<p id="pace">'+(!d?'놀이는 하루에 하나씩! 오늘은 어떤 걸 해 볼까?'
+  :d.over?'오늘 놀이는 끝까지 다 했어! 내일 새 놀이를 골라 봐.'
+  :'오늘 놀이는 ‘'+games.find(g=>g.id===d.id).title+'’야. 다른 놀이는 내일 열려.')+'</p>'
+}
 function gameList(){
- playground.innerHTML=games.map(g=>`<button class="poster" onclick="startGame('${g.id}')">
+ playground.innerHTML=paceNote()+games.map(g=>`<button class="poster" ${locked(g.id)?'disabled':''} onclick="startGame('${g.id}')">
  ${activities[g.id].cover}<strong>${g.title}</strong>
- <span>${state.play[g.id]?.length||0} / ${g.count}장면 해 봤어</span><b>놀러 가기 →</b></button>`).join('')
+ <span>${state.play[g.id]?.length||0} / ${g.count}장면 해 봤어</span><b>${locked(g.id)?'내일 열려':'놀러 가기 →'}</b></button>`).join('')
 }
 function startGame(id){
  go('play')
+ if(locked(id))return
  activeGame=games.find(g=>g.id===id)
  document.body.classList.add('playing')
  showScene(1)
 }
 function played(){
  (touched[activeGame.id]??=new Set()).add(scene)
- const list=state.play[activeGame.id]??=[]
- if(!list.includes(scene)){list.push(scene);save()}
+ const list=state.play[activeGame.id]??=[],fresh=window.LIFE?.paced&&state.day?.d!==dayNow()
+ if(fresh)state.day={d:dayNow(),id:activeGame.id,over:false}
+ if(!list.includes(scene))list.push(scene);else if(!fresh)return
+ save()
 }
 function showScene(i){
  cleanup?.()
@@ -701,6 +726,9 @@ function lifeBackScene(){if(scene===1)go('play');else showScene(scene-1)}
 function finished(){
  const {id,count}=activeGame,miss=[]
  for(let i=1;i<=count;i++)if(!touched[id].has(i))miss.push(i)
+ if(state.play[id].length===count)(state.fin??={})[id]??=dayNow()
+ if(!miss.length&&dayGame()?.id===id)state.day.over=true
+ save()
  window.LifeDone?.postMessage(JSON.stringify({id:'play.'+id,miss}))
 }
 function nextScene(){
@@ -720,6 +748,7 @@ function loadState(){
   const list=raw.play?.[id]
   if(Array.isArray(list))result.play[id]=[...new Set(list.filter(i=>Number.isInteger(i)&&i>=1&&i<=count))]
  }
+ loadPace(raw,result)
  return result
 }
 const state=loadState()
@@ -737,6 +766,6 @@ window.lifeBack=()=>{
 window.lifeDark=dark=>document.body.classList.toggle('light',dark!==true)
 lifeDark(window.LIFE?.dark===true)
 go()
-if(games.some(g=>g.id===window.LIFE?.open)){startGame(LIFE.open);direct=true}
+if(games.some(g=>g.id===window.LIFE?.open)){startGame(LIFE.open);direct=!!activeGame}
 
 </script></body></html>

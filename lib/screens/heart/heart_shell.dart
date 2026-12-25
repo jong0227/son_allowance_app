@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../practice.dart';
+import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../theme/app_theme.dart';
 import '../life_shell.dart';
@@ -93,10 +94,19 @@ class _HeartShellState extends ConsumerState<HeartShell> {
       );
   }
 
+  static Widget _badge(int? n, Widget icon) =>
+      Badge(label: Text('$n'), isLabelVisible: (n ?? 0) > 0, child: icon);
+
   @override
   Widget build(BuildContext context) {
     final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     final tabs = isChild ? _childTabs : _parentTabs;
+    // 빨간 동그라미: 아이는 새 댓글과 새 쿠폰, 부모는 아이가 부탁한 것과 새 댓글
+    final id = widget.child.id;
+    final talks = ref.watch(newCommentsProvider(id)).values.fold(0, (a, n) => a + n);
+    final badges = isChild
+        ? {heartStoryTab: talks, 3: ref.watch(newCouponsProvider(id)).length}
+        : {0: talks + ref.watch(waitingWishesProvider(id)).length};
     final index = ref.watch(heartTabIndexProvider).clamp(0, tabs.length - 1);
     final child = widget.child;
     void settings() =>
@@ -137,10 +147,10 @@ class _HeartShellState extends ConsumerState<HeartShell> {
               onDestinationSelected: (i) => ref.read(heartTabIndexProvider.notifier).state = i,
               indicatorColor: LifeColors.fog,
               destinations: [
-                for (final t in tabs)
+                for (final (i, t) in tabs.indexed)
                   NavigationDestination(
-                    icon: Icon(t.icon),
-                    selectedIcon: Icon(t.selected, color: LifeColors.ink),
+                    icon: _badge(badges[i], Icon(t.icon)),
+                    selectedIcon: _badge(badges[i], Icon(t.selected, color: LifeColors.ink)),
                     label: t.label,
                   ),
               ],
