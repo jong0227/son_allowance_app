@@ -107,7 +107,8 @@ void insertText(TextEditingController c, String text, {bool newLine = true}) {
   );
 }
 
-/// 첫마디 버튼 묶음
+/// 첫마디 버튼 묶음. 한 버튼은 한 번만 들어간다(연달아 눌러 글을 채우는 장난을 막는다).
+/// 그 말을 글에서 지우면 다시 누를 수 있다.
 class StarterChips extends StatelessWidget {
   const StarterChips(this.starters, {super.key, required this.controller, this.color, this.leading});
   final List<String> starters;
@@ -118,20 +119,25 @@ class StarterChips extends StatelessWidget {
   final Widget? leading;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: AppGap.snug,
-    runSpacing: AppGap.snug,
-    children: [
-      ?leading,
-      for (final s in starters)
-        ActionChip(
-          label: Text(s),
-          backgroundColor: color ?? LifeColors.fog,
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          onPressed: () => insertText(controller, starterText(s)),
-        ),
-    ],
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (_, _) => Wrap(
+      spacing: AppGap.snug,
+      runSpacing: AppGap.snug,
+      children: [
+        ?leading,
+        for (final s in starters)
+          ActionChip(
+            label: Text(s),
+            backgroundColor: color ?? LifeColors.fog,
+            visualDensity: VisualDensity.compact,
+            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            onPressed: controller.text.contains(starterText(s).trim())
+                ? null
+                : () => insertText(controller, starterText(s)),
+          ),
+      ],
+    ),
   );
 }
 
@@ -193,6 +199,51 @@ class LifeCard extends StatelessWidget {
     child: InkWell(
       onTap: onTap,
       child: Padding(padding: padding, child: child),
+    ),
+  );
+}
+
+/// 둘씩 나란히 놓는 작은 입구: 그림, 이름, 한 줄 설명
+class MiniCard extends StatelessWidget {
+  const MiniCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.note,
+    required this.onTap,
+  });
+  final String icon, title, note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => LifeCard(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            PixelIcon(icon, size: 20),
+            const SizedBox(width: AppGap.snug),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
+          ],
+        ),
+        Text(
+          note,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: lifeText(AppText.label, color: LifeColors.sub),
+        ),
+      ],
     ),
   );
 }
@@ -822,21 +873,21 @@ class _PraiseCardState extends ConsumerState<_PraiseCard> {
     PillButton('열어 보기', onPressed: _open),
   ];
 
-  /// 아이: 이번 주와 지난주 카드는 가족회의에서 말할 것으로 바로 골라 둔다.
+  /// 아이: 이번 주와 지난주 카드는 가족회의에서 보여 줄 것으로 바로 골라 둔다.
   List<Widget> _talk(HeartNote note) {
     final now = mondayOf(ref.watch(todayProvider));
     final monday = mondayOf(note.date);
     if (monday.isBefore(DateTime(now.year, now.month, now.day - 7))) return const [];
     final pitch =
         ref.watch(pitchProvider((childId: note.childId, monday: monday))) ?? const WeekPitch();
-    final on = pitch.picks.contains(note.message);
+    final on = pitch.cards.contains(note.id);
     return [
       PillButton(
-        on ? '가족회의에서 말할 카드 ✓' : '가족회의에서 말하기',
+        on ? '가족회의에서 보여 줄 카드 ✓' : '가족회의에서 보여 주기',
         dark: false,
         onPressed: () async {
-          final next = pitch.toggle(note.message, note.power);
-          if (next == null) return heartToast(context, pitchFull);
+          final next = pitch.toggleCard(note.id);
+          if (next == null) return heartToast(context, cardsFull);
           await ref
               .read(heartServiceProvider)
               .savePitch(note.childId, monday, next, by: editorName(ref));
@@ -922,6 +973,7 @@ class _PraiseCardState extends ConsumerState<_PraiseCard> {
 
 /// 가족회의에서 말할 것이 꽉 찼을 때
 const pitchFull = '${WeekPitch.most}개까지 고를 수 있어. 하나를 빼고 골라 줘.';
+const cardsFull = '칭찬 카드는 ${WeekPitch.mostCards}장까지야. 하나를 빼고 골라 줘.';
 
 /// 칭찬 카드를 [주별 | 월별 | 전체]로 골라 본다. 처음에는 이번 주.
 class PraiseByPeriod extends ConsumerStatefulWidget {

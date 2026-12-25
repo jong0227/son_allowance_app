@@ -119,6 +119,26 @@ class NotificationService {
     );
   }
 
+  /// 아이가 놀이터의 놀이를 끝냈을 때(부모 폰). 같은 과목은 새 알림이 앞의 것을 바꾼다.
+  Future<void> showPlayDone({required int slot, required String title, required String body}) async {
+    await init();
+    await _plugin.show(
+      4001 + slot,
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'play_done',
+          '놀이터 소식',
+          channelDescription: '아이가 놀이터의 놀이를 끝내면 알림',
+          importance: Importance.defaultImportance,
+          priority: Priority.defaultPriority,
+          styleInformation: BigTextStyleInformation(''),
+        ),
+      ),
+    );
+  }
+
   String _won(int v) => v.toString().replaceAllMapped(
       RegExp(r'\B(?=(\d{3})+(?!\d))'), (m) => ',');
 }

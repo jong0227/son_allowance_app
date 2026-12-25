@@ -206,6 +206,7 @@ class StoryScreen extends ConsumerWidget {
                 for (final (i, s) in stories.take(5).indexed)
                   StoryLine(
                     s,
+                    childId: child.id,
                     onTap: () => openHeartPage(
                       context,
                       StoryReadPage(
@@ -233,14 +234,17 @@ bool answeredQuestion(List<Story> stories, DateTime today, String question) => s
       splitMindTitle(s.title).question == question,
 );
 
-class StoryLine extends StatelessWidget {
-  const StoryLine(this.story, {super.key, this.onTap});
+class StoryLine extends ConsumerWidget {
+  const StoryLine(this.story, {super.key, required this.childId, this.onTap});
+  final String childId;
   final Story story;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final s = story;
+    final talks = ref.watch(commentsProvider(childId))[s.id]?.length ?? 0;
+    final fresh = ref.watch(newCommentsProvider(childId))[s.id] ?? 0;
     final mind = s.kind == StoryKind.mind;
     final mood = mind ? moodOf(splitMindTitle(s.title).mood) : null;
     return InkWell(
@@ -271,13 +275,18 @@ class StoryLine extends StatelessWidget {
                 ],
               ),
             ),
-            if (s.seen case final seen?) ...[
+            if (talks > 0 || s.seen != null) ...[
               const SizedBox(width: AppGap.sm),
               Text(
-                seen.message.isEmpty ? '봤어요' : '답장 왔어',
+                talks > 0
+                    ? '댓글 $talks'
+                    : s.seen!.message.isEmpty
+                    ? '봤어요'
+                    : '답장 왔어',
                 style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
               ),
             ],
+            if (fresh > 0) ...[const SizedBox(width: AppGap.xs), Badge(label: Text('$fresh'))],
           ],
         ),
       ),
@@ -383,6 +392,22 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     super.dispose();
   }
 
+  /// 버튼이 넣어 준 말만 있고 직접 쓴 말이 없는 글
+  bool get _onlyButtons {
+    if (widget.kind == StoryKind.mind && _mood != null) return false;
+    var text = _body.text;
+    if (text.trim().isEmpty) return false;
+    for (final s in [...englishStarters, ...readingStarters, ...mindStarters]) {
+      text = text.replaceAll(starterText(s).trim(), '');
+    }
+    if (widget.kind == StoryKind.english) {
+      for (final (word, _) in _words) {
+        text = text.replaceAll(RegExp('\\b$word\\b'), '');
+      }
+    }
+    return !text.contains(RegExp('[A-Za-z가-힣0-9]'));
+  }
+
   bool get _dirty => _body.text.trim() != _old.text || _titleNow != _titleAtStart;
 
   Future<void> _save() async {
@@ -425,7 +450,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     title: widget.kind.label,
     action: widget.editing == null ? '남기기' : '고치기',
     dirty: _dirty,
-    onAction: _busy || _bodyNow.isEmpty ? null : _save,
+    onAction: _busy || _bodyNow.isEmpty || _onlyButtons ? null : _save,
     children: [
       if (_question ?? _challenge case final prompt?)
         LifeCard(
@@ -491,6 +516,11 @@ class _StoryPageState extends ConsumerState<StoryPage> {
           counterText: '',
         ),
       ),
+      if (_onlyButtons)
+        Text(
+          '버튼으로 넣은 말 뒤에 내 이야기를 이어 써 봐!',
+          style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.over),
+        ),
       if (widget.kind == StoryKind.english) _LengthNote(_body.text.trim().characters.length),
       if (switch (widget.kind) {
             StoryKind.english => englishStarters,
@@ -577,7 +607,8 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   Widget _word(String word, String meaning, bool used) => LifeCard(
     radius: AppRadius.md,
     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-    onTap: () => insertText(_body, '$word ', newLine: false),
+    // 한 낱말은 한 번만 넣어 준다.
+    onTap: used ? null : () => insertText(_body, '$word ', newLine: false),
     child: Column(
       children: [
         Row(

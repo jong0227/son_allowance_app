@@ -8,6 +8,7 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'coupon_box.dart';
 import 'games_screen.dart';
 import 'heart_widgets.dart';
 import 'roulette_screen.dart';
@@ -54,7 +55,11 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           onChanged: (i) => setState(() => _tab = i),
         ),
         ...switch (_tab) {
-          0 => [GamesCard(childId: _id), ..._wishes(wishes, balance)],
+          0 => [
+            if (ref.watch(couponBoxProvider(_id)).isNotEmpty) CouponBoxCard(childId: _id),
+            GamesCard(childId: _id),
+            ..._wishes(wishes, balance),
+          ],
           1 => _waiting(waiting),
           _ => [HeartHistory(childId: _id)],
         },
@@ -159,14 +164,21 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
             const PixelIcon('wish_gift', size: PixelSize.md),
             const SizedBox(width: AppGap.cozy),
             Expanded(child: OrderText(o)),
-            if (_isChild && o.wishId != HeartService.spinGift)
-              PillButton('취소', small: true, dark: false, onPressed: () => _cancel(o)),
+            if (_isChild) PillButton('취소', small: true, dark: false, onPressed: () => _cancel(o)),
           ],
         ),
       ),
   ];
 
   Future<void> _cancel(WishOrder o) async {
+    if (o.wishId == HeartService.spinGift) {
+      await heartTry(
+        context,
+        () => ref.read(heartServiceProvider).keepGift(o.id, by: editorName(ref)),
+      );
+      if (mounted) heartToast(context, '쿠폰함에 다시 넣어 뒀어');
+      return;
+    }
     final yes = await heartConfirm(
       context,
       '신청을 취소할까요?',
@@ -317,32 +329,42 @@ class OrderText extends StatelessWidget {
 }
 
 /// 이루어진 소원. 누르면 크게 축하하고 사라진다. (오늘 화면과 가게에 나온다)
-class GrantedWishCard extends ConsumerWidget {
+class GrantedWishCard extends StatelessWidget {
   const GrantedWishCard(this.order, {super.key});
   final WishOrder order;
+
+  @override
+  Widget build(BuildContext context) =>
+      CheerCard(small: '소원이 이루어졌어!', big: order.titleAtOrder, mark: order.id);
+}
+
+/// 한 번 누르면 크게 축하하고 사라지는 소식. [mark]는 이 폰에서 본 것을 기억하는 이름
+class CheerCard extends ConsumerWidget {
+  const CheerCard({super.key, required this.small, required this.big, required this.mark});
+  final String small, big, mark;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => LifeCard(
     color: LifeColors.warm,
     padding: const EdgeInsets.fromLTRB(8, 4, 12, 4),
     onTap: () {
-      ref.read(openedCardsProvider.notifier).open(order.id);
-      showCheer(context, small: '소원이 이루어졌어!', big: order.titleAtOrder);
+      ref.read(openedCardsProvider.notifier).open(mark);
+      showCheer(context, small: small, big: big);
     },
     child: Row(
       children: [
-        const Fox(FoxFace.cheer, size: 48),
+        const Fox(FoxFace.cheer, size: 40),
         const SizedBox(width: AppGap.sm),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '소원이 이루어졌어!',
+                small,
                 style: lifeText(AppText.label, weight: FontWeight.w800, color: warmInk),
               ),
               Text(
-                order.titleAtOrder,
+                big,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: lifeText(AppText.bodyLg, weight: FontWeight.w700),

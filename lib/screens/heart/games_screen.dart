@@ -83,95 +83,70 @@ class GamesCard extends ConsumerWidget {
     final open =
         (ref.watch(spinGiftsProvider).valueOrNull ?? const []).length >= HeartRules.spinMinGifts;
     final left = _leftOf(ref, childId);
-    final coupons = ref.watch(couponsProvider(childId));
-    if (!open && coupons.isEmpty) return const SizedBox.shrink();
+    if (!open) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (open)
-          LifeCard(
-            color: LifeColors.lav,
-            onTap: () => openHeartPage(context, GamesPage(childId: childId)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
+        LifeCard(
+          color: LifeColors.lav,
+          onTap: () => openHeartPage(context, GamesPage(childId: childId)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '하트 게임',
+                          style: lifeText(
+                            AppText.heading,
+                            weight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                        Text(
+                          left.none
+                              ? '월요일에 다시 열려'
+                              : left.free
+                              ? '체험이라 몇 번이든 · 꽝 없음'
+                              : '${left.text} · 하트 없이 해',
+                          style: lifeText(
+                            AppText.body,
+                            weight: FontWeight.w700,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, color: Colors.white),
+                ],
+              ),
+              const SizedBox(height: AppGap.cozy),
+              Row(
+                children: [
+                  for (final (i, g) in HeartGame.values.indexed) ...[
+                    if (i > 0) const SizedBox(width: AppGap.sm),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '하트 게임',
-                            style: lifeText(
-                              AppText.heading,
-                              weight: FontWeight.w900,
-                              color: Colors.white,
-                            ),
-                          ),
-                          Text(
-                            left.none
-                                ? '월요일에 다시 열려'
-                                : left.free
-                                ? '체험이라 몇 번이든 · 꽝 없음'
-                                : '${left.text} · 하트 없이 해',
-                            style: lifeText(
-                              AppText.body,
-                              weight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
+                      child: Container(
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(AppRadius.md),
+                        ),
+                        child: g.art(PixelSize.lg),
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: Colors.white),
                   ],
-                ),
-                const SizedBox(height: AppGap.cozy),
-                Row(
-                  children: [
-                    for (final (i, g) in HeartGame.values.indexed) ...[
-                      if (i > 0) const SizedBox(width: AppGap.sm),
-                      Expanded(
-                        child: Container(
-                          height: 48,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(AppRadius.md),
-                          ),
-                          child: g.art(PixelSize.lg),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ],
-            ),
+                ],
+              ),
+            ],
           ),
-        if (coupons.isNotEmpty) ...[
-          if (open) const SizedBox(height: AppGap.sm),
-          LifeCard(
-            child: Row(
-              children: [
-                const PixelIcon('ticket', size: PixelSize.md),
-                const SizedBox(width: AppGap.cozy),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        coupons.map((c) => c.titleAtOrder).join(', '),
-                        style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
-                      ),
-                      Text('소원을 누르면 쓸 수 있어', style: lifeText(AppText.label, color: LifeColors.sub)),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ],
     );
   }
@@ -362,7 +337,7 @@ class _GamePageState extends ConsumerState<GamePage> {
       small: '${widget.game.title}에서 나왔어!',
       big: slot.title,
       extra: Text(
-        slot.discount > 0 ? '하트 가게에서 소원을 신청할 때 쓸 수 있어.' : '엄마 아빠에게 전해졌어. ‘기다리는 중’에서 볼 수 있어.',
+        slot.discount > 0 ? '쿠폰함에 넣어 뒀어. 소원을 신청할 때 쓸 수 있어.' : '쿠폰함에 넣어 뒀어. 쓰고 싶을 때 부탁해 봐!',
         textAlign: TextAlign.center,
         style: lifeText(AppText.body, color: LifeColors.sub),
       ),

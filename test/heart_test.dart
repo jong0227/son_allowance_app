@@ -46,6 +46,21 @@ void main() {
     expect(full.toggle('더', null), isNull);
   });
 
+  test('가족회의: 부모의 칭찬 글은 자랑에서 빠져 카드로 옮겨진다', () {
+    const old = WeekPitch(picks: ['방 정리 3번', '끝까지 했구나'], powers: {'끝까지 했구나': 4});
+    final p = old.splitCards({'끝까지 했구나': 'c1'});
+    expect([p.picks, p.cards], [['방 정리 3번'], ['c1']]);
+    expect(p.powers, isEmpty);
+  });
+
+  test('댓글: 답글은 그 댓글 아래에 시간 순서로 모인다', () {
+    StoryComment c(String id, int h, [String? to]) => StoryComment(
+        id: id, storyId: 's', author: '아빠', text: id, date: DateTime(2026, 1, 1, h), replyTo: to);
+    final t = threads([c('b', 2), c('a2', 4, 'a1'), c('a1', 3, 'a'), c('a', 1)]);
+    expect([for (final x in t) x.top.id], ['a', 'b']);
+    expect([for (final r in t.first.replies) r.id], ['a1', 'a2']);
+  });
+
   const io = ExportImportService();
   final mon = DateTime(2026, 12, 14);
   final monNight = DateTime(2026, 12, 14, 21);

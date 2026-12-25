@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math' show max;
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
 import '../data/dday.dart';
 import '../data/friends.dart';
+import '../data/playgrounds.dart';
 import '../data/stickers.dart';
 import '../data/heart_prompts.dart';
 import '../services/heart_calc.dart';
@@ -225,10 +227,38 @@ final friendsProvider = Provider<List<HeartFriend>>((ref) {
 final pitchProvider =
     Provider.family<WeekPitch?, ({String childId, DateTime monday})>((ref, k) {
   final id = HeartService.pitchId(k.childId, k.monday);
-  final row = (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const [])
+  final notes = ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const <HeartNote>[];
+  final row = notes.where((n) => n.id == id).firstOrNull;
+  if (row == null) return null;
+  final own = {
+    for (final n in notes)
+      if (n.kind == 'did' || n.kind == 'brag') n.message,
+  };
+  return WeekPitch.decode(row.message).splitCards({
+    for (final n in notes)
+      if (n.kind == 'praise' && !own.contains(n.message)) n.message: n.id,
+  });
+});
+
+/// 가족회의에서 부모가 남긴 한마디(그 주). 빈 글은 뺀다.
+final feedbackProvider =
+    Provider.family<List<HeartNote>, ({String childId, DateTime monday})>((ref, k) => [
+          for (final n in ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const <HeartNote>[])
+            if (n.kind == 'weekback' && dayOf(n.date) == k.monday && n.message.isNotEmpty) n,
+        ]);
+
+/// 부모가 정한 주말 선물. 정하지 않았으면 null.
+typedef WeekendGift = ({String id, String author, List<String> items});
+
+final weekendGiftProvider =
+    Provider.family<WeekendGift?, ({String childId, DateTime monday})>((ref, k) {
+  final id = HeartService.weekendGiftId(k.childId, k.monday);
+  final row = (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const <HeartNote>[])
       .where((n) => n.id == id)
       .firstOrNull;
-  return row == null ? null : WeekPitch.decode(row.message);
+  if (row == null) return null;
+  final items = (jsonDecode(row.message) as List).whereType<String>().toList();
+  return items.isEmpty ? null : (id: row.id, author: row.author, items: items);
 });
 
 /// 최근 4주 동안 그 할 일이 있던 날과 해낸 날(습관 졸업을 정할 때 본다). 쉰 날은 뺀다.
@@ -317,6 +347,106 @@ final storiesProvider = Provider.family<List<Story>, String>((ref, childId) {
   }
   out.sort((a, b) => b.date.compareTo(a.date));
   return out;
+});
+
+// ---------------- 댓글 ----------------
+
+/// 이야기 id → 댓글(오래된 것부터)
+final commentsProvider = Provider.family<Map<String, List<StoryComment>>, String>((ref, childId) {
+  final out = <String, List<StoryComment>>{};
+  for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[]) {
+    if (n.kind != 'comment') continue;
+    final c = StoryComment.decode(n.id, n.author, n.date, n.message);
+    if (c != null) out.putIfAbsent(c.storyId, () => []).insert(0, c);
+  }
+  return out;
+});
+
+/// 이야기나 댓글 id → 하트를 누른 사람들
+final likesProvider = Provider.family<Map<String, Set<String>>, String>((ref, childId) {
+  final out = <String, Set<String>>{};
+  for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[]) {
+    if (n.kind == 'like') out.putIfAbsent(n.message, () => {}).add(n.author);
+  }
+  return out;
+});
+
+/// '아빠'·'엄마' → 등록한 얼굴 그림
+final facesProvider = Provider.family<Map<String, Uint8List>, String>((ref, childId) => {
+      for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+        if (n.kind == 'face' && n.message.isNotEmpty) n.author: base64Decode(n.message),
+    });
+
+/// 이 폰에서 아직 안 본 남의 댓글(최근 2주). 이야기 id → 개수
+final newCommentsProvider = Provider.family<Map<String, int>, String>((ref, childId) {
+  final from = ref.watch(todayProvider).subtract(const Duration(days: 14));
+  final me = ref.watch(settingsProvider.select((s) => s.deviceOwner));
+  final opened = ref.watch(openedCardsProvider);
+  final stories = {for (final s in ref.watch(storiesProvider(childId))) s.id};
+  final out = <String, int>{};
+  ref.watch(commentsProvider(childId)).forEach((story, list) {
+    if (!stories.contains(story)) return;
+    final n = list
+        .where((c) => c.author != me && !opened.contains(c.id) && !c.date.isBefore(from))
+        .length;
+    if (n > 0) out[story] = n;
+  });
+  return out;
+});
+
+// ---------------- 놀이터 현황 ----------------
+
+/// 놀이 하나의 모습. [on]은 다 한 날(yyyyMMdd, 옛 기록은 없음), [mark]는 이 폰에서 본 것을 기억하는 이름
+typedef PlayGame = ({String title, int scenes, int total, String? on, String mark});
+
+extension PlayGameDone on PlayGame {
+  bool get done => scenes >= total;
+}
+
+/// 과목마다 놀이를 얼마나 했는지(아이 폰의 지도가 남긴 기록에서 센다)
+final playStatusProvider =
+    Provider.family<Map<PlaySubject, List<PlayGame>>, String>((ref, childId) {
+  final rows = {
+    for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+      if (n.kind == 'map') n.id: n.message,
+  };
+  Map<String, dynamic> read(PlaySubject s, String key) {
+    try {
+      final state = jsonDecode(rows[HeartService.mapId(childId, s.name)] ?? '{}') as Map;
+      return (state[key] as Map?)?.cast<String, dynamic>() ?? const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  return {
+    for (final s in PlaySubject.values)
+      s: [
+        for (final (id, title, total) in s.games)
+          (
+            title: title,
+            scenes: switch (read(s, 'play')[id]) {
+              final List l => l.toSet().length,
+              _ => 0,
+            },
+            total: total,
+            on: read(s, 'fin')[id]?.toString(),
+            mark: 'play_${childId}_${s.name}_$id',
+          ),
+      ],
+  };
+});
+
+/// 최근 이틀 안에 다 했고, 이 폰에서 아직 알리지 않은 놀이
+final newlyPlayedProvider =
+    Provider.family<List<(PlaySubject, PlayGame)>, String>((ref, childId) {
+  final opened = ref.watch(openedCardsProvider);
+  final from = ymd(ref.watch(todayProvider).subtract(const Duration(days: 1)));
+  return [
+    for (final MapEntry(key: s, value: games) in ref.watch(playStatusProvider(childId)).entries)
+      for (final g in games)
+        if (g.done && (g.on ?? '').compareTo(from) >= 0 && !opened.contains(g.mark)) (s, g),
+  ];
 });
 
 /// 정해 둔 할 일 말고 특별히 한 일. 새것부터.
@@ -442,11 +572,13 @@ class OpenedCardsNotifier extends Notifier<Set<String>> {
   Set<String> build() =>
       (ref.watch(sharedPreferencesProvider).getStringList(_key) ?? const []).toSet();
 
-  void open(String id) {
-    if (state.contains(id)) return;
-    final list = [...state, id];
-    // 새 카드로 치는 기간(14일)에 이만큼 쌓일 일은 없다.
-    final kept = list.length > 300 ? list.sublist(list.length - 300) : list;
+  void open(String id) => openAll([id]);
+
+  void openAll(Iterable<String> ids) {
+    final list = {...state, ...ids}.toList();
+    if (list.length == state.length) return;
+    // 새것으로 치는 기간(14일)에 이만큼 쌓일 일은 없다.
+    final kept = list.length > 900 ? list.sublist(list.length - 900) : list;
     state = kept.toSet();
     ref.read(sharedPreferencesProvider).setStringList(_key, kept);
   }
@@ -550,8 +682,31 @@ final wishOrdersProvider = StreamProvider.family<List<WishOrder>, String>((ref, 
 
 final waitingWishesProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>
     (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
-        .where((o) => o.status == 'requested')
+        .where((o) =>
+            o.status == 'asked' ||
+            (o.status == 'requested' && o.wishId != HeartService.spinGift))
         .toList());
+
+/// 쿠폰함: 게임에서 나와 아직 안 쓴 선물과 할인권. 새것부터.
+final couponBoxProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>
+    (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
+        .where((o) =>
+            o.status == 'coupon' ||
+            (o.wishId == HeartService.spinGift && const {'requested', 'asked'}.contains(o.status)))
+        .toList());
+
+/// 쿠폰함을 열어 본 뒤에 새로 생긴 것(최근 2주). 빨간 동그라미의 수.
+/// 들어준 소원을 축하하는 기억과 섞이지 않게 앞에 글자를 붙인다.
+String couponMark(WishOrder o) => 'box_${o.id}';
+
+final newCouponsProvider = Provider.family<List<WishOrder>, String>((ref, childId) {
+  final from = ref.watch(todayProvider).subtract(const Duration(days: 14));
+  final opened = ref.watch(openedCardsProvider);
+  return ref
+      .watch(couponBoxProvider(childId))
+      .where((o) => !opened.contains(couponMark(o)) && !o.requestedAt.isBefore(from))
+      .toList();
+});
 
 /// 룰렛에 넣은 선물(가족 공통)
 final spinGiftsProvider = StreamProvider<List<Wish>>((ref) {

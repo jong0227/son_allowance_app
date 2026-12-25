@@ -249,6 +249,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     // 새 카드인지는 아이 폰에만 남아 있어서, 부모에게는 가장 최근 카드를 보여 준다.
     final granted = _isChild ? ref.watch(grantedWishesProvider(_id)).firstOrNull : null;
     if (granted != null) return GrantedWishCard(granted);
+    if (_isChild) {
+      final gift = ref.watch(
+        weekendGiftProvider((childId: _id, monday: mondayOf(ref.watch(todayProvider)))),
+      );
+      final mark = '${gift?.id}_${gift?.items.join()}';
+      if (gift != null && !ref.watch(openedCardsProvider).contains(mark)) {
+        return CheerCard(small: '주말 선물이 정해졌어!', big: gift.items.join(', '), mark: mark);
+      }
+    }
     final fresh = _isChild ? ref.watch(newCardsProvider(_id)) : const <HeartNote>[];
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
     // 기다리던 날이 오면 읽은 카드 대신 축하한다. 새 칭찬 카드가 있으면 그것이 먼저다.
