@@ -2,5 +2,6 @@
 <!-- 안드로이드 11 이하. AI 인증키와 스킨(커서 백업 한도를 넘긴다)만 빼고 나머지는 원래대로 백업한다. -->
 <full-backup-content>
     <exclude domain="file" path="ai_key.txt"/>
+    <exclude domain="file" path="ai_box.txt"/>
     <exclude domain="file" path="skins"/>
 </full-backup-content>

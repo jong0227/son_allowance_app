@@ -9,10 +9,12 @@ import '../demo.dart';
 import '../practice.dart';
 import '../services/english_buddy.dart';
 import '../services/heart_calc.dart';
+import '../services/heart_service.dart';
+import '../services/key_box.dart';
 import 'heart_provider.dart';
 import 'settings_provider.dart';
 
-/// AI 인증키. **이 폰의 파일 하나에만** 둔다.
+/// AI 인증키. **이 폰의 파일 하나에만** 둔다. 아이 폰에는 [KeyShare]가 잠가서 건넨다.
 /// 가족 동기화·내보내기에 넣지 않고, 안드로이드 자동 백업에서도 뺐다(res/xml/backup_rules.xml).
 class BuddyKeyNotifier extends AsyncNotifier<String?> {
   static const fileName = 'ai_key.txt';
@@ -45,6 +47,93 @@ class BuddyKeyNotifier extends AsyncNotifier<String?> {
 }
 
 final buddyKeyProvider = AsyncNotifierProvider<BuddyKeyNotifier, String?>(BuddyKeyNotifier.new);
+
+/// 부모 폰의 인증키를 아이 폰에 건넨다. 순서와 까닭은 [KeyBox]에 있다.
+class KeyShare {
+  KeyShare(this._ref);
+  final Ref _ref;
+
+  /// 아이 폰에만 두는 여는 열쇠. 인증키처럼 동기화와 백업에서 뺐다(res/xml).
+  static const fileName = 'ai_box.txt';
+
+  Future<File> _file() async =>
+      File(p.join((await getApplicationSupportDirectory()).path, fileName));
+
+  HeartService get _service => _ref.read(heartServiceProvider);
+
+  /// 아이 폰: 켜 달라고 부탁한다. 다시 눌러도 같은 숫자다.
+  Future<void> ask(String childId, {required String by}) async {
+    final f = await _file();
+    var secret = await f.exists() ? (await f.readAsString()).trim() : '';
+    if (secret.isEmpty) {
+      secret = (await KeyBox.create()).$1;
+      await f.writeAsString(secret, flush: true);
+    }
+    await _service.askKey(childId, await KeyBox.lockOf(secret), by: by);
+  }
+
+  /// 부모 폰: 이 폰의 인증키와 한도를 잠가 보낸다.
+  Future<void> send(String childId, String lock, {required String by}) async {
+    final key = await _ref.read(buddyKeyProvider.future);
+    if (key == null) throw HeartRefused('이 폰에 인증키가 없어요.');
+    final use = _ref.read(buddyUseProvider);
+    final text = jsonEncode({'key': key, 'daily': use.dailyMax, 'monthly': use.monthlyMax});
+    await _service.mailKey(childId, await KeyBox.seal(text, lock), by: by);
+  }
+
+  /// 아이 폰: 온 것을 풀어 넣고, 오간 글은 비운다. 내 것이 아니면 그대로 둔다.
+  Future<bool> receive(String childId, String sealed) async {
+    final f = await _file();
+    if (!await f.exists()) return false;
+    final text = await KeyBox.open(sealed, (await f.readAsString()).trim());
+    if (text == null) return false;
+    final data = jsonDecode(text) as Map;
+    final key = data['key'];
+    if (key is! String || !key.startsWith('sk-ant-')) return false;
+    await _ref.read(buddyKeyProvider.notifier).save(key);
+    if ((data['daily'], data['monthly']) case (final int d, final int m)) {
+      await _ref.read(buddyUseProvider.notifier).setPlan(daily: d, monthly: m);
+    }
+    await _service.clearKeyMail(childId);
+    await f.delete();
+    return true;
+  }
+}
+
+final keyShareProvider = Provider<KeyShare>(KeyShare.new);
+
+String? _noteOf(Ref ref, String childId, String kind) =>
+    (ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+        .where((n) => n.kind == kind && n.message.isNotEmpty)
+        .firstOrNull
+        ?.message;
+
+/// 아이가 올린 자물쇠
+final keyAskProvider = Provider.family<String?, String>((ref, childId) {
+  final lock = _noteOf(ref, childId, 'keyask');
+  try {
+    return lock != null && base64Decode(lock).length == 32 ? lock : null;
+  } on FormatException {
+    return null;
+  }
+});
+
+/// 부모가 아직 답하지 않은 부탁. 체험과 시험용 앱에서는 인증키를 다루지 않는다.
+final waitingKeyAskProvider = Provider.family<String?, String>((ref, childId) {
+  if (kDemo || ref.watch(practiceProvider) != null) return null;
+  final lock = ref.watch(keyAskProvider(childId));
+  final mail = _noteOf(ref, childId, 'keymail');
+  return lock == null || (mail != null && KeyBox.sealedFor(mail) == lock) ? null : lock;
+});
+
+/// 아이 폰에서 지켜보다가 인증키가 오면 넣는다(LifeShell).
+final keyArrivalProvider = FutureProvider.family<bool, String>((ref, childId) async {
+  if (kDemo || ref.watch(practiceProvider) != null) return false;
+  if (!ref.watch(settingsProvider.select((s) => s.isChild))) return false;
+  final mail = _noteOf(ref, childId, 'keymail');
+  if (mail == null) return false;
+  return ref.read(keyShareProvider).receive(childId, mail);
+});
 
 /// AI 영어 친구를 쓸 수 있는지. 시험용 앱은 인증키 없이 정해진 대답으로 보여 준다.
 final buddyOnProvider = Provider<bool>(

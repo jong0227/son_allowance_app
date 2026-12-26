@@ -6,6 +6,7 @@ import '../data/app_database.dart';
 import '../data/quiz_bank.dart';
 import '../providers/heart_provider.dart';
 import '../services/heart_service.dart';
+import '../widgets/ticket_strip.dart';
 import '../widgets/ticket_toast.dart';
 import '../providers/database_provider.dart';
 import '../providers/quiz_provider.dart';
@@ -180,7 +181,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     return MoneySurface(
       child: Scaffold(
         appBar: AppBar(title: const Text('도전! 경제왕 Quiz')),
-        body: stateAsync.when(
+        body: Column(
+          children: [
+            TicketStrip(childId: widget.child.id),
+            Expanded(child: stateAsync.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('오류: $e')),
           data: (state) {
@@ -200,6 +204,8 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
             if (shown?.id != q.id) _resetFor(q, state);
             return _buildQuestion(context, state, q);
           },
+        )),
+          ],
         ),
       ),
     );

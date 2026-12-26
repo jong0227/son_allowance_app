@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
 import '../data/playgrounds.dart';
 import '../practice.dart';
+import '../providers/buddy_provider.dart';
 import '../providers/database_provider.dart';
 import '../providers/heart_provider.dart';
 import '../providers/settings_provider.dart';
@@ -105,6 +106,7 @@ class _LifeShellState extends ConsumerState<LifeShell> {
   Widget build(BuildContext context) {
     final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     final child = isChild ? widget.child.copyWith(heartEnabled: true) : widget.child;
+    if (isChild) ref.watch(keyArrivalProvider(child.id));
     if (!isChild && ref.watch(practiceProvider) == null) {
       for (final c in ref.watch(childrenListProvider).valueOrNull ?? const <Child>[]) {
         ref.listen(newlyPlayedProvider(c.id), (_, next) => _tellPlay(c, next));

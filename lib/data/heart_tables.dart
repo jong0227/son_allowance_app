@@ -172,6 +172,7 @@ class HeartNotes extends Table {
   /// | 'comment'(이야기 댓글. StoryComment JSON) | 'like'(하트 누르기. id = hk_{대상}_{누가}, message = 대상 id)
   /// | 'face'(댓글 옆 엄마·아빠 얼굴. 작은 그림 base64. id = hv_{아이}_{누가})
   /// | 'ask'(아이가 물어본 소원) | 'idea'(앱에 바라는 점). 둘 다 Ask JSON, id = hq_{uuid}
+  /// | 'keyask'(아이 폰의 자물쇠. id = ak_{아이}) | 'keymail'(그 자물쇠로 잠근 AI 인증키. id = ax_{아이}). KeyBox
   /// | 'weekback'(가족회의 부모 한마디. id = hwf_{아이}_{월요일}_{누가})
   /// | 'weekgift'(가족회의 주말 선물 목록 JSON. id = hwg_{아이}_{월요일})
   TextColumn get kind => text()();

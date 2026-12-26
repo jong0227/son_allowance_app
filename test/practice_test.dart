@@ -199,6 +199,7 @@ void main() {
     await settle();
     await shot('8_games');
     expect(find.textContaining('몇 번이든'), findsWidgets);
+    await tester.scrollUntilVisible(find.text('하트 룰렛'), 150, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('하트 룰렛'));
     await settle();
     for (var i = 0; i < 3; i++) {

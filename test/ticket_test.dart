@@ -91,6 +91,26 @@ void main() {
     await expectLater(spin(0), refused);
   });
 
+  test('안내가 쓰는 규칙은 실제로 주는 규칙과 같다', () async {
+    await s.addSpinStarters(by: '엄마');
+    Future<TicketGain> chance(int i, {bool daily = true}) async => HeartService.ticketChance(
+      (await db.select(db.heartNotes).get()).where((n) => n.kind == 'ticket'),
+      day(i),
+      daily: daily,
+    );
+    await s.giveTickets('k', 3, by: '아빠', now: day(0));
+    expect(await chance(0), TicketGain.got);
+    await earn('a', 0);
+    expect(await chance(0), TicketGain.dayFull);
+    expect(await chance(0, daily: false), TicketGain.got);
+    expect(await chance(1), TicketGain.got);
+    await earn('b', 1);
+    await earn('c', 2);
+    expect(await chance(3), TicketGain.weekFull);
+    expect(await chance(3, daily: false), TicketGain.weekFull);
+    expect(await chance(7), TicketGain.got);
+  });
+
   test('특별 뽑기권: 한도와 따로 세고, 다른 뽑기권처럼 한 번씩 쓴다', () async {
     await expectLater(s.giveTickets('k', 1, by: '아빠', now: day(0)), refused, reason: '게임이 꺼져 있다');
     await s.addSpinStarters(by: '엄마');
