@@ -105,7 +105,8 @@ class FamilySyncService {
   }
 
   /// 상대가 발급한 코드로 참여. 존재하지 않는 코드면 예외.
-  Future<void> joinFamily(String code, String editedBy) async {
+  /// 가족이 이미 쓰던 아이 가운데 화면에 보여 줄 아이의 id를 돌려준다.
+  Future<String?> joinFamily(String code, String editedBy) async {
     await _ensureSignedIn();
     final upper = code.trim().toUpperCase();
     final snap = await _firestore.collection('families').doc(upper).get();
@@ -114,21 +115,66 @@ class FamilySyncService {
     }
     _editedBy = editedBy;
     _familyCode = upper;
-    await _applyRemote(snap.data());
+    final family = childIdsIn(snap.data());
+    await _applyRemote(snap.data(), family: family);
     // 이 기기가 온보딩 때 만든 "내 아이" 프로필과, 방금 받아온 상대방의 프로필이
     // 서로 다른 id로 공존하게 된다. 데이터가 없는 쪽(보통 방금 참여한 이 기기)을
     // 정리해 하나로 합치지 않으면 화면이 빈 프로필을 계속 보여준다.
-    await db.reconcileToSingleChild(editedBy);
+    final primary = await db.reconcileToSingleChild(editedBy, family: family);
     await _pushNow(force: true);
     _startListening();
+    return primary;
   }
 
-  /// 앱을 다시 켰을 때, 이미 저장된 코드로 조용히 재연결.
+  /// 가족 문서에 들어 있는(지워지지 않은) 아이들
+  static Set<String> childIdsIn(Map<String, dynamic>? doc) {
+    final data = doc?['data'];
+    final kids = data is Map ? data['children'] : null;
+    return {
+      if (kids is List)
+        for (final k in kids)
+          if (k is Map && k['id'] is String && k['deletedAt'] == null) k['id'] as String,
+    };
+  }
+
+  /// 앱을 다시 켰을 때, 이미 저장된 코드로 조용히 재연결. 안 되면 스스로 다시 해 본다.
   Future<void> resume(String code, String editedBy) async {
-    await _ensureSignedIn();
     _editedBy = editedBy;
     _familyCode = code;
-    _startListening();
+    await reconnect();
+  }
+
+  Timer? _retry;
+  bool _connecting = false;
+
+  /// 끊긴 연결을 다시 잡는다. 잘 되고 있으면 아무것도 하지 않는다.
+  /// 앱으로 돌아올 때와, 실패한 뒤 2~4분마다(무작위) 부른다.
+  Future<void> reconnect() async {
+    final code = _familyCode;
+    if (code == null || _connecting) return;
+    if (_remoteSub != null) {
+      if (_heartFailed) restartHeart();
+      return;
+    }
+    _connecting = true;
+    _retry?.cancel();
+    try {
+      await _ensureSignedIn();
+      if (_familyCode == code && _remoteSub == null) _startListening();
+    } catch (_) {
+      _lostConnection();
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  void _lostConnection() {
+    _remoteSub?.cancel();
+    _remoteSub = null;
+    if (_familyCode == null || _statusController.isClosed) return;
+    _statusController.add(SyncStatus.error);
+    _retry?.cancel();
+    _retry = Timer(Duration(seconds: 120 + Random().nextInt(121)), reconnect);
   }
 
   void _startListening() {
@@ -139,7 +185,7 @@ class FamilySyncService {
         .collection('families')
         .doc(_familyCode)
         .snapshots()
-        .listen((snap) => _applyRemote(snap.data()));
+        .listen((snap) => _applyRemote(snap.data()), onError: (_) => _lostConnection());
     _heartOnSub?.cancel();
     _heartOnSub = db
         .watchChildren()
@@ -308,7 +354,7 @@ class FamilySyncService {
     lastSyncedAt = DateTime.now();
   }
 
-  Future<void> _applyRemote(Map<String, dynamic>? doc) async {
+  Future<void> _applyRemote(Map<String, dynamic>? doc, {Set<String> family = const {}}) async {
     if (doc == null) return;
     // 부모 암호는 데이터 변경과 무관하게 항상 먼저 반영(데이터 신호가 같아도 놓치지 않도록).
     final pass = doc['parentPasscode'];
@@ -326,7 +372,7 @@ class FamilySyncService {
       await _io.applyImport(preview, db);
       // 매 원격 병합마다 중복 프로필 정리를 재확인한다(온보딩을 다시 하거나
       // 여러 기기가 거의 동시에 참여하는 경우에도 계속 하나로 수렴하도록).
-      await db.reconcileToSingleChild(_editedBy);
+      await db.reconcileToSingleChild(_editedBy, family: family);
       // 다른 폰(특히 예전 버전)이 만든 같은 날 용돈 일정이 들어왔으면 바로 하나로 정리한다.
       // 전에는 앱을 다시 켜거나 지급을 눌러야 정리돼서 그 사이 카드가 두 장 보였다.
       await db.tidySchedulesAfterSync(_editedBy);
@@ -361,6 +407,7 @@ class FamilySyncService {
     _heartOn = false;
     _stopHeart();
     _pushDebounce?.cancel();
+    _retry?.cancel();
     _localSub = null;
     _remoteSub = null;
     _familyCode = null;
@@ -373,6 +420,7 @@ class FamilySyncService {
     _heartOnSub?.cancel();
     _heartSub?.cancel();
     _pushDebounce?.cancel();
+    _retry?.cancel();
     _statusController.close();
   }
 }

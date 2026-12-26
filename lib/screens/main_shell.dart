@@ -45,6 +45,14 @@ class _MainShellState extends ConsumerState<MainShell> {
   /// (주머니 속에서 실수로 눌러 앱이 바로 꺼지던 문제)
   DateTime? _lastBackAt;
 
+  late final AppLifecycleListener _life;
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
   void _handleBack() {
     if (!widget.active) return;
     // 홈이 아니면 먼저 홈 탭으로 돌아간다(일반적인 안드로이드 동작).
@@ -79,6 +87,13 @@ class _MainShellState extends ConsumerState<MainShell> {
   @override
   void initState() {
     super.initState();
+    // 앱으로 돌아왔을 때 가족 연결이 끊겨 있으면 다시 잇는다.
+    _life = AppLifecycleListener(
+      onResume: () {
+        if (ref.read(settingsProvider).familyCode == null) return;
+        ref.read(familySyncServiceProvider).reconnect();
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final db = ref.read(databaseProvider);
       final owner = ref.read(settingsProvider).deviceOwner ?? '';
@@ -120,7 +135,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         try {
           await ref.read(familySyncServiceProvider).resume(code, owner);
         } catch (_) {
-          // 오프라인 등으로 실패해도 앱 사용에는 지장 없음. 재시도는 다음 실행 때.
+          // 실패해도 앱 사용에는 지장 없음. 재시도는 동기화 서비스가 한다.
         }
       }
       // 정기 용돈 예정 일정 확보. 앱을 켤 때마다 항상 최신 상태로 맞춘다.

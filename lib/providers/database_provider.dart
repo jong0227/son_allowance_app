@@ -15,8 +15,13 @@ final childrenListProvider = StreamProvider<List<Child>>((ref) {
   return ref.watch(databaseProvider).watchChildren();
 });
 
+const kSelectedChildKey = 'selectedChildId';
+
 /// 지금 화면에서 선택된 자녀 id. 자녀가 1명이면 자동으로 그 아이가 선택됨.
-final selectedChildIdProvider = StateProvider<String?>((ref) => null);
+/// 고른 아이는 이 폰에 기억해 앱을 다시 켜도 그대로다(저장은 `_RootGate`).
+final selectedChildIdProvider = StateProvider<String?>(
+  (ref) => ref.read(sharedPreferencesProvider).getString(kSelectedChildKey),
+);
 
 final schedulesProvider = StreamProvider.family<List<AllowanceSchedule>, String>((ref, childId) {
   return ref.watch(databaseProvider).watchSchedules(childId);

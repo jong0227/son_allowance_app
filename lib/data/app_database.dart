@@ -795,7 +795,10 @@ class AppDatabase extends _$AppDatabase {
   /// - 이름이 다르면 다른 아이(둘째)로 보고 절대 지우지 않는다.
   ///   예전엔 이름을 안 보고 "거래 0건"이면 지워서, 아직 돈 기록이 없는 둘째가 동기화 때마다 사라졌다.
   /// - "빈" 기준: 거래·이체·목표·약속·퀴즈·모의투자·지급된 용돈·하트 기록이 하나도 없음
-  Future<String?> reconcileToSingleChild(String editedBy) async {
+  ///
+  /// [family]는 방금 연결한 가족이 이미 쓰던 아이들이다. 이 폰에서 만든 프로필보다 먼저 고르고
+  /// 지우지 않는다(하트 기록은 나중에 따로 와서, 처음에는 빈 것처럼 보일 수 있다).
+  Future<String?> reconcileToSingleChild(String editedBy, {Set<String> family = const {}}) async {
     final kids = await (select(children)..where((t) => t.deletedAt.isNull())).get();
     if (kids.isEmpty) return null;
     if (kids.length == 1) return kids.first.id;
@@ -805,10 +808,12 @@ class AppDatabase extends _$AppDatabase {
       scores[k.id] = await childDataCount(k.id);
     }
 
-    String primary = kids.first.id;
-    for (final k in kids) {
-      if (scores[k.id]! > scores[primary]!) primary = k.id;
+    bool better(Child a, Child b) {
+      final fa = family.contains(a.id), fb = family.contains(b.id);
+      return fa == fb ? scores[a.id]! > scores[b.id]! : fa;
     }
+
+    final primary = kids.reduce((best, k) => better(k, best) ? k : best).id;
 
     // 이름별로 묶어서, 묶음마다 데이터가 가장 많은 하나를 남기고 빈 복제본만 정리
     final groups = <String, List<Child>>{};
@@ -818,12 +823,9 @@ class AppDatabase extends _$AppDatabase {
     final now = DateTime.now();
     for (final group in groups.values) {
       if (group.length < 2) continue;
-      var keep = group.first;
+      final keep = group.reduce((best, k) => better(k, best) ? k : best);
       for (final k in group) {
-        if (scores[k.id]! > scores[keep.id]!) keep = k;
-      }
-      for (final k in group) {
-        if (k.id == keep.id || k.id == primary) continue;
+        if (k.id == keep.id || k.id == primary || family.contains(k.id)) continue;
         if (scores[k.id] == 0) {
           await (update(children)..where((t) => t.id.equals(k.id))).write(
             ChildrenCompanion(deletedAt: Value(now), updatedAt: Value(now)),
@@ -834,8 +836,19 @@ class AppDatabase extends _$AppDatabase {
     return primary;
   }
 
+  /// 잘못 생긴 프로필을 치운다. 줄은 남기고 숨기기만 하며, 가족의 다른 폰에서도 사라진다.
+  /// 하나 남은 아이는 치우지 않는다.
+  Future<bool> hideChild(String id) => transaction(() async {
+    final kids = await (select(children)..where((t) => t.deletedAt.isNull())).get();
+    if (kids.length < 2 || kids.every((k) => k.id != id)) return false;
+    final now = DateTime.now();
+    await updateChildPartial(id, ChildrenCompanion(deletedAt: Value(now), updatedAt: Value(now)));
+    return true;
+  });
+
   /// 아이에게 딸린 "진짜 기록" 수. 0이면 온보딩 잔여물(빈 프로필)로 본다.
-  /// 아직 지급 안 된 용돈 일정은 앱이 자동으로 만드는 것이라 세지 않는다.
+  /// 아직 지급 안 된 용돈 일정과 저절로 들어간 기본 할 일(고친 시각이 2020년)은
+  /// 앱이 만드는 것이라 세지 않는다.
   Future<int> childDataCount(String cid) async {
     Future<int> count<T extends HasResultSet, R>(
         ResultSetImplementation<T, R> table, Expression<bool> where) async {
@@ -863,7 +876,10 @@ class AppDatabase extends _$AppDatabase {
                 allowanceSchedules.isPaid.equals(true)) +
         // 하트만 쓰는 아이(돈 기록이 없는 둘째)도 빈 프로필이 아니다.
         await count(
-            heartTasks, heartTasks.childId.equals(cid) & heartTasks.deletedAt.isNull()) +
+            heartTasks,
+            heartTasks.childId.equals(cid) &
+                heartTasks.deletedAt.isNull() &
+                heartTasks.updatedAt.isBiggerThanValue(DateTime(2021))) +
         await count(heartNotes, heartNotes.childId.equals(cid) & heartNotes.deletedAt.isNull()) +
         await count(
             heartLedger, heartLedger.childId.equals(cid) & heartLedger.deletedAt.isNull()) +
