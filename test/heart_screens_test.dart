@@ -805,6 +805,13 @@ void main() {
       await tester.tap(find.text('좋아!'));
       await settle(tester);
       expect(find.text('이번 주 1번 남았어'), findsOneWidget);
+      // 같은 게임은 다른 게임을 다 할 때까지 잠긴다.
+      expect(find.text('이제 다른 게임을 해 봐'), findsOneWidget);
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.text('했어! 다른 게임을 다 하면 다시 열려'), findsOneWidget);
+      await shot(tester, '${title}_locked');
+      expect(tester.takeException(), isNull);
       await finish(tester);
     });
   }
@@ -2275,7 +2282,7 @@ void main() {
     test('기본 할 일 넣기는 두 번 눌러도 한 벌', () async {
       await s.addStarters('k', by: '엄마', now: now);
       await s.addStarters('k', by: '아빠', now: now);
-      expect(await s.tasksFor('k', now), hasLength(HeartService.starters.length - (DateTime.now().weekday > 5 ? 1 : 0)));
+      expect(await s.tasksFor('k', now), hasLength(HeartService.starters.length - (now.weekday > 5 ? 1 : 0)));
     });
 
     test('같은 소원을 기다리는 중에는 또 신청할 수 없다', () async {

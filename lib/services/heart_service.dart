@@ -1024,9 +1024,25 @@ class HeartService {
 
   /// 룰렛 한 번. 이번 주 무료 횟수를 먼저 쓰고, 다 썼으면 뽑기권을 쓴다. 결과를 먼저 저장하고 돌려주므로 도는 중에 앱을 꺼도 잃지 않는다.
   /// 반환: 나온 칸([spinSlots] 순서)
-  Future<int> spin(String childId, {required String by, Random? random, DateTime? now}) =>
+  ///
+  /// [game]은 지금 하는 게임, [games]는 모든 게임. 한 게임만 되풀이하지 않게 [playedGames]로 막는다.
+  Future<int> spin(String childId,
+          {required String by,
+          Random? random,
+          DateTime? now,
+          String? game,
+          Set<String> games = const {}}) =>
       db.transaction(() async {
         final at = now ?? DateTime.now();
+        // 부모 체험(횟수 제한 없음)에서는 막지 않는다.
+        if (game != null && spinsPerWeek <= HeartRules.spinsPerWeek) {
+          final notes = await (db.select(db.heartNotes)
+                ..where((n) => n.childId.equals(childId) & n.kind.equals('game')))
+              .get();
+          if (playedGames(notes, games).contains(game)) {
+            throw HeartRefused('이 게임은 했어요. 다른 게임을 다 하면 다시 열려요.');
+          }
+        }
         final gifts = await _spinGifts();
         if (gifts.length < HeartRules.spinMinGifts) {
           throw HeartRefused('지금은 게임을 할 수 없어요.');
@@ -1055,8 +1071,25 @@ class HeartService {
               editedBy: Value(by),
               updatedAt: Value(at),
             ));
+        if (game != null) await _putNote('hg_$id', childId, 'game', game, dayOf(at), by, at);
         return index;
       });
+
+  /// 이번 바퀴에 이미 한 게임들. [games]를 모두 한 번씩 하면 바퀴가 끝나 다시 빈다.
+  /// 한 게임은 메모 줄(kind 'game', id `hg_{뽑기 줄 id}`)에 적힌다.
+  static Set<String> playedGames(Iterable<HeartNote> notes, Set<String> games) {
+    final rows = notes.where((n) => n.kind == 'game' && n.deletedAt == null).toList()
+      ..sort((a, b) {
+        final t = a.updatedAt.compareTo(b.updatedAt);
+        return t != 0 ? t : a.id.compareTo(b.id);
+      });
+    final done = <String>{};
+    for (final n in rows) {
+      if (games.contains(n.message)) done.add(n.message);
+      if (done.length == games.length) done.clear();
+    }
+    return done;
+  }
 
   /// 룰렛 칸. 할인권이 선물 사이에 흩어지게 놓는다.
   static List<SpinSlot> spinSlots(List<Wish> gifts) {

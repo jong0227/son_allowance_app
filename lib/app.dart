@@ -43,6 +43,9 @@ class _RootGate extends ConsumerWidget {
     final childrenAsync = ref.watch(childrenListProvider);
     final settings = ref.watch(settingsProvider);
     final unlocked = ref.watch(_unlockedProvider);
+    ref.listen(selectedChildIdProvider, (_, id) {
+      if (id != null) ref.read(sharedPreferencesProvider).setString(kSelectedChildKey, id);
+    });
 
     return childrenAsync.when(
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),

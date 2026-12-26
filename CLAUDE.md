@@ -5,11 +5,13 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.4.0+72** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.4.1+73** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
 - **맨 위 줄**(`LifeTopBar`): 왼쪽 Lifecraft 글씨, **정가운데** 지금 모드 단추(누르면 Heart·Money / Math·Science가 2×2로 펼쳐짐), 오른쪽 얼굴과 톱니바퀴. 폰 카메라에 가리지 않게 단추를 키우지 말 것. 네 모드에서 자리가 같다(테스트 있음).
+- **아이 고르기**(`children_screen.dart`): 부모 폰에 아이가 둘 이상이면 설정 맨 위 '아이 바꾸기'에서 고르고 빈 프로필을 치운다. 고른 아이는 `selectedChildId`로 이 폰에만 기억한다.
+  가족에 연결할 때는 가족이 쓰던 아이를 먼저 보여 준다(`reconcileToSingleChild(family:)`). 이름이 다른 프로필은 저절로 지우지 않는다. 저절로 들어간 기본 할 일은 기록으로 세지 않는다.
 - **수학·과학 지도**(`map_screen.dart`, `assets/maps/`): 웹 화면으로 띄우는 HTML 한 파일. 소스는 저장소 밖 `C:\dev\lifecraft-maps`. 약속과 '놀이터'는 `docs/MAPS.md`.
   유튜브 영상은 앱 안의 `video_screen.dart`에서 그 영상 하나만 연다(아이 폰은 유튜브가 막혀 있다).
 - **구버전 용돈 디자인**(`lib/classic/`, `classic_provider.dart`): v1.33.1 화면을 옮겨 둔 것. 용돈 홈 맨 위 단추나 설정에서 오가고 이 폰에만 기억한다.
@@ -39,6 +41,7 @@
     부모 화면 맨 위에는 `asked`만 올라온다. 새 쿠폰 수는 아이 폰의 `openedCardsProvider`(`box_{id}`)로 센다.
     **뽑기권**: 놀이터 완주(장면마다 만져야 함)·지도 심화 문제·이번 주 퀴즈 3문제·Brilliant 체크로 받는다(`earnTicket`, `HeartNotes` kind `'ticket'`).
     하루 1장(퀴즈는 따로)·일주일 3장(`HeartRules.ticketsPerWeek`), 같은 놀이로는 한 번만, 안 쓰면 남는다. 무료 2번을 먼저 쓴다. 쓴 줄은 `spint_{뽑기권 id}~`.
+    **돌아가며 하기**: 한 게임은 모든 게임을 한 번씩 할 때까지 잠긴다(`playedGames`, `HeartNotes` kind `'game'`, id `hg_{뽑기 줄 id}`). 체험에서는 잠기지 않는다.
     부모가 켜야 나온다. 꽝 없음·같은 확률·무료는 일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
   - **칭찬 카드 하트 고치기**(`HeartService.setPraiseHearts`): 보낸 카드의 하트를 부모가 나중에 준다. 장부 id가 `hl_{카드 id}`로 정해져 두 폰에서 해도 한 번만 센다.

@@ -33,6 +33,7 @@ import '../widgets/release_notes_sheet.dart';
 import '../widgets/ui_kit.dart';
 import '../widgets/update_dialog.dart';
 import 'allowance_history_screen.dart';
+import 'children_screen.dart';
 import 'heart/story_talk.dart';
 import 'skin_screen.dart';
 import 'tier_settings_screen.dart';
@@ -138,6 +139,7 @@ class SettingsScreen extends ConsumerWidget {
     AppSettings settings,
   ) {
     final parent = !settings.isChild;
+    final kids = ref.watch(childrenListProvider).valueOrNull ?? const <Child>[];
     final often = <Widget>[
       if (parent)
         ListTile(
@@ -231,6 +233,17 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
       ),
+      // 부모 폰에 아이가 둘 이상이면(잘못 생긴 빈 프로필도) 여기서 바꾸고 치운다.
+      if (parent && kids.length > 1)
+        _tiles([
+          ListTile(
+            leading: const Icon(Icons.switch_account_outlined),
+            title: const Text('아이 바꾸기'),
+            subtitle: Text('지금 ${child.name} · 모두 ${kids.length}명'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _open(context, ChildrenPage(now: child.id)),
+          ),
+        ]),
       // 암호가 없으면 아이가 모든 제한을 풀 수 있으니, 정할 때까지 첫 화면에 둔다.
       if (parent && !settings.hasParentPasscode)
         _passcodeCard(context, ref, settings),
@@ -1967,7 +1980,7 @@ class SettingsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     final owner = ref.read(settingsProvider).deviceOwner ?? '';
     try {
-      await ref.read(familySyncServiceProvider).joinFamily(code, owner);
+      final primary = await ref.read(familySyncServiceProvider).joinFamily(code, owner);
       await ref
           .read(settingsProvider.notifier)
           .setFamilyCode(code.trim().toUpperCase());
@@ -1975,20 +1988,19 @@ class SettingsScreen extends ConsumerWidget {
       // (온보딩 때 만든 빈 프로필 기준으로 이미 한 번 계산된 상태라, 실제
       // 가족 데이터가 들어온 지금 다시 계산하지 않으면 낡은 일정이 남는다)
       final db = ref.read(databaseProvider);
-      final primary = await db.reconcileToSingleChild(owner);
-      if (primary != null) {
-        final kids = await db.allChildrenRaw();
-        for (final k in kids) {
-          if (k.id == primary) {
-            await db.ensureUpcomingSchedule(k, owner);
-            break;
-          }
-        }
+      final kids = (await db.allChildrenRaw()).where((k) => k.deletedAt == null).toList();
+      final mine = kids.where((k) => k.id == primary).firstOrNull;
+      if (mine != null) {
+        // 이 폰에서 만든 빈 프로필 말고 가족이 쓰던 아이를 보여 준다.
+        ref.read(selectedChildIdProvider.notifier).state = mine.id;
+        await db.ensureUpcomingSchedule(mine, owner);
       }
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(const SnackBar(content: Text('동기화에 연결됐어요.')));
+        // 이름이 달라 합쳐지지 않은 프로필이 있으면 바로 골라 정리하게 한다.
+        if (kids.length > 1) _open(context, ChildrenPage(now: mine?.id));
       }
     } catch (e) {
       if (context.mounted) {
