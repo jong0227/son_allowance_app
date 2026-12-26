@@ -343,6 +343,7 @@ class HeartService {
     return earnTicket(childId, _brilliantTicket(date), by: by, now: at);
   }
 
+  static bool isBrilliant(String title) => _brilliant.hasMatch(title);
   static final _brilliant = RegExp('brill?iant|브릴리언트', caseSensitive: false);
   static String _brilliantTicket(DateTime date) => 'brilliant.${ymd(date)}';
 
@@ -546,6 +547,26 @@ class HeartService {
             updatedAt: Value(now ?? DateTime.now()),
             deletedAt: const Value(null),
           ));
+
+  static String keyAskId(String childId) => 'ak_$childId';
+  static String keyMailId(String childId) => 'ax_$childId';
+
+  /// 아이 폰이 만든 자물쇠를 올린다(KeyBox). 인증키가 아니라 누가 보아도 되는 글이다.
+  Future<void> askKey(String childId, String lock, {required String by, DateTime? now}) =>
+      _putNote(keyAskId(childId), childId, 'keyask', lock, dayOf(now ?? DateTime.now()), by, now);
+
+  /// 부모 폰이 그 자물쇠로 잠근 인증키를 올린다.
+  Future<void> mailKey(String childId, String sealed, {required String by, DateTime? now}) =>
+      _putNote(keyMailId(childId), childId, 'keymail', sealed, dayOf(now ?? DateTime.now()), by, now);
+
+  /// 다 받았거나 안 보내기로 했으면 둘 다 내용까지 비운다.
+  /// 시각이 초까지만 남아서, 오자마자 비우면 다른 폰이 같은 때로 보고 안 받는다. 그래서 조금 늦춰 적는다.
+  Future<void> clearKeyMail(String childId, {DateTime? now}) {
+    final at = Value((now ?? DateTime.now()).add(const Duration(seconds: 2)));
+    return (db.update(db.heartNotes)
+          ..where((n) => n.id.isIn([keyAskId(childId), keyMailId(childId)])))
+        .write(HeartNotesCompanion(message: const Value(''), deletedAt: at, updatedAt: at));
+  }
 
   static String seenId(String targetId) => 'hs_$targetId';
 
@@ -1007,20 +1028,27 @@ class HeartService {
         final all = await _ticketNotes(childId);
         final id = ticketId(childId, what);
         if (all.any((t) => t.id == id)) return null;
-        final monday = mondayOf(at);
-        if (all.where((t) => !isGiftTicket(t) && !t.date.isBefore(monday)).length >= HeartRules.ticketsPerWeek) {
-          return TicketGain.weekFull;
-        }
-        if (daily &&
-            all.any((t) =>
-                dayOf(t.date) == dayOf(at) &&
-                !isGiftTicket(t) &&
-                !t.message.startsWith('quiz.'))) {
-          return TicketGain.dayFull;
-        }
+        final chance = ticketChance(all, at, daily: daily);
+        if (chance != TicketGain.got) return chance;
         await _putNote(id, childId, 'ticket', what, dayOf(at), by, at);
         return TicketGain.got;
       });
+
+  /// 지금까지 받은 [tickets]로 보아, 지금 하나를 끝내면 어떻게 되는지. 화면 안내도 같은 규칙을 쓴다.
+  static TicketGain ticketChance(Iterable<HeartNote> tickets, DateTime now, {bool daily = true}) {
+    final own = tickets.where((t) => !isGiftTicket(t));
+    final monday = mondayOf(now);
+    if (own.where((t) => !t.date.isBefore(monday)).length >= HeartRules.ticketsPerWeek) {
+      return TicketGain.weekFull;
+    }
+    if (daily &&
+        own.any((t) => dayOf(t.date) == dayOf(now) && !t.message.startsWith('quiz.'))) {
+      return TicketGain.dayFull;
+    }
+    return TicketGain.got;
+  }
+
+  static String quizTicket(DateTime now) => 'quiz.${ymd(mondayOf(now))}';
 
   /// 이번 주 퀴즈 [perWeek]문제를 다 풀었으면 뽑기권을 준다. 맞고 틀린 것은 보지 않는다.
   Future<TicketGain?> earnQuizTicket(String childId,
@@ -1031,7 +1059,7 @@ class HeartService {
               q.childId.equals(childId) & q.weekStart.equals(monday) & q.deletedAt.isNull()))
         .get();
     if (solved.length < perWeek) return null;
-    return earnTicket(childId, 'quiz.${ymd(monday)}', by: by, daily: false, now: now);
+    return earnTicket(childId, quizTicket(monday), by: by, daily: false, now: now);
   }
 
   /// 부모가 준 특별 뽑기권인가. 하루·일주일 한도에 넣지 않는다.

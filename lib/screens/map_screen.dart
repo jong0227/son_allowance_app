@@ -8,9 +8,11 @@ import '../data/app_database.dart';
 import '../practice.dart';
 import '../providers/heart_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/ticket_provider.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/ticket_strip.dart';
 import '../widgets/ticket_toast.dart';
 import 'life_shell.dart';
 import 'settings_screen.dart';
@@ -159,7 +161,11 @@ class MapWebState extends ConsumerState<MapWeb> {
     final gain = await ref
         .read(heartServiceProvider)
         .earnTicket(widget.childId, what, by: settings.deviceOwner ?? '');
-    if (mounted) showTicket(context, gain);
+    if (!mounted) return;
+    showTicket(context, gain);
+    if (gain == null && ref.read(ticketGuideProvider(widget.childId)) != null) {
+      ticketToast(context, '이걸로는 뽑기권을 이미 받았어. 새로운 걸 해 봐!');
+    }
   }
 
   /// 지도 안에서 닫을 것이 있었으면 닫고 true
@@ -175,6 +181,15 @@ class MapWebState extends ConsumerState<MapWeb> {
     // 뽑기권 안내에 쓰는 것들을 미리 받아 둔다.
     ref.watch(heartNotesProvider(widget.childId));
     ref.watch(spinGiftsProvider);
+    return Column(
+      children: [
+        TicketStrip(childId: widget.childId, subject: widget.subject),
+        Expanded(child: _view()),
+      ],
+    );
+  }
+
+  Widget _view() {
     final web = _web;
     if (web != null) return WebViewWidget(controller: web);
     if (!_stuck) return const Center(child: CircularProgressIndicator());

@@ -186,6 +186,18 @@ void main() {
       await settle();
       expect(await tickets(), before + (owner == AppSettings.childRole ? 1 : 0));
 
+      // 오늘 받았으면 놀아도 안 나온다고 알려 준다. 닫을 수 있고, 부모 폰에는 없다.
+      const full = '오늘 뽑기권은 받았어. 오늘은 놀아도 안 나와!';
+      expect(find.text(full), owner == AppSettings.childRole ? findsOneWidget : findsNothing);
+      if (owner == AppSettings.childRole) {
+        page.say('LifeDone', '{"id":"play.nines","miss":[]}');
+        await settle();
+        expect(find.text('이걸로는 뽑기권을 이미 받았어. 새로운 걸 해 봐!'), findsOneWidget);
+        await tester.tap(find.byTooltip('알림 닫기'));
+        await settle();
+        expect(find.text(full), findsNothing);
+      }
+
       Future<NavigationDecision> go(String url) async =>
           page.nav!.ask(NavigationRequest(url: url, isMainFrame: true));
       expect(await go('http://example.com'), NavigationDecision.prevent);

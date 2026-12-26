@@ -4,6 +4,7 @@ import '../../data/app_database.dart';
 import '../../data/heart_prompts.dart';
 import '../../data/praise_lines.dart';
 import '../../providers/database_provider.dart';
+import '../../providers/buddy_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
@@ -12,6 +13,7 @@ import '../../widgets/life_art.dart';
 import 'ask_screen.dart';
 import 'coupon_box.dart';
 import 'heart_widgets.dart';
+import 'key_share.dart';
 import 'play_status.dart';
 import 'story_book.dart';
 import 'story_screen.dart';
@@ -51,6 +53,7 @@ class _PraiseScreenState extends ConsumerState<PraiseScreen> {
         HeartParentHeader(title: '칭찬하기', child: child),
         for (final o in ref.watch(waitingWishesProvider(child.id)))
           GiftCard(order: o, isChild: false),
+        if (ref.watch(waitingKeyAskProvider(child.id)) != null) KeyAskCard(childId: child.id),
         for (final a in ref.watch(waitingAsksProvider(child.id))) WishAskCard(a),
         _week(context, ref, cards, today),
         Row(

@@ -32,6 +32,7 @@ import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/screens/heart/duel_stage.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
+import 'package:son_allowance_app/services/key_box.dart';
 import 'package:son_allowance_app/widgets/character_pop.dart';
 import 'package:son_allowance_app/theme/app_theme.dart';
 
@@ -1216,37 +1217,98 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('AI 영어 친구: 꺼져 있어도 입구가 보이고 부모 암호를 확인한다', (tester) async {
-    await open(tester, AppSettings.childRole, size: const Size(411, 960), seed: full);
+  testWidgets('AI 영어 친구: 암호 없이 부모 폰에 부탁하고, 부모는 숫자를 보고 보낸다', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('buddy');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) async => dir.path,
+    );
+    Future<void> work() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+        await settle(tester);
+      }
+    }
+
+    final s = await open(tester, AppSettings.childRole, size: const Size(411, 960), seed: full);
+    await work();
     await tab(tester, '이야기');
     await tester.ensureVisible(find.text('영어 일기').first);
     await tester.tap(find.text('영어 일기').first);
     await settle(tester);
-    final entry = find.text('AI 친구랑 이야기하며 쓰기');
-    expect(entry, findsOneWidget);
-    expect(find.text('이 폰에서 부모님이 먼저 켜 주세요'), findsOneWidget);
-    await tester.tap(entry);
+    expect(find.text('눌러서 엄마 아빠에게 켜 달라고 하자'), findsOneWidget);
+    await tester.tap(find.text('AI 친구랑 이야기하며 쓰기'));
+    await work();
+    expect(find.text('부모 암호 입력'), findsNothing);
+    expect(find.text('엄마 아빠에게 부탁했어!'), findsOneWidget);
+    final lock = (await s.db.select(s.db.heartNotes).get())
+        .singleWhere((n) => n.kind == 'keyask')
+        .message;
+    expect(find.text(KeyBox.code(lock)), findsOneWidget);
+    await shot(tester, 'key_child');
+    await finish(tester);
+
+    for (final has in [false, true]) {
+      if (has) File('${dir.path}/ai_key.txt').writeAsStringSync('sk-ant-test');
+      final p = await open(
+        tester,
+        '아빠',
+        size: const Size(411, 960),
+        seed: (s) => s.askKey('k', lock, by: '아들'),
+      );
+      await work();
+      await tester.tap(find.text('AI 영어 친구를 켜 달래요'));
+      await work();
+      expect(find.text('이 폰에는 인증키가 없어요'), has ? findsNothing : findsOneWidget);
+      if (has) {
+        expect(find.text(KeyBox.code(lock)), findsOneWidget);
+        await shot(tester, 'key_parent');
+        await tester.tap(find.text('숫자가 같아요. 보내기'));
+        await work();
+        expect(find.text('AI 영어 친구를 켜 달래요'), findsNothing);
+        final mail = (await p.db.select(p.db.heartNotes).get()).singleWhere(
+          (n) => n.kind == 'keymail',
+        );
+        expect(KeyBox.sealedFor(mail.message), lock);
+      }
+      await finish(tester);
+    }
+  });
+
+  testWidgets('뽑기권 안내: 지금 무엇을 하면 받는지, 받았으면 언제 또 받는지', (tester) async {
+    final s = await open(
+      tester,
+      AppSettings.childRole,
+      size: const Size(411, 960),
+      seed: (s) async {
+        await s.addSpinStarters(by: '엄마');
+        await full(s);
+      },
+    );
+    await tab(tester, '하트 가게');
+    await tester.tap(find.text('하트 게임'));
     await settle(tester);
-    expect(find.text('부모님이 먼저 켜 주세요'), findsOneWidget);
-    await tester.tap(find.text('닫기'));
+    expect(find.text('아래에서 하나를 끝까지 하면 뽑기권 1장!'), findsOneWidget);
+    expect(find.text('지금 1장!'), findsAtLeastNWidgets(3));
+    await shot(tester, 'guide_open');
+    await tester.tap(find.text('놀이터'));
+    await settle(tester);
+    expect(find.text('새 놀이 4개'), findsOneWidget);
+    await shot(tester, 'guide_where');
+    await tester.tapAt(const Offset(200, 60));
     await settle(tester);
 
-    final container = ProviderScope.containerOf(tester.element(entry));
-    await tester.runAsync(() => container.read(settingsProvider.notifier).setParentPasscode('1234'));
-    await tester.tap(entry);
+    await s.earnTicket('k', 'math.play.nines', by: '아들');
     await settle(tester);
-    expect(find.text('부모 암호 입력'), findsOneWidget);
-    final field = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
-    await tester.enterText(field, '9999');
-    await tester.tap(find.text('확인'));
+    expect(find.text('오늘은 1장 받았어. 퀴즈를 다 풀면 더 받아!'), findsOneWidget);
+    expect(find.text('내일 또'), findsAtLeastNWidgets(2));
+    expect(find.text('지금 1장!'), findsOneWidget);
+    await shot(tester, 'guide_today');
+    await tester.tap(find.text('경제 퀴즈'));
     await settle(tester);
-    expect(find.text('암호가 맞지 않아요.'), findsOneWidget);
-    await tester.enterText(field, '1234');
-    await tester.tap(find.text('확인'));
-    await settle(tester);
-    expect(find.byType(BuddySettingsPage), findsOneWidget);
-    expect(find.text('AI 영어 친구'), findsOneWidget);
-    expect(container.read(settingsProvider).isChild, isTrue);
+    expect(find.text('이번 주 3문제를 다 풀면 뽑기권 1장!'), findsOneWidget);
+    await shot(tester, 'guide_quiz');
     await finish(tester);
   });
 

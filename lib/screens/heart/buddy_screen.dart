@@ -12,48 +12,40 @@ import '../../services/english_buddy.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
-import '../../widgets/parent_passcode_dialog.dart';
 import 'heart_widgets.dart';
+import 'key_share.dart';
 import 'story_screen.dart';
 
-/// 영어 일기 화면의 입구. 꺼져 있으면 같은 폰에서 부모가 켤 수 있게 안내한다.
+/// 영어 일기 화면의 입구. 꺼져 있으면 부모 폰에 켜 달라고 부탁한다.
 class BuddyEntry extends ConsumerWidget {
   const BuddyEntry({super.key, required this.childId});
   final String childId;
 
+  void _start(BuildContext context) => Navigator.of(
+    context,
+  ).pushReplacement(MaterialPageRoute<void>(builder: (_) => BuddyPage(childId: childId)));
+
+  /// 암호는 묻지 않는다. 이 폰에 인증키가 없으면 엄마 아빠 폰에 켜 달라고 부탁한다.
   Future<void> _open(BuildContext context, WidgetRef ref) async {
-    if (ref.read(buddyOnProvider)) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => BuddyPage(childId: childId)),
+    if (ref.read(buddyOnProvider)) return _start(context);
+    if (!ref.read(settingsProvider).isChild) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => BuddySettingsPage(childId: childId)),
       );
       return;
     }
-    final settings = ref.read(settingsProvider);
-    if (settings.isChild && !settings.hasParentPasscode) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('부모님이 먼저 켜 주세요'),
-          content: const Text(
-            '이 폰에서 설정 → 잠금과 사용자로 들어가 부모 모드로 바꾼 다음, '
-            '설정의 AI 영어 친구에서 켜 주세요.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('닫기')),
-          ],
-        ),
-      );
-      return;
-    }
-    if (!await askParentPasscode(context, ref) || !context.mounted) return;
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => BuddySettingsPage(childId: childId)),
+    final ok = await heartTry(
+      context,
+      () => ref.read(keyShareProvider).ask(childId, by: editorName(ref)),
     );
+    if (!ok || !context.mounted) return;
+    await showHeartSheet(context, KeyAskSheet(childId: childId, onStart: () => _start(context)));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final on = ref.watch(buddyOnProvider);
+    final asked = ref.watch(keyAskProvider(childId));
     return LifeCard(
       color: LifeColors.lav,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -71,7 +63,11 @@ class BuddyEntry extends ConsumerWidget {
                   style: lifeText(AppText.titleLg, weight: FontWeight.w900, color: Colors.white),
                 ),
                 Text(
-                  on ? '한국어로 말해도 영어로 바꿔 줘' : '이 폰에서 부모님이 먼저 켜 주세요',
+                  on
+                      ? '한국어로 말해도 영어로 바꿔 줘'
+                      : asked == null
+                      ? '눌러서 엄마 아빠에게 켜 달라고 하자'
+                      : '엄마 아빠를 기다리는 중이야',
                   style: lifeText(AppText.body, weight: FontWeight.w700, color: Colors.white),
                 ),
               ],
@@ -553,7 +549,7 @@ class _ChatBubbleState extends State<ChatBubble> {
 
 // ---------------- 부모 ----------------
 
-/// 설정 > AI 영어 친구. 아이가 쓰는 폰에서 부모 모드로 들어와 켠다.
+/// 설정 > AI 영어 친구. 부모 폰에 인증키를 넣어 두면 아이 폰의 부탁을 받아 건넬 수 있다.
 class BuddySettingsPage extends ConsumerStatefulWidget {
   const BuddySettingsPage({super.key, required this.childId});
   final String childId;
@@ -584,7 +580,7 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
       await ClaudeBuddy.checkKey(_key.text.trim());
       await ref.read(buddyKeyProvider.notifier).save(_key.text);
       _key.clear();
-      if (mounted) heartToast(context, '켰어요. 아이의 영어 일기 화면에 나와요.');
+      if (mounted) heartToast(context, '켰어요. 아이 폰에서도 부탁을 보내면 켤 수 있어요.');
     } on BuddyError catch (e) {
       if (mounted) heartToast(context, e.message);
     }
@@ -602,6 +598,8 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
       title: 'AI 영어 친구',
       child: HeartBody(
         children: [
+          if (ref.watch(waitingKeyAskProvider(widget.childId)) != null)
+            KeyAskCard(childId: widget.childId),
           LifeCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -677,7 +675,8 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
           LifeCard(
             color: LifeColors.warm,
             child: Text(
-              '· 인증키는 이 폰에만 저장돼요. 아이가 쓰는 폰에서 넣어 주세요.\n'
+              '· 인증키는 이 폰에 저장돼요. 아이 폰에서 영어 일기의 AI 친구를 누르면 부탁이 오고, 숫자가 같은지 보고 보내면 아이 폰에서도 켜져요.\n'
+              '· 위에서 정한 횟수와 토큰도 함께 전해져요. 나중에 바꿀 때는 아이 폰의 부모 모드에서 바꿔요.\n'
               '· 아이가 쓴 글이 AI 회사(Anthropic)로 보내져요. 이름은 보내지 않아요.\n'
               '· 쓴 만큼 요금이 나와요. Claude Console에서 한 달 한도를 꼭 정해 두세요.\n'
               '· AI는 틀릴 수 있어요. 아래에서 대화를 가끔 살펴봐 주세요.',

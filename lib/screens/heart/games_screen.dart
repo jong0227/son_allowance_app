@@ -12,6 +12,7 @@ import '../../widgets/life_art.dart';
 import 'duel_stage.dart';
 import 'game_stages.dart';
 import 'heart_widgets.dart';
+import 'ticket_guide.dart';
 import 'marble_stage.dart';
 import 'roulette_screen.dart';
 
@@ -199,7 +200,7 @@ class GamesPage extends ConsumerWidget {
               Expanded(
                 child: Text(
                   left.none
-                      ? '이번 주는 다 했어. 월요일에 다시 열려!'
+                      ? '지금은 다 했어. 뽑기권을 받으면 또 할 수 있어!'
                       : left.free
                       ? '체험이라 몇 번이든 할 수 있어. 어떤 걸로 할까?'
                       : '${left.text}! 어떤 걸로 할까?',
@@ -212,6 +213,7 @@ class GamesPage extends ConsumerWidget {
               ),
             ],
           ),
+          TicketGuideCard(childId),
           if (played.isNotEmpty)
             Text(
               '이번 바퀴 ${played.length} / ${HeartGame.values.length} · 한 번씩 다 하면 모두 다시 열려',
@@ -249,54 +251,7 @@ class GamesPage extends ConsumerWidget {
                 ],
               ),
             ),
-          _Tickets(childId),
           _Prizes(slots),
-        ],
-      ),
-    );
-  }
-}
-
-/// 뽑기권이 무엇이고 어디서 받는지
-class _Tickets extends ConsumerWidget {
-  const _Tickets(this.childId);
-  final String childId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final t = ref.watch(ticketsProvider(childId));
-    return LifeCard(
-      color: LifeColors.warm,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const PixelIcon('ticket', size: PixelSize.md),
-              const SizedBox(width: AppGap.cozy),
-              Expanded(
-                child: Text(
-                  '뽑기권 ${t.left}장',
-                  style: lifeText(AppText.titleLg, weight: FontWeight.w800),
-                ),
-              ),
-              Text(
-                '이번 주 ${t.week} / ${HeartRules.ticketsPerWeek}',
-                style: lifeText(AppText.body, color: LifeColors.sub),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppGap.sm),
-          Text(
-            '새로운 걸 끝까지 알아보면 하루에 한 장 받아.\n'
-            '· 놀이터 하나를 장면마다 만져 보기\n'
-            '· 수학·과학 지도에서 심화 문제 풀기\n'
-            '· 경제왕 이번 주 퀴즈 다 풀기\n'
-            '· Brilliant 하기\n'
-            '엄마 아빠가 준 특별 뽑기권은 따로 세.\n'
-            '안 쓴 뽑기권은 다음 주에도 남아 있어.',
-            style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
-          ),
         ],
       ),
     );
@@ -507,7 +462,7 @@ class _GamePageState extends ConsumerState<GamePage> {
           ),
           Text(
             left.none
-                ? '이번 주 게임을 다 했어'
+                ? '뽑기권을 받으면 또 할 수 있어'
                 : left.free
                 ? '체험이라 몇 번이든 할 수 있어'
                 : '${left.text} 남았어',
