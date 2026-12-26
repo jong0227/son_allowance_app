@@ -17,7 +17,7 @@ String skinSummary(SkinInfo s) => [
   if (s.tierCount > 0) '저축 등급 ${s.tierCount}개',
 ].join(' · ');
 
-/// 아이 폰에서는 부모 암호가 맞아야 스킨을 바꾸거나 보낼 수 있다.
+/// 아이 폰에서 스킨을 보내거나 지울 때는 부모 암호가 맞아야 한다. 적용하고 바꾸는 것은 그냥 된다.
 Future<bool> _parentOk(BuildContext context, WidgetRef ref) async {
   final settings = ref.read(settingsProvider);
   if (!settings.isChild || settings.hasParentPasscode) return askParentPasscode(context, ref);
@@ -62,7 +62,6 @@ class _SkinPageState extends ConsumerState<SkinPage> {
 
   /// 남겨 둔 스킨으로 바꾼다. null이면 기본 그림.
   Future<void> _use(ActiveSkin? skin) async {
-    if (!await _parentOk(context, ref)) return;
     final skins = ref.read(skinProvider.notifier);
     await (skin == null ? skins.clear() : skins.use(skin));
     if (mounted) {
@@ -196,7 +195,6 @@ class _SkinPreviewPageState extends ConsumerState<SkinPreviewPage> {
   Future<void> _apply() async {
     setState(() => _busy = true);
     try {
-      if (!await _parentOk(context, ref)) return;
       await ref.read(skinProvider.notifier).apply(widget.skin);
       if (!mounted) return;
       heartToast(context, '새 그림으로 바꿨어요!');

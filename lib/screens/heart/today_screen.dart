@@ -7,6 +7,7 @@ import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
+import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
@@ -250,6 +251,21 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final granted = _isChild ? ref.watch(grantedWishesProvider(_id)).firstOrNull : null;
     if (granted != null) return GrantedWishCard(granted);
     if (_isChild) {
+      final opened = ref.watch(openedCardsProvider);
+      final tickets = ref
+          .watch(giftTicketsProvider(_id))
+          .where((t) => !opened.contains(HeartService.giftBundle(t)))
+          .toList();
+      if (tickets.isNotEmpty) {
+        final t = tickets.first, bundle = HeartService.giftBundle(t);
+        final n = tickets.where((x) => HeartService.giftBundle(x) == bundle).length;
+        final words = HeartService.giftWords(t);
+        return CheerCard(
+          small: '${t.author}가 특별 뽑기권 $n장을 줬어!',
+          big: words.isEmpty ? '하트 게임에서 쓸 수 있어' : words,
+          mark: bundle,
+        );
+      }
       final gift = ref.watch(
         weekendGiftProvider((childId: _id, monday: mondayOf(ref.watch(todayProvider)))),
       );

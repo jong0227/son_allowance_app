@@ -362,6 +362,37 @@ final commentsProvider = Provider.family<Map<String, List<StoryComment>>, String
   return out;
 });
 
+/// 물어본 것들. 새것부터.
+final asksProvider = Provider.family<List<Ask>, ({String childId, AskKind kind})>(
+  (ref, k) => [
+    for (final n in ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const <HeartNote>[])
+      if (n.kind == k.kind.kind) ?Ask.decode(n.id, n.author, n.date, n.message),
+  ],
+);
+
+/// 부모의 답을 기다리는 소원
+final waitingAsksProvider = Provider.family<List<Ask>, String>(
+  (ref, childId) => ref
+      .watch(asksProvider((childId: childId, kind: AskKind.wish)))
+      .where((a) => a.status == AskStatus.wait)
+      .toList(),
+);
+
+/// 아이가 이 폰에서 아직 안 본 답
+final newAnswersProvider = Provider.family<List<Ask>, String>((ref, childId) {
+  final opened = ref.watch(openedCardsProvider);
+  return ref
+      .watch(asksProvider((childId: childId, kind: AskKind.wish)))
+      .where((a) => a.status != AskStatus.wait && !opened.contains(a.mark))
+      .toList();
+});
+
+/// 앱에 바라는 점. 아이가 둘이어도 한곳에 모은다.
+final ideasProvider = Provider<List<Ask>>((ref) => [
+      for (final c in ref.watch(childrenListProvider).valueOrNull ?? const <Child>[])
+        ...ref.watch(asksProvider((childId: c.id, kind: AskKind.idea))),
+    ]..sort((a, b) => b.date.compareTo(a.date)));
+
 /// 이야기나 댓글 id → 하트를 누른 사람들
 final likesProvider = Provider.family<Map<String, Set<String>>, String>((ref, childId) {
   final out = <String, Set<String>>{};
@@ -734,9 +765,18 @@ final ticketsProvider = Provider.family<({int left, int week}), String>((ref, ch
   return (
     left: HeartService.unusedTickets(all, ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
         .length,
-    week: all.where((n) => !n.date.isBefore(monday)).length,
+    week: all.where((n) => !HeartService.isGiftTicket(n) && !n.date.isBefore(monday)).length,
   );
 });
+
+/// 부모가 준 특별 뽑기권 가운데 아직 안 쓴 것
+final giftTicketsProvider = Provider.family<List<HeartNote>, String>(
+  (ref, childId) => HeartService.unusedTickets(
+    (ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+        .where((n) => n.kind == 'ticket' && HeartService.isGiftTicket(n)),
+    ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [],
+  ),
+);
 
 /// 아직 안 쓴 할인권. 할인 하트는 priceAtOrder.
 final couponsProvider = Provider.family<List<WishOrder>, String>((ref, childId) =>

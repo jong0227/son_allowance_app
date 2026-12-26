@@ -66,6 +66,32 @@ final buddyMakerProvider = Provider<BuddyMaker>((ref) {
       : ClaudeBuddy(key, level: level, opening: opening, learned: learned, onUse: use);
 });
 
+typedef PitchMaker =
+    Buddy Function({required String about, required String opening, required String draft});
+
+/// 가족회의 발표를 도와주는 AI. 영어 친구와 같은 인증키·횟수·토큰을 쓴다.
+final pitchMakerProvider = Provider<PitchMaker>((ref) {
+  final key = ref.watch(practiceProvider) != null
+      ? null
+      : ref.watch(buddyKeyProvider).valueOrNull;
+  void use(int tokens, {bool turn = true}) =>
+      ref.read(buddyUseProvider.notifier).add(tokens, turn: turn);
+  return ({required about, required opening, required draft}) => key == null
+      ? SampleBuddy.pitch(onUse: use)
+      : ClaudeBuddy.pitch(key, about: about, opening: opening, draft: draft, onUse: use);
+});
+
+/// AI에게 보내기 전에 아이 이름을 가린다. 성을 뗀 이름도 함께.
+String hideNames(String text, Iterable<String> names) {
+  for (final n in names) {
+    final name = n.trim();
+    if (name.length < 2) continue;
+    text = text.replaceAll(name, '○○');
+    if (RegExp(r'^[가-힣]{3}$').hasMatch(name)) text = text.replaceAll(name.substring(1), '○○');
+  }
+  return text;
+}
+
 /// 부모가 고르는 하루 횟수와 한 달 토큰. 100만 토큰이 약 2달러다(들어가는 토큰 기준, [buddyTokens]).
 const buddyDailyChoices = [5, 10, 15, 20];
 const buddyMonthlyChoices = [500000, 1000000, 1500000, 2500000];

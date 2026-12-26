@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.4.1+73** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.5.0+74** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
@@ -32,15 +32,17 @@
     순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것. 모은 스티커는 눌러서 갤러리에 저장한다(`Gallery.kt`, 체험에서는 막음).
     맨 아래 '저축 등급' 판은 용돈 모드 등급(Tiers 'savings')이다. 역대 최고 저축 점수(`TierScoreBreakdown.peakScore`)로 열려
     돈을 써도 사라지지 않는다. 주간 저축률 등급은 월요일마다 100%로 시작해 스티커로 쓰지 않는다.
-  - **하트 게임 5가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
+  - **하트 게임 6가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
     모두 `HeartService.spin` 하나를 쓴다. 결과를 **먼저 저장**하고 화면은 그 결과에서 끝난다. 선물·확률·횟수를 게임마다 다르게 하지 말 것.
     구슬은 `marble_race.dart`가 Forge2D(순수 다트인 **0.14 고정**, 0.15부터 C 컴파일 필요)로 승자를 정하고, 뽑힌 선물을 이긴 구슬에 넣는다.
     lazygyu/roulette(MIT)의 카메라·슬로모션 생각을 참고했고 코드·지도는 새로 만들었다. '마블 룰렛'은 상표라 이름으로 쓰지 않는다.
+    대결(`services/duel.dart`, `duel_stage.dart`, `data/duel_cast.dart`)은 모두 자동으로 싸우고, 뽑힌 선물을 마지막에 남은 선수에게 준다. 무기 세기(`DuelWeapon.power`)를 바꾸면 `duel_test`가 이기는 비율을 본다.
+    스킨을 쓰면 스킨 친구가 선수로 나오고, 스티커 선수 그림은 `assets/heart/duel/`이다. 다른 회사 게임의 이름이나 그림은 쓰지 않는다.
     **하트 없이** 한다. 게임으로 하트가 생기지는 않고 할인권(3·5개)이 나와 가게에서 쓴다. 부모가 선물을 빼면 그 횟수를 돌려준다.
     나온 선물과 할인권은 **쿠폰함**(`coupon_box.dart`)에 모인다. 상태는 `requested`(상자에 있음) → 아이가 부탁하면 `asked` → `done`.
     부모 화면 맨 위에는 `asked`만 올라온다. 새 쿠폰 수는 아이 폰의 `openedCardsProvider`(`box_{id}`)로 센다.
     **뽑기권**: 놀이터 완주(장면마다 만져야 함)·지도 심화 문제·이번 주 퀴즈 3문제·Brilliant 체크로 받는다(`earnTicket`, `HeartNotes` kind `'ticket'`).
-    하루 1장(퀴즈는 따로)·일주일 3장(`HeartRules.ticketsPerWeek`), 같은 놀이로는 한 번만, 안 쓰면 남는다. 무료 2번을 먼저 쓴다. 쓴 줄은 `spint_{뽑기권 id}~`.
+    하루 1장(퀴즈는 따로)·일주일 3장(`HeartRules.ticketsPerWeek`), 같은 놀이로는 한 번만, 안 쓰면 남는다. 부모가 준 특별 뽑기권(`giveTickets`, message가 `gift.`로 시작)은 한도에 넣지 않는다. 무료 2번을 먼저 쓴다. 쓴 줄은 `spint_{뽑기권 id}~`.
     **돌아가며 하기**: 한 게임은 모든 게임을 한 번씩 할 때까지 잠긴다(`playedGames`, `HeartNotes` kind `'game'`, id `hg_{뽑기 줄 id}`). 체험에서는 잠기지 않는다.
     부모가 켜야 나온다. 꽝 없음·같은 확률·무료는 일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
@@ -54,6 +56,10 @@
     AI가 말마다 `topic`(diary/off/worry)을 고르고, diary가 아니면 **앱이 AI의 말을 버리고 정해 둔 말만** 보여 준다(`buddyOffLine`·`buddyWorryLine`).
     한도는 부모가 정하고(하루 횟수·한 달 토큰, `BuddyUse`), 아이는 그 안에서 오늘 횟수를 정한다. 이 폰의 SharedPreferences에만 센다.
     토큰은 응답의 usage로 세며 나온 토큰은 5배로 친다. 계정에 남은 요금은 인증키로 볼 수 없다.
+  - **AI 발표 도우미**(`pitch_talk.dart`, `ClaudeBuddy.pitch`): 가족회의 준비에서 AI와 이야기하며 할 말을 찾는다. 영어 친구와 같은 인증키·횟수·토큰을 쓰고,
+    AI가 켜진 폰에만 단추가 나온다. 할 말은 아이가 들려준 것으로만 만들고, 보내기 전에 아이 이름을 가린다(`hideNames`). 대화는 `'chat'`으로 남는다.
+  - **소원 물어보기·앱에 바라는 점**(`ask_screen.dart`, `Ask`): `HeartNotes` kind `'ask'`·`'idea'`, id `hq_{uuid}`. 소원은 부모가 하트 수를 정해 가게에 넣거나 말로 답한다.
+    바라는 점은 설정에서 누구나 적고, 부모가 체크하고 한꺼번에 복사한다.
   - **하트 친구들**(`data/friends.dart`, `widgets/life_art.dart`): `Fox`의 기본은 여우이고, 켜 둔 동물 친구(`assets/heart/friends/*.svg`)가 40% 확률로 나온다.
     영어 일기에는 동물 친구가 끼어들지 않는다. 부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다.
     enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것. 용돈 마스코트(`widgets/money_mascot.dart`)는 블록 탐험가 SVG 10장(`assets/mascot/`).
@@ -62,7 +68,7 @@
   - **스킨**(`services/skin_package.dart`, `providers/skin_provider.dart`, `screens/skin_screen.dart`): 주인이 넣고 싶은 그림은 앱이 아니라 스킨 zip으로 각 폰에 넣는다.
     zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀌고, 없는 등급은 이모지다.
     적용했던 스킨은 `skins/` 아래 폴더로 모두 남아 다시 고를 수 있다(이름이 같으면 새 것으로 바꾼다).
-    이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰은 부모 암호가 있어야 바꾸거나 보낼 수 있다.
+    이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰에서도 적용·바꾸기는 암호 없이 되고, 보내기·지우기만 부모 암호를 묻는다.
     카톡 등에서 zip을 열면 `SkinOpenActivity.kt`가 캐시에 복사하고 앱을 부르며, `SkinInbox`가 미리보기를 연다.
     ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).
   - **기다리는 날**(`data/dday.dart`, `dday_screen.dart`): 디데이. `HeartNotes` kind `'dday'`, id `hy_{아이}_{key}`. 크리스마스·어린이날·새해·어버이날·핼러윈은 코드에 있고

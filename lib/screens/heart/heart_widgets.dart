@@ -649,8 +649,11 @@ class HeartFormPage extends StatelessWidget {
 
 /// 하트 모드 바탕의 안쪽 화면(도감, 이야기 책, 추천 소원)
 class HeartSubPage extends StatelessWidget {
-  const HeartSubPage({super.key, required this.title, required this.child});
+  const HeartSubPage({super.key, required this.title, required this.child, this.titleView});
   final String title;
+
+  /// 제목 글씨 대신 보여 줄 것
+  final Widget? titleView;
   final Widget child;
 
   @override
@@ -661,7 +664,7 @@ class HeartSubPage extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Colors.transparent,
         appBar: AppBar(
-          title: Text(title),
+          title: titleView ?? Text(title),
           backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           systemOverlayStyle: SystemUiOverlayStyle.dark,

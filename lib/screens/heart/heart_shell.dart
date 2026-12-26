@@ -105,8 +105,15 @@ class _HeartShellState extends ConsumerState<HeartShell> {
     final id = widget.child.id;
     final talks = ref.watch(newCommentsProvider(id)).values.fold(0, (a, n) => a + n);
     final badges = isChild
-        ? {heartStoryTab: talks, 3: ref.watch(newCouponsProvider(id)).length}
-        : {0: talks + ref.watch(waitingWishesProvider(id)).length};
+        ? {heartStoryTab: talks, 
+            3: ref.watch(newCouponsProvider(id)).length +
+                ref.watch(newAnswersProvider(id)).length,
+          }
+        : {
+            0: talks +
+                ref.watch(waitingWishesProvider(id)).length +
+                ref.watch(waitingAsksProvider(id)).length,
+          };
     final index = ref.watch(heartTabIndexProvider).clamp(0, tabs.length - 1);
     final child = widget.child;
     void settings() =>

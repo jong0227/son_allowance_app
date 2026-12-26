@@ -77,6 +77,39 @@ void main() {
     expect(await left(), hasLength(4)); // 안 쓴 것은 다음 주에도 남는다
   });
 
+  test('직접 한 판은 이긴 친구의 선물로 바뀌고, 쓴 횟수는 그대로다', () async {
+    await s.addSpinStarters(by: '엄마');
+    String? id;
+    await s.spin('k', by: '아들', random: _Always(), now: day(0), saved: (v) => id = v);
+    Future<WishOrder> row() async => (await db.select(db.wishOrders).get()).single;
+    await s.changeSpin(id!, const SpinSlot('간식', 'wish_gift'), by: '아들');
+    expect(((await row()).titleAtOrder, (await row()).status), ('간식', 'requested'));
+    await s.changeSpin(id!, const SpinSlot('할인권', 'ticket', 5), by: '아들');
+    final o = await row();
+    expect((o.wishId, o.priceAtOrder, o.status), (HeartService.spinCoupon, 5, 'coupon'));
+    await spin(0);
+    await expectLater(spin(0), refused);
+  });
+
+  test('특별 뽑기권: 한도와 따로 세고, 다른 뽑기권처럼 한 번씩 쓴다', () async {
+    await expectLater(s.giveTickets('k', 1, by: '아빠', now: day(0)), refused, reason: '게임이 꺼져 있다');
+    await s.addSpinStarters(by: '엄마');
+    await s.giveTickets('k', 3, words: '동생을 도와줘서 고마워', by: '아빠', now: day(0));
+    await s.giveTickets('k', 1, by: '엄마', now: day(0));
+    expect(await left(), hasLength(4));
+    expect({for (final t in await left()) HeartService.giftBundle(t)}, hasLength(2));
+    expect(HeartService.giftWords((await left()).firstWhere((t) => t.author == '아빠')), '동생을 도와줘서 고마워');
+    for (final (i, what) in ['a', 'b', 'c'].indexed) {
+      expect(await earn(what, i), TicketGain.got, reason: '스스로 받는 3장은 그대로');
+    }
+    expect(await earn('d', 3), TicketGain.weekFull);
+    for (var i = 0; i < 2 + 7; i++) {
+      await spin(4);
+    }
+    expect(await left(), isEmpty);
+    await expectLater(spin(4), refused);
+  });
+
   test('무료 횟수를 먼저 쓰고 뽑기권을 쓴다. 미룬 선물은 뽑기권을 돌려준다', () async {
     await s.addSpinStarters(by: '엄마');
     await earn('a', 0);

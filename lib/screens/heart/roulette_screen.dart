@@ -9,6 +9,7 @@ import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'game_stages.dart';
+import 'games_screen.dart' show HeartGame;
 import 'heart_widgets.dart';
 import '../../practice.dart';
 
@@ -173,7 +174,143 @@ class GameManageCard extends ConsumerWidget {
   }
 }
 
-/// 게임 선물 정하기(다섯 게임이 같은 선물을 쓴다)
+/// 특별 뽑기권 주기. 게임을 켠 가족에게만 나온다.
+class GiveTicketCard extends ConsumerWidget {
+  const GiveTicketCard({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final gifts = ref.watch(spinGiftsProvider).valueOrNull ?? const <Wish>[];
+    if (gifts.length < HeartRules.spinMinGifts) return const SizedBox.shrink();
+    final left = ref.watch(ticketsProvider(childId)).left;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppGap.md),
+      child: LifeCard(
+        onTap: () => showHeartSheet(context, _GiveTicket(childId)),
+        child: Row(
+          children: [
+            const PixelIcon('ticket', size: PixelSize.md),
+            const SizedBox(width: AppGap.cozy),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('특별 뽑기권 주기', style: lifeText(AppText.title, weight: FontWeight.w800)),
+                  Text(
+                    left == 0 ? '하트 게임을 한 번 더 할 수 있어요' : '아이가 아직 안 쓴 뽑기권 $left장',
+                    style: lifeText(AppText.label, color: LifeColors.sub),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, size: 18, color: LifeColors.sub),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _GiveTicket extends ConsumerStatefulWidget {
+  const _GiveTicket(this.childId);
+  final String childId;
+
+  @override
+  ConsumerState<_GiveTicket> createState() => _GiveTicketState();
+}
+
+class _GiveTicketState extends ConsumerState<_GiveTicket> {
+  final _words = TextEditingController();
+  int _count = 1;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _give() async {
+    setState(() => _busy = true);
+    final ok = await heartTry(
+      context,
+      () => ref
+          .read(heartServiceProvider)
+          .giveTickets(widget.childId, _count, words: _words.text, by: editorName(ref)),
+    );
+    if (!mounted) return;
+    if (!ok) return setState(() => _busy = false);
+    heartToast(context, '특별 뽑기권 $_count장을 줬어요.');
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final unused = ref.watch(giftTicketsProvider(widget.childId));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('특별 뽑기권 주기', style: lifeText(AppText.heading, weight: FontWeight.w900)),
+        const SizedBox(height: AppGap.xs),
+        Text(
+          '아이가 스스로 받는 뽑기권(일주일 ${HeartRules.ticketsPerWeek}장)과 따로 세요.',
+          style: lifeText(AppText.body, color: LifeColors.sub),
+        ),
+        const SizedBox(height: AppGap.md),
+        Wrap(
+          spacing: AppGap.sm,
+          children: [
+            for (var n = 1; n <= 3; n++)
+              ChoiceChip(
+                label: Text('$n장'),
+                selected: n == _count,
+                onSelected: (_) => setState(() => _count = n),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppGap.sm),
+        TextField(
+          key: const Key('ticketWords'),
+          controller: _words,
+          maxLength: 40,
+          style: lifeText(AppText.title),
+          decoration: const InputDecoration(
+            hintText: '같이 보낼 말 (안 써도 돼요)',
+            counterText: '',
+          ),
+        ),
+        const SizedBox(height: AppGap.md),
+        PillButton('주기', onPressed: _busy ? null : _give),
+        if (unused.isNotEmpty) ...[
+          const SizedBox(height: AppGap.lg),
+          SectionTitle('아직 안 쓴 특별 뽑기권 ${unused.length}장'),
+          for (final t in unused)
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    [
+                      '${t.date.month}월 ${t.date.day}일 ${t.author}',
+                      if (HeartService.giftWords(t).isNotEmpty) HeartService.giftWords(t),
+                    ].join(' · '),
+                    style: lifeText(AppText.bodyLg),
+                  ),
+                ),
+                IconButton(
+                  tooltip: '거두기',
+                  onPressed: () => ref.read(heartServiceProvider).deleteNote(t.id),
+                  icon: const Icon(Icons.close, size: 18),
+                ),
+              ],
+            ),
+        ],
+      ],
+    );
+  }
+}
+
+/// 게임 선물 정하기(모든 게임이 같은 선물을 쓴다)
 class GameManagePage extends ConsumerStatefulWidget {
   const GameManagePage({super.key});
 
@@ -225,10 +362,13 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
               LifeCard(
                 color: LifeColors.warm,
                 child: Text(
-                  '하트 없이 일주일에 ${HeartRules.spinsPerWeek}번까지 해요. '
-                  '구슬·사다리·낚시·상자·룰렛 가운데 골라요. 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 선물이 나오면 소원처럼 ‘칭찬하기’ 화면에 와요.\n\n'
-                  '놀이터·지도 심화 문제·경제왕 퀴즈·Brilliant를 끝내면 뽑기권을 받아 더 할 수 있어요. '
-                  '하루 1장, 일주일 ${HeartRules.ticketsPerWeek}장까지이고 같은 놀이로는 한 번만 받아요.',
+                  '· 하트 없이 일주일에 ${HeartRules.spinsPerWeek}번 무료예요. 월요일에 새로 채워지고, 남은 무료 횟수는 넘어가지 않아요.\n'
+                  '· 더 하려면 뽑기권을 써요. 무료 횟수를 먼저 쓰고, 뽑기권은 안 쓰면 계속 남아요.\n'
+                  '· 뽑기권은 놀이터·지도 심화 문제·경제왕 퀴즈·Brilliant를 끝내면 받아요. '
+                  '하루 1장(퀴즈는 따로), 일주일 ${HeartRules.ticketsPerWeek}장까지이고 같은 놀이로는 한 번만 받아요.\n'
+                  '· 특별 뽑기권은 엄마 아빠가 주고 싶을 때 줘요. 위의 한도에 넣지 않아요.\n'
+                  '· 게임 ${HeartGame.values.length}가지를 한 번씩 다 해야 같은 게임이 다시 열려요.\n'
+                  '· 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 나온 선물은 아이 쿠폰함에 모여요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),
               ),

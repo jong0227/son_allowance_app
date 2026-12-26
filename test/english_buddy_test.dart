@@ -66,6 +66,37 @@ void main() {
     }
   });
 
+  test('발표 도우미: 고른 자랑과 쓴 말만 보내고, 딴 이야기면 할 말을 지킨다', () async {
+    final sent = <Map<String, dynamic>>[];
+    var topic = 'diary';
+    final b = ClaudeBuddy.pitch(
+      'test-key',
+      about: '- 방 정리하기 3번',
+      opening: '들려줘!',
+      draft: '혼자 했어요.',
+      client: MockClient((r) async {
+        sent.add(jsonDecode(r.body) as Map<String, dynamic>);
+        return _json(_answer('어땠어?', topic: topic));
+      }),
+    );
+    topic = 'off';
+    final off = await b.send('게임 알려 줘');
+    expect((off.say, off.diary), (pitchOffLine, '혼자 했어요.'));
+    topic = 'worry';
+    expect((await b.send('무서워')).say, buddyWorryLine);
+    topic = 'diary';
+    expect((await b.send('책부터 치웠어')).say, '어땠어?');
+    expect(sent.first['system'], allOf(contains('방 정리하기 3번'), contains('혼자 했어요.')));
+    expect(sent.first['model'], buddyModel);
+    for (final k in ['temperature', 'top_p', 'thinking', 'tool_choice']) {
+      expect(sent.first.containsKey(k), isFalse);
+    }
+  });
+
+  test('AI에게 보내기 전에 이름을 가린다', () {
+    expect(hideNames('홍길동이 길동이랑 놀았어', ['홍길동', '']), '○○이 ○○이랑 놀았어');
+  });
+
   test('실패하면 기록에서 빠져 같은 말을 다시 보낼 수 있다', () async {
     var n = 0;
     late List<dynamic> last;

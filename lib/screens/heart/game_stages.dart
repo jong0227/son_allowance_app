@@ -23,6 +23,9 @@ abstract class GameStageState<T extends GameStage> extends State<T> with TickerP
   /// 칸 [index]가 나오도록 보여 준다. 다 보여 주면 true, 도중에 나가면 false.
   Future<bool> play(int index);
 
+  /// 판에서 정해진 칸. 처음에 뽑은 칸을 그대로 쓰면 null
+  int? get won => null;
+
   bool get calm => MediaQuery.disableAnimationsOf(context);
 
   Future<bool> run(AnimationController c, Duration time) async {

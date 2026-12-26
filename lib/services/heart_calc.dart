@@ -35,6 +35,20 @@ class HeartRules {
   static const graduationAskAfter = Duration(days: 56);
 }
 
+/// 영어 일기를 토요일부터 금요일까지 하루도 빠짐없이 쓴 가장 최근 주의 토요일.
+/// 그 금요일 저녁 6시부터 쳐 준다. 없으면 null.
+DateTime? fullDiaryWeek(Iterable<DateTime> diaries, DateTime now) {
+  final days = {for (final d in diaries) DateTime(d.year, d.month, d.day)};
+  final weeks = [
+    for (final d in days)
+      if (d.weekday == DateTime.saturday &&
+          !now.isBefore(DateTime(d.year, d.month, d.day + 6, 18)) &&
+          [for (var i = 1; i < 7; i++) DateTime(d.year, d.month, d.day + i)].every(days.contains))
+        d,
+  ]..sort();
+  return weeks.lastOrNull;
+}
+
 /// 여섯 가지 힘. 마음 셋([byStory])은 할 일이 없으면 이야기·칭찬 개수를 보여 주고,
 /// 부모가 넣은 할 일은 체크한 뒤 어땠는지 묻는다. 안 했다고 비율을 깎지 않는다
 /// (마음이 숙제가 되지 않게. PLAN 1-1장).
@@ -222,6 +236,78 @@ class StoryComment {
           storyId: j['to'] as String,
           replyTo: j['re'] as String?,
           text: j['text'] as String);
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+enum AskKind {
+  wish('ask'),
+  idea('idea');
+
+  const AskKind(this.kind);
+
+  /// HeartNotes의 kind. 저장값이라 바꾸지 말 것.
+  final String kind;
+}
+
+/// 기다리는 중 | 들어줬거나 다 됐음 | 지금은 말로 답함. 이름이 저장값이라 바꾸지 말 것.
+enum AskStatus { wait, yes, later }
+
+/// 물어본 것 하나: 원하는 소원, 앱에 바라는 점
+class Ask {
+  const Ask(
+      {required this.id,
+      required this.author,
+      required this.date,
+      required this.text,
+      this.why = '',
+      this.area = '',
+      this.status = AskStatus.wait,
+      this.reply = '',
+      this.answeredBy = ''});
+  final String id, author, text, why, area, reply, answeredBy;
+  final DateTime date;
+  final AskStatus status;
+
+  /// 이 폰에서 이 답을 봤는지 기억하는 이름
+  String get mark => '${id}_${status.name}';
+
+  String encode() => jsonEncode({
+        'text': text,
+        if (why.isNotEmpty) 'why': why,
+        if (area.isNotEmpty) 'area': area,
+        if (status != AskStatus.wait) 'st': status.name,
+        if (reply.isNotEmpty) 're': reply,
+        if (answeredBy.isNotEmpty) 'by': answeredBy,
+      });
+
+  Ask answered(AskStatus status, {String reply = '', required String by}) => Ask(
+      id: id,
+      author: author,
+      date: date,
+      text: text,
+      why: why,
+      area: area,
+      status: status,
+      reply: reply,
+      answeredBy: by);
+
+  static Ask? decode(String id, String author, DateTime date, String raw) {
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      String s(String k) => j[k] as String? ?? '';
+      return Ask(
+          id: id,
+          author: author,
+          date: date,
+          text: j['text'] as String,
+          why: s('why'),
+          area: s('area'),
+          status: AskStatus.values.asNameMap()[j['st']] ?? AskStatus.wait,
+          reply: s('re'),
+          answeredBy: s('by'));
     } catch (_) {
       return null;
     }

@@ -8,6 +8,7 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'ask_screen.dart';
 import 'coupon_box.dart';
 import 'games_screen.dart';
 import 'heart_widgets.dart';
@@ -58,6 +59,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           0 => [
             if (ref.watch(couponBoxProvider(_id)).isNotEmpty) CouponBoxCard(childId: _id),
             GamesCard(childId: _id),
+            if (_isChild) WishAskEntry(childId: _id),
             ..._wishes(wishes, balance),
           ],
           1 => _waiting(waiting),
@@ -69,7 +71,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
 
   List<Widget> _wishes(List<Wish> wishes, int balance) {
     if (wishes.isEmpty) {
-      return const [FoxNote(FoxFace.sleepy, '아직 소원이 없어요', body: '엄마 아빠에게 넣고 싶은 소원을 말해 봐!')];
+      return const [FoxNote(FoxFace.sleepy, '아직 소원이 없어요', body: '위의 ‘원하는 소원 물어보기’로 말해 봐!')];
     }
     final goalId = ref.watch(wishGoalProvider(_id));
     final goal = wishes.where((w) => w.id == goalId).firstOrNull;
@@ -515,6 +517,10 @@ class WishManage extends ConsumerWidget {
             ),
           ],
         ),
+        for (final a in ref.watch(waitingAsksProvider(child.id))) ...[
+          const SizedBox(height: AppGap.md),
+          WishAskCard(a),
+        ],
         const SizedBox(height: AppGap.md),
         LifeCard(
           onTap: () => showHeartSheet(context, _ParentHistory(childId: child.id)),
@@ -535,6 +541,7 @@ class WishManage extends ConsumerWidget {
         ),
         const SizedBox(height: AppGap.md),
         const GameManageCard(),
+        GiveTicketCard(childId: child.id),
         const SizedBox(height: AppGap.md),
         if (wishes.isEmpty)
           FoxNote(
@@ -653,15 +660,18 @@ class WishIdeasPage extends ConsumerWidget {
 
 /// 소원 추가·수정
 class WishPage extends ConsumerStatefulWidget {
-  const WishPage({super.key, this.editing});
+  const WishPage({super.key, this.editing, this.title});
   final Wish? editing;
+
+  /// 아이가 물어본 소원을 넣을 때 미리 적어 둘 이름
+  final String? title;
 
   @override
   ConsumerState<WishPage> createState() => _WishPageState();
 }
 
 class _WishPageState extends ConsumerState<WishPage> {
-  late final _title = TextEditingController(text: widget.editing?.title);
+  late final _title = TextEditingController(text: widget.editing?.title ?? widget.title);
   late int _price = widget.editing?.price ?? 50;
   late String _icon = wishIcon(widget.editing?.icon ?? '');
   bool _busy = false;
@@ -694,7 +704,7 @@ class _WishPageState extends ConsumerState<WishPage> {
     );
     if (!mounted) return;
     if (!ok) return setState(() => _busy = false);
-    Navigator.of(context).pop();
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _delete() async {

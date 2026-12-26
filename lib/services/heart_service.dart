@@ -607,6 +607,31 @@ class HeartService {
         return id;
       });
 
+  /// 원하는 소원이나 앱에 바라는 점을 적는다. 하트와는 상관없다.
+  Future<String> saveAsk(String childId, AskKind kind, String text,
+      {String why = '', String area = '', required String by, DateTime? now}) async {
+    if (text.trim().isEmpty) throw HeartRefused('한 줄이라도 적어 주세요.');
+    final at = now ?? DateTime.now();
+    final id = 'hq_${const Uuid().v4()}';
+    final ask = Ask(
+        id: id, author: by, date: at, text: text.trim(), why: why.trim(), area: area);
+    await _putNote(id, childId, kind.kind, ask.encode(), at, by, at);
+    return id;
+  }
+
+  /// 물어본 것에 답한다. 쓴 사람과 날짜는 그대로 둔다.
+  Future<void> answerAsk(String id, AskStatus status,
+          {String reply = '', required String by, DateTime? now}) =>
+      db.transaction(() async {
+        final n = await (db.select(db.heartNotes)
+              ..where((t) => t.id.equals(id) & t.deletedAt.isNull()))
+            .getSingleOrNull();
+        final ask = n == null ? null : Ask.decode(n.id, n.author, n.date, n.message);
+        if (n == null || ask == null) return; // 그사이 아이가 지웠다
+        await _putNote(id, n.childId, n.kind,
+            ask.answered(status, reply: reply.trim(), by: by).encode(), n.date, n.author, now);
+      });
+
   static String likeId(String targetId, String who) => 'hk_${targetId}_$who';
 
   /// 이야기나 댓글에 누르는 하트. 모으는 하트와는 상관없다. 한 사람에 하나, 다시 누르면 꺼진다.
@@ -983,11 +1008,14 @@ class HeartService {
         final id = ticketId(childId, what);
         if (all.any((t) => t.id == id)) return null;
         final monday = mondayOf(at);
-        if (all.where((t) => !t.date.isBefore(monday)).length >= HeartRules.ticketsPerWeek) {
+        if (all.where((t) => !isGiftTicket(t) && !t.date.isBefore(monday)).length >= HeartRules.ticketsPerWeek) {
           return TicketGain.weekFull;
         }
         if (daily &&
-            all.any((t) => dayOf(t.date) == dayOf(at) && !t.message.startsWith('quiz.'))) {
+            all.any((t) =>
+                dayOf(t.date) == dayOf(at) &&
+                !isGiftTicket(t) &&
+                !t.message.startsWith('quiz.'))) {
           return TicketGain.dayFull;
         }
         await _putNote(id, childId, 'ticket', what, dayOf(at), by, at);
@@ -1005,6 +1033,30 @@ class HeartService {
     if (solved.length < perWeek) return null;
     return earnTicket(childId, 'quiz.${ymd(monday)}', by: by, daily: false, now: now);
   }
+
+  /// 부모가 준 특별 뽑기권인가. 하루·일주일 한도에 넣지 않는다.
+  static bool isGiftTicket(HeartNote t) => t.message.startsWith('gift.');
+
+  /// 특별 뽑기권에 부모가 적은 말
+  static String giftWords(HeartNote t) => t.message.substring('gift.'.length);
+
+  /// 한 번에 준 뽑기권들이 함께 갖는 이름
+  static String giftBundle(HeartNote t) => t.id.substring(0, t.id.lastIndexOf('.'));
+
+  /// 부모가 특별 뽑기권을 준다. 받은 뒤에는 다른 뽑기권과 똑같이 쓴다.
+  Future<void> giveTickets(String childId, int count,
+          {String words = '', required String by, DateTime? now}) =>
+      db.transaction(() async {
+        if ((await _spinGifts()).length < HeartRules.spinMinGifts) {
+          throw HeartRefused('하트 게임을 먼저 켜 주세요.');
+        }
+        final at = now ?? DateTime.now();
+        final bundle = ticketId(childId, 'gift.${const Uuid().v4()}');
+        for (var i = 0; i < count; i++) {
+          await _putNote(
+              '$bundle.$i', childId, 'ticket', 'gift.${words.trim()}', dayOf(at), by, at);
+        }
+      });
 
   Future<List<HeartNote>> _ticketNotes(String childId) => (db.select(db.heartNotes)
         ..where((n) => n.childId.equals(childId) & n.kind.equals('ticket') & n.deletedAt.isNull())
@@ -1025,13 +1077,15 @@ class HeartService {
   /// 룰렛 한 번. 이번 주 무료 횟수를 먼저 쓰고, 다 썼으면 뽑기권을 쓴다. 결과를 먼저 저장하고 돌려주므로 도는 중에 앱을 꺼도 잃지 않는다.
   /// 반환: 나온 칸([spinSlots] 순서)
   ///
+  /// [saved]는 저장한 줄의 id를 알려 준다([changeSpin]에 쓴다).
   /// [game]은 지금 하는 게임, [games]는 모든 게임. 한 게임만 되풀이하지 않게 [playedGames]로 막는다.
   Future<int> spin(String childId,
           {required String by,
           Random? random,
           DateTime? now,
           String? game,
-          Set<String> games = const {}}) =>
+          Set<String> games = const {},
+          void Function(String id)? saved}) =>
       db.transaction(() async {
         final at = now ?? DateTime.now();
         // 부모 체험(횟수 제한 없음)에서는 막지 않는다.
@@ -1071,9 +1125,29 @@ class HeartService {
               editedBy: Value(by),
               updatedAt: Value(at),
             ));
+        saved?.call(id);
         if (game != null) await _putNote('hg_$id', childId, 'game', game, dayOf(at), by, at);
         return index;
       });
+
+  /// 아이가 직접 한 판에서는 이긴 선수가 든 선물로 바꾼다. 도중에 나가면 [spin]이 뽑아 둔 것이 그대로 남는다.
+  Future<void> changeSpin(String id, SpinSlot slot, {required String by, DateTime? now}) =>
+      (db.update(db.wishOrders)
+            ..where((o) => o.id.equals(id) & o.status.isIn(const ['coupon', 'requested'])))
+          .write(WishOrdersCompanion(
+        wishId: Value(slot.discount > 0 ? spinCoupon : spinGift),
+        titleAtOrder: Value(slot.title),
+        priceAtOrder: Value(slot.discount),
+        status: Value(slot.discount > 0 ? 'coupon' : 'requested'),
+        editedBy: Value(by),
+        updatedAt: Value(now ?? DateTime.now()),
+      ));
+
+  static String directId(String childId, DateTime week) => 'hx_${childId}_${ymd(week)}';
+
+  /// 한 주([week]는 토요일)에 받은 직접 조종을 썼다고 적는다. 두 폰에서도 한 번만 센다.
+  Future<void> useDirect(String childId, DateTime week, {required String by, DateTime? now}) =>
+      _putNote(directId(childId, week), childId, 'direct', '', dayOf(now ?? DateTime.now()), by, now);
 
   /// 이번 바퀴에 이미 한 게임들. [games]를 모두 한 번씩 하면 바퀴가 끝나 다시 빈다.
   /// 한 게임은 메모 줄(kind 'game', id `hg_{뽑기 줄 id}`)에 적힌다.
