@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/duel_cast.dart';
+import '../../practice.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'duel_stage.dart';
 import 'game_stages.dart';
 import 'heart_widgets.dart';
 import 'marble_stage.dart';
@@ -19,7 +22,8 @@ enum HeartGame {
   ladder('사다리 타기', '출발할 줄을 골라서 내려가 봐', 'game_ladder', '출발하기'),
   fishing('선물 낚시', '낚싯바늘을 놓을 곳을 정해 봐', 'game_fish', '낚싯줄 내리기'),
   boxes('선물 상자', '마음에 드는 상자를 하나 골라', 'wish_gift', '상자 열기'),
-  roulette('하트 룰렛', '빙글빙글, 어디에서 멈출까?', null, '돌리기');
+  roulette('하트 룰렛', '빙글빙글, 어디에서 멈출까?', null, '돌리기'),
+  duel('친구들 대결', '끝까지 남는 친구의 선물을 받아', 'game_duel', '대결 시작!');
 
   const HeartGame(this.title, this.hint, this.icon, this.go);
   final String title;
@@ -39,13 +43,24 @@ enum HeartGame {
   GameStage stage(
     GlobalKey<GameStageState> key,
     List<SpinSlot> slots,
-    ValueChanged<bool> onReady,
-  ) => switch (this) {
+    ValueChanged<bool> onReady, {
+    required List<DuelCharacter> characters,
+    required int stickers,
+    required bool direct,
+  }) => switch (this) {
     HeartGame.marble => MarbleStage(key: key, slots: slots, onReady: onReady),
     HeartGame.ladder => LadderStage(key: key, slots: slots, onReady: onReady),
     HeartGame.fishing => FishingStage(key: key, slots: slots, onReady: onReady),
     HeartGame.boxes => BoxStage(key: key, slots: slots, onReady: onReady),
     HeartGame.roulette => WheelStage(key: key, slots: slots, onReady: onReady),
+    HeartGame.duel => DuelStage(
+      key: key,
+      slots: slots,
+      onReady: onReady,
+      characters: characters,
+      stickers: stickers,
+      direct: direct,
+    ),
   };
 
   /// 먼저 하나를 골라야 시작할 수 있는 게임
@@ -278,6 +293,7 @@ class _Tickets extends ConsumerWidget {
             '· 수학·과학 지도에서 심화 문제 풀기\n'
             '· 경제왕 이번 주 퀴즈 다 풀기\n'
             '· Brilliant 하기\n'
+            '엄마 아빠가 준 특별 뽑기권은 따로 세.\n'
             '안 쓴 뽑기권은 다음 주에도 남아 있어.',
             style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
           ),
@@ -338,13 +354,60 @@ class _GamePageState extends ConsumerState<GamePage> {
   /// 하는 동안에는 선물이 바뀌어도(다른 폰에서 고침) 처음 본 목록을 그대로 쓴다.
   List<SpinSlot>? _playing;
 
-  Future<void> _play(List<SpinSlot> slots) async {
+  /// 대결에서 응원하는 선수를 직접 움직인다. 한 판만.
+  bool _direct = false;
+
+  /// 직접 조종이 열린 주. 체험에서는 늘 열려 있어 부모가 먼저 보여 줄 수 있다.
+  ({bool open, DateTime? week}) get _secret {
+    if (widget.game != HeartGame.duel) return (open: false, week: null);
+    if (ref.watch(practiceProvider) != null) return (open: true, week: null);
+    final week = fullDiaryWeek(
+      ref
+          .watch(storiesProvider(widget.childId))
+          .where((s) => s.kind == StoryKind.english)
+          .map((s) => s.date),
+      DateTime.now(),
+    );
+    if (week == null) return (open: false, week: null);
+    final used = HeartService.directId(widget.childId, week);
+    final notes = ref.watch(heartNotesProvider(widget.childId)).valueOrNull;
+    return (open: notes != null && notes.every((n) => n.id != used), week: week);
+  }
+
+  void _found() {
+    setState(() => _direct = true);
+    showCheer(
+      context,
+      small: '비밀 조종기를 찾았다!',
+      big: '이번엔 네가 직접 움직여',
+      extra: Text(
+        '친구마다 선물을 하나씩 들고 있어.\n끝까지 남은 친구의 선물을 받아!\n\n맵을 끌면 움직이고, 쏘는 건 알아서 해.',
+        textAlign: TextAlign.center,
+        style: lifeText(AppText.body, color: LifeColors.sub),
+      ),
+    );
+  }
+
+  Future<void> _play(List<SpinSlot> slots, DateTime? secretWeek) async {
     setState(() => _playing = slots);
     int? index;
+    String? saved;
+    final direct = _direct;
     final ok = await heartTry(context, () async {
       index = await ref
           .read(heartServiceProvider)
-          .spin(widget.childId, by: editorName(ref), game: widget.game.name, games: _allGames);
+          .spin(
+            widget.childId,
+            by: editorName(ref),
+            game: widget.game.name,
+            games: _allGames,
+            saved: (id) => saved = id,
+          );
+      if (direct && secretWeek != null) {
+        await ref
+            .read(heartServiceProvider)
+            .useDirect(widget.childId, secretWeek, by: editorName(ref));
+      }
     });
     if (!mounted) return;
     if (!ok || index == null || index! >= slots.length) return setState(() => _playing = null);
@@ -356,8 +419,14 @@ class _GamePageState extends ConsumerState<GamePage> {
     // 도중에 나가면 false. 결과는 이미 저장돼 있다.
     final shown = await _stage.currentState?.play(index!) ?? false;
     if (!shown || !mounted) return;
+    // 직접 한 판은 이긴 친구가 든 선물을 받는다.
+    final won = direct ? _stage.currentState?.won : null;
+    if (won != null && saved != null) {
+      await ref.read(heartServiceProvider).changeSpin(saved!, slots[won], by: editorName(ref));
+      if (!mounted) return;
+    }
     HapticFeedback.heavyImpact();
-    final slot = slots[index!];
+    final slot = slots[won ?? index!];
     await showCheer(
       context,
       small: '${widget.game.title}에서 나왔어!',
@@ -371,6 +440,7 @@ class _GamePageState extends ConsumerState<GamePage> {
     if (!mounted) return;
     setState(() {
       _playing = null;
+      _direct = false;
       _ready = widget.game.pickFirst == null;
       _stage = GlobalKey<GameStageState>(); // 새 판
     });
@@ -384,10 +454,20 @@ class _GamePageState extends ConsumerState<GamePage> {
     final slots = _playing ?? HeartService.spinSlots(gifts);
     final left = _leftOf(ref, widget.childId);
     final busy = _playing != null;
+    final secret = _secret;
     final played = _playedOf(ref, widget.childId, left).contains(game.name);
     final can = !busy && !played && _ready && !left.none && gifts.length >= HeartRules.spinMinGifts;
     return HeartSubPage(
       title: game.title,
+      titleView: secret.open || _direct
+          ? DuelTitle(
+              game.title,
+              open: true,
+              onFound: () {
+                if (!busy && !_direct) _found();
+              },
+            )
+          : null,
       child: HeartBody(
         gap: AppGap.md,
         children: [
@@ -395,11 +475,18 @@ class _GamePageState extends ConsumerState<GamePage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
               child: IgnorePointer(
-                ignoring: busy,
+                ignoring: busy && !_direct,
                 // 선물 수가 바뀌면 판도 새로 만든다.
                 child: KeyedSubtree(
                   key: ValueKey(slots.length),
-                  child: game.stage(_stage, slots, (v) => setState(() => _ready = v)),
+                  child: game.stage(
+                    _stage,
+                    slots,
+                    (v) => setState(() => _ready = v),
+                    characters: ref.watch(duelCharactersProvider),
+                    stickers: ref.watch(stickerCountProvider(widget.childId)),
+                    direct: _direct,
+                  ),
                 ),
               ),
             ),
@@ -413,8 +500,10 @@ class _GamePageState extends ConsumerState<GamePage> {
                 ? '이제 다른 게임을 해 봐'
                 : !_ready
                 ? game.pickFirst!
+                : _direct
+                ? '직접 대결하기!'
                 : game.go,
-            onPressed: can ? () => _play(slots) : null,
+            onPressed: can ? () => _play(slots, secret.week) : null,
           ),
           Text(
             left.none
@@ -425,7 +514,7 @@ class _GamePageState extends ConsumerState<GamePage> {
             textAlign: TextAlign.center,
             style: lifeText(AppText.body, color: LifeColors.sub),
           ),
-          _Prizes(slots),
+          if (!_direct) _Prizes(slots),
         ],
       ),
     );

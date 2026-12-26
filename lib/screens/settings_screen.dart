@@ -14,7 +14,8 @@ import '../practice.dart';
 import '../providers/cofix_provider.dart';
 import '../providers/classic_provider.dart';
 import '../providers/database_provider.dart';
-import '../providers/heart_provider.dart' show friendsOfProvider;
+import '../providers/heart_provider.dart' show friendsOfProvider, ideasProvider;
+import '../services/heart_calc.dart' show AskStatus;
 import '../providers/quiz_provider.dart';
 import '../providers/rates_provider.dart';
 import '../providers/settings_provider.dart';
@@ -38,6 +39,7 @@ import 'heart/story_talk.dart';
 import 'skin_screen.dart';
 import 'tier_settings_screen.dart';
 import '../providers/buddy_provider.dart';
+import 'heart/ask_screen.dart' show IdeaPage;
 import 'heart/buddy_screen.dart';
 import 'heart/friends_page.dart';
 
@@ -188,6 +190,19 @@ class SettingsScreen extends ConsumerWidget {
         onTap: () => Navigator.of(
           context,
         ).push(MaterialPageRoute(builder: (_) => const SkinPage())),
+      ),
+      ListTile(
+        leading: const Icon(Icons.lightbulb_outline),
+        title: const Text('앱에 바라는 점'),
+        subtitle: Text(switch (ref
+            .watch(ideasProvider)
+            .where((a) => a.status == AskStatus.wait)
+            .length) {
+          0 => parent ? '고치고 싶은 것이나 새 기능을 적어 두세요' : '바뀌면 좋겠는 것을 적어 봐',
+          final n => parent ? '모인 요청 $n개' : '$n개를 적어 뒀어',
+        }),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _open(context, IdeaPage(childId: child.id)),
       ),
       const _AppVersionTile(brief: true),
     ];

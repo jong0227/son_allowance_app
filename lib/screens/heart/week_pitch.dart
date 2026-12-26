@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../providers/buddy_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
+import 'pitch_talk.dart';
 import 'story_talk.dart';
 
 // 가족회의: ① 요일마다 무엇을 했는지 돌아보고 ② 자랑을 골라 한 줄씩 다듬고 ③ 가족 앞에서 한 장씩 발표한다.
@@ -306,6 +308,35 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     );
   }
 
+  /// AI와 이야기하며 할 말을 찾는다. 고른 말은 칸에 들어가고, 아이가 다시 고칠 수 있다.
+  Widget _aiHelp(String? pick, TextEditingController field) => Align(
+    alignment: Alignment.centerLeft,
+    child: PillButton(
+      'AI랑 이야기하며 쓰기',
+      small: true,
+      dark: false,
+      onPressed: () async {
+        final about = pick == null
+            ? [
+                for (final p in _now.ordered)
+                  '- $p${_now.why[p] == null ? '' : ': ${_now.why[p]}'}',
+              ].join('\n')
+            : '- $pick';
+        final line = await Navigator.of(context).push<String>(
+          MaterialPageRoute(
+            builder: (_) => PitchTalkPage(
+              childId: widget.childId,
+              pick: pick,
+              about: about,
+              draft: field.text.trim(),
+            ),
+          ),
+        );
+        if (line != null && mounted) field.text = line;
+      },
+    ),
+  );
+
   Widget _head(String text) => Row(
     children: [
       Expanded(
@@ -603,6 +634,10 @@ class _PitchPageState extends ConsumerState<PitchPage> {
                 controller: _why,
                 color: Colors.white,
               ),
+              if (ref.watch(buddyOnProvider)) ...[
+                const SizedBox(height: AppGap.sm),
+                _aiHelp(p, _why),
+              ],
             ] else
               Text(
                 _pitch.why[p] ?? '눌러서 한 줄 쓰기 ›',
@@ -630,6 +665,7 @@ class _PitchPageState extends ConsumerState<PitchPage> {
       controller: _say,
       color: LifeColors.heartBgTop,
     ),
+    if (ref.watch(buddyOnProvider)) _aiHelp(null, _say),
     if (facts.cards.isNotEmpty) ...[
       Text('같이 보여 줄 칭찬 카드', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
       Column(children: [for (final c in facts.cards) _cardRow(c)]),

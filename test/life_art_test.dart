@@ -14,6 +14,7 @@ void main() {
     for (final f in FoxFace.values) Fox.path(f),
     for (final friend in HeartFriend.values)
       for (final f in FoxFace.values) Fox.friendPath(friend, f),
+    ...Directory('assets/heart/duel').listSync().map((f) => f.path),
     for (final pose in MascotPose.values) MoneyMascot.path(pose),
   ];
 

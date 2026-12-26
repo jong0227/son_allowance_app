@@ -9,6 +9,7 @@ import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'ask_screen.dart';
 import 'coupon_box.dart';
 import 'heart_widgets.dart';
 import 'play_status.dart';
@@ -50,6 +51,7 @@ class _PraiseScreenState extends ConsumerState<PraiseScreen> {
         HeartParentHeader(title: '칭찬하기', child: child),
         for (final o in ref.watch(waitingWishesProvider(child.id)))
           GiftCard(order: o, isChild: false),
+        for (final a in ref.watch(waitingAsksProvider(child.id))) WishAskCard(a),
         _week(context, ref, cards, today),
         Row(
           children: [

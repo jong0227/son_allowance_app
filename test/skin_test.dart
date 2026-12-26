@@ -323,7 +323,7 @@ void main() {
     await t.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('다른 앱에서 연 파일: 아이 폰은 부모 암호가 맞아야 적용된다', (t) async {
+  testWidgets('다른 앱에서 연 파일: 아이 폰에서도 암호 없이 적용된다', (t) async {
     await prefs.setString('deviceOwner', AppSettings.childRole);
     final c = open();
     await t.runAsync(() async {
@@ -341,27 +341,9 @@ void main() {
     expect(find.text('스킨 미리보기'), findsOneWidget);
     expect(File('${tmp.path}/incoming.zip').existsSync(), isFalse); // 두 번 열리지 않는다
 
-    // 부모 암호가 없으면 먼저 정하라고 알린다.
-    await t.tap(find.text('적용하기'));
-    await settle(t);
-    expect(find.text('부모 암호가 필요해요'), findsOneWidget);
-    await t.tap(find.text('확인'));
-    await settle(t);
-    expect(c.read(activeSkinProvider), null);
     await t.runAsync(() => c.read(settingsProvider.notifier).setParentPasscode('1234'));
-
-    Future<void> enter(String pin) async {
-      await t.enterText(find.byType(TextField), pin);
-      await t.tap(find.text('확인'));
-      await settle(t);
-    }
-
     await t.tap(find.text('적용하기'));
     await settle(t);
-    await enter('9999');
-    expect(find.text('암호가 맞지 않아요.'), findsOneWidget);
-    expect(c.read(activeSkinProvider), null);
-    await enter('1234');
     expect(c.read(activeSkinProvider)?.info.name, '우리집');
     expect(find.text('집'), findsOneWidget);
     await t.pump(const Duration(seconds: 5));

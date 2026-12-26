@@ -271,63 +271,90 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
                     child: PillButton('이야기한 걸로 일기 만들기', onPressed: _finish),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: left <= 0
-                    ? Column(
-                        children: [
-                          Text(
-                            use.leftTokens == 0
-                                ? '이번 달 토큰을 다 썼어. 일기는 혼자서도 쓸 수 있어!'
-                                : use.canAddMore
-                                ? '오늘 하기로 한 만큼 다 했어!'
-                                : '오늘은 여기까지! 내일 또 이야기하자.',
-                            textAlign: TextAlign.center,
-                            style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
-                          ),
-                          if (use.canAddMore) ...[
-                            const SizedBox(height: AppGap.sm),
-                            PillButton(
-                              '횟수 바꾸기',
-                              dark: false,
-                              onPressed: () => showBuddyUse(context),
-                            ),
-                          ],
-                        ],
-                      )
-                    : Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: _text,
-                              minLines: 1,
-                              maxLines: 4,
-                              maxLength: 300,
-                              textCapitalization: TextCapitalization.sentences,
-                              style: lifeText(AppText.titleLg),
-                              decoration: const InputDecoration(
-                                hintText: '영어나 한국어로 써 봐',
-                                counterText: '',
-                                fillColor: Colors.white,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppGap.sm),
-                          IconButton.filled(
-                            tooltip: '보내기',
-                            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                            style: IconButton.styleFrom(backgroundColor: LifeColors.ink),
-                            onPressed: _waiting || _text.text.trim().isEmpty ? null : _send,
-                            icon: const Icon(Icons.arrow_upward),
-                          ),
-                        ],
-                      ),
+              BuddyInput(
+                controller: _text,
+                waiting: _waiting,
+                onSend: _send,
+                hint: '영어나 한국어로 써 봐',
+                alone: '일기는 혼자서도 쓸 수 있어!',
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 아래의 말하는 칸. 오늘 횟수를 다 쓰면 칸 대신 안내가 나온다. 쓰는 화면이 글자마다 다시 그려 준다.
+class BuddyInput extends ConsumerWidget {
+  const BuddyInput({
+    super.key,
+    required this.controller,
+    required this.waiting,
+    required this.onSend,
+    required this.hint,
+    required this.alone,
+  });
+  final TextEditingController controller;
+  final bool waiting;
+  final VoidCallback onSend;
+  final String hint;
+
+  /// 이번 달 토큰을 다 썼을 때 덧붙이는 말
+  final String alone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final use = ref.watch(buddyUseProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: use.leftToday <= 0
+          ? Column(
+              children: [
+                Text(
+                  use.leftTokens == 0
+                      ? '이번 달 토큰을 다 썼어. $alone'
+                      : use.canAddMore
+                      ? '오늘 하기로 한 만큼 다 했어!'
+                      : '오늘은 여기까지! 내일 또 이야기하자.',
+                  textAlign: TextAlign.center,
+                  style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                ),
+                if (use.canAddMore) ...[
+                  const SizedBox(height: AppGap.sm),
+                  PillButton('횟수 바꾸기', dark: false, onPressed: () => showBuddyUse(context)),
+                ],
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 4,
+                    maxLength: 300,
+                    textCapitalization: TextCapitalization.sentences,
+                    style: lifeText(AppText.titleLg),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      counterText: '',
+                      fillColor: Colors.white,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppGap.sm),
+                IconButton.filled(
+                  tooltip: '보내기',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  style: IconButton.styleFrom(backgroundColor: LifeColors.ink),
+                  onPressed: waiting || controller.text.trim().isEmpty ? null : onSend,
+                  icon: const Icon(Icons.arrow_upward),
+                ),
+              ],
+            ),
     );
   }
 }
