@@ -41,6 +41,7 @@
     부모 화면 맨 위에는 `asked`만 올라온다. 새 쿠폰 수는 아이 폰의 `openedCardsProvider`(`box_{id}`)로 센다.
     **뽑기권**: 놀이터 완주(장면마다 만져야 함)·지도 심화 문제·이번 주 퀴즈 3문제·Brilliant 체크로 받는다(`earnTicket`, `HeartNotes` kind `'ticket'`).
     하루 1장(퀴즈는 따로)·일주일 3장(`HeartRules.ticketsPerWeek`), 같은 놀이로는 한 번만, 안 쓰면 남는다. 무료 2번을 먼저 쓴다. 쓴 줄은 `spint_{뽑기권 id}~`.
+    **돌아가며 하기**: 한 게임은 모든 게임을 한 번씩 할 때까지 잠긴다(`playedGames`, `HeartNotes` kind `'game'`, id `hg_{뽑기 줄 id}`). 체험에서는 잠기지 않는다.
     부모가 켜야 나온다. 꽝 없음·같은 확률·무료는 일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
   - **칭찬 카드 하트 고치기**(`HeartService.setPraiseHearts`): 보낸 카드의 하트를 부모가 나중에 준다. 장부 id가 `hl_{카드 id}`로 정해져 두 폰에서 해도 한 번만 센다.

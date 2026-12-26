@@ -56,6 +56,16 @@ enum HeartGame {
   };
 }
 
+final _allGames = {for (final g in HeartGame.values) g.name};
+
+/// 이번 바퀴에 한 게임. 모두 한 번씩 하면 다시 열린다. 체험에서는 막지 않는다.
+Set<String> _playedOf(WidgetRef ref, String childId, _Left left) => left.free
+    ? const {}
+    : HeartService.playedGames(
+        ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[],
+        _allGames,
+      );
+
 /// 남은 횟수: 이번 주 무료 + 뽑기권. 부모 체험(free)에서는 세어 보여 주지 않는다.
 typedef _Left = ({int week, int tickets, bool free});
 
@@ -163,6 +173,7 @@ class GamesPage extends ConsumerWidget {
       ref.watch(spinGiftsProvider).valueOrNull ?? const <Wish>[],
     );
     final left = _leftOf(ref, childId);
+    final played = _playedOf(ref, childId, left);
     return HeartSubPage(
       title: '하트 게임',
       child: HeartBody(
@@ -186,27 +197,40 @@ class GamesPage extends ConsumerWidget {
               ),
             ],
           ),
+          if (played.isNotEmpty)
+            Text(
+              '이번 바퀴 ${played.length} / ${HeartGame.values.length} · 한 번씩 다 하면 모두 다시 열려',
+              style: lifeText(AppText.body, color: LifeColors.sub),
+            ),
           for (final g in HeartGame.values)
             LifeCard(
-              onTap: asChild(
-                context,
-                ref,
-                () => openHeartPage(context, GamePage(childId: childId, game: g)),
-              ),
+              onTap: played.contains(g.name)
+                  ? null
+                  : asChild(
+                      context,
+                      ref,
+                      () => openHeartPage(context, GamePage(childId: childId, game: g)),
+                    ),
               child: Row(
                 children: [
-                  g.art(48),
+                  Opacity(opacity: played.contains(g.name) ? 0.35 : 1, child: g.art(48)),
                   const SizedBox(width: AppGap.md),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(g.title, style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
-                        Text(g.hint, style: lifeText(AppText.body, color: LifeColors.sub)),
+                        Text(
+                          played.contains(g.name) ? '했어! 다른 게임을 다 하면 다시 열려' : g.hint,
+                          style: lifeText(AppText.body, color: LifeColors.sub),
+                        ),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right, color: LifeColors.sub),
+                  Icon(
+                    played.contains(g.name) ? Icons.check_circle : Icons.chevron_right,
+                    color: LifeColors.sub,
+                  ),
                 ],
               ),
             ),
@@ -318,7 +342,9 @@ class _GamePageState extends ConsumerState<GamePage> {
     setState(() => _playing = slots);
     int? index;
     final ok = await heartTry(context, () async {
-      index = await ref.read(heartServiceProvider).spin(widget.childId, by: editorName(ref));
+      index = await ref
+          .read(heartServiceProvider)
+          .spin(widget.childId, by: editorName(ref), game: widget.game.name, games: _allGames);
     });
     if (!mounted) return;
     if (!ok || index == null || index! >= slots.length) return setState(() => _playing = null);
@@ -358,7 +384,8 @@ class _GamePageState extends ConsumerState<GamePage> {
     final slots = _playing ?? HeartService.spinSlots(gifts);
     final left = _leftOf(ref, widget.childId);
     final busy = _playing != null;
-    final can = !busy && _ready && !left.none && gifts.length >= HeartRules.spinMinGifts;
+    final played = _playedOf(ref, widget.childId, left).contains(game.name);
+    final can = !busy && !played && _ready && !left.none && gifts.length >= HeartRules.spinMinGifts;
     return HeartSubPage(
       title: game.title,
       child: HeartBody(
@@ -382,6 +409,8 @@ class _GamePageState extends ConsumerState<GamePage> {
                 ? '두근두근…'
                 : left.none
                 ? '월요일에 다시 열려'
+                : played
+                ? '이제 다른 게임을 해 봐'
                 : !_ready
                 ? game.pickFirst!
                 : game.go,

@@ -448,7 +448,7 @@ void main() {
     await tester.tap(find.text('넣기'));
     await settle(tester);
     expect(find.text('새 기본 할 일'), findsNothing);
-    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length - (now.weekday > 5 ? 1 : 0)));
+    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length - (DateTime.now().weekday > 5 ? 1 : 0)));
     await tester.tap(find.text('디데이'));
     await settle(tester);
     expect(find.text('기다리는 날 추가'), findsOneWidget);
@@ -805,6 +805,13 @@ void main() {
       await tester.tap(find.text('좋아!'));
       await settle(tester);
       expect(find.text('이번 주 1번 남았어'), findsOneWidget);
+      // 같은 게임은 다른 게임을 다 할 때까지 잠긴다.
+      expect(find.text('이제 다른 게임을 해 봐'), findsOneWidget);
+      await tester.pageBack();
+      await settle(tester);
+      expect(find.text('했어! 다른 게임을 다 하면 다시 열려'), findsOneWidget);
+      await shot(tester, '${title}_locked');
+      expect(tester.takeException(), isNull);
       await finish(tester);
     });
   }
@@ -1649,7 +1656,7 @@ void main() {
     await tab(tester, '할 일·소원');
     await tester.tap(find.text('한 번에 넣기'));
     await settle(tester);
-    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length - (now.weekday > 5 ? 1 : 0)));
+    expect(await s.tasksFor('k', DateTime.now()), hasLength(HeartService.starters.length - (DateTime.now().weekday > 5 ? 1 : 0)));
     await shot(tester, '8_tasks');
     await tester.ensureVisible(find.text('할 일 추가'));
     await tester.tap(find.text('할 일 추가'));
