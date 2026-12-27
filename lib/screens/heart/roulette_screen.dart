@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../providers/heart_provider.dart';
+import '../../services/duel.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
@@ -310,6 +311,45 @@ class _GiveTicketState extends ConsumerState<_GiveTicket> {
   }
 }
 
+/// 직접 움직이는 대결에서 상대가 얼마나 잘할지
+class _DuelLevelCard extends ConsumerWidget {
+  const _DuelLevelCard(this.childId);
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = ref.watch(duelLevelProvider(childId));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('친구들 대결 난이도'),
+        const SizedBox(height: AppGap.xs),
+        Wrap(
+          spacing: AppGap.sm,
+          children: [
+            for (final level in DuelLevel.values)
+              ChoiceChip(
+                label: Text(level.label),
+                selected: level == now,
+                onSelected: (_) => heartTry(
+                  context,
+                  () => ref
+                      .read(heartServiceProvider)
+                      .saveDuelLevel(childId, level, by: editorName(ref)),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppGap.xs),
+        Text(
+          '상대가 ${now.hint}. 직접 움직이는 판에만 쓰고, 주고받는 피해는 늘 같아요.',
+          style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
+        ),
+      ],
+    );
+  }
+}
+
 /// 게임 선물 정하기(모든 게임이 같은 선물을 쓴다)
 class GameManagePage extends ConsumerStatefulWidget {
   const GameManagePage({super.key});
@@ -432,6 +472,7 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
                   '돈이 드는 선물보다 같이 하는 일이 좋아요.',
                   style: sub,
                 ),
+                if (ref.watch(currentChildIdProvider) case final child?) _DuelLevelCard(child),
                 PillButton('게임 끄기', small: true, dark: false, onPressed: () => _remove(gifts)),
               ],
             ],

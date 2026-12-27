@@ -5,6 +5,7 @@ import '../../data/app_database.dart';
 import '../../data/duel_cast.dart';
 import '../../practice.dart';
 import '../../providers/heart_provider.dart';
+import '../../services/duel.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
@@ -49,6 +50,7 @@ enum HeartGame {
     required int stickers,
     required bool direct,
     Future<void> Function(int slot)? onKeep,
+    DuelLevel level = DuelLevel.normal,
   }) => switch (this) {
     HeartGame.marble => MarbleStage(key: key, slots: slots, onReady: onReady),
     HeartGame.ladder => LadderStage(key: key, slots: slots, onReady: onReady),
@@ -63,6 +65,7 @@ enum HeartGame {
       stickers: stickers,
       direct: direct,
       onKeep: onKeep,
+      level: level,
     ),
   };
 
@@ -453,6 +456,7 @@ class _GamePageState extends ConsumerState<GamePage> {
                     stickers: ref.watch(stickerCountProvider(widget.childId)),
                     direct: _direct,
                     onKeep: _keep,
+                    level: ref.watch(duelLevelProvider(widget.childId)),
                   ),
                 ),
               ),

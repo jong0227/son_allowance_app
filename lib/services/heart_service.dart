@@ -6,6 +6,7 @@ import '../data/app_database.dart';
 import '../data/dday.dart';
 import '../data/friends.dart';
 import '../data/wish_ideas.dart';
+import 'duel.dart';
 import 'heart_calc.dart';
 
 /// 아이가 고칠 수 있는 때가 지난 기록을 고치려 할 때.
@@ -508,6 +509,13 @@ class HeartService {
           {required String by, DateTime? now}) =>
       _putNote(friendsId(childId), childId, 'friends', on.map((f) => f.name).join(','),
           DateTime(2026), by, now);
+
+  static String duelId(String childId) => 'hu_$childId';
+
+  /// 직접 하는 대결의 난이도(부모 설정). 아이마다 한 줄을 덮어쓴다.
+  Future<void> saveDuelLevel(String childId, DuelLevel level,
+          {required String by, DateTime? now}) =>
+      _putNote(duelId(childId), childId, 'duel', level.name, DateTime(2026), by, now);
 
   static String mapId(String childId, String subject) => 'hm_${childId}_$subject';
 

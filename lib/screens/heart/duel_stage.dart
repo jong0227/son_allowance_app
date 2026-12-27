@@ -24,6 +24,7 @@ class DuelStage extends GameStage {
     required this.stickers,
     this.direct = false,
     this.onKeep,
+    this.level = DuelLevel.normal,
     this.wide = false,
     this.paused = false,
     this.mine,
@@ -35,6 +36,9 @@ class DuelStage extends GameStage {
 
   /// 고른 선수를 아이가 직접 움직인다. 여기서는 고르기만 하고 판은 [DuelArenaPage]에서 한다.
   final bool direct;
+
+  /// 직접 하는 판에서 상대가 얼마나 잘하는지
+  final DuelLevel level;
 
   /// 직접 한 첫 판의 선물을 저장한다.
   final Future<void> Function(int slot)? onKeep;
@@ -155,7 +159,7 @@ class _DuelState extends GameStageState<DuelStage> {
         : drawDuelCast(all, mine, widget.stickers);
     _duel = Duel([
       for (final c in _cast) c.weapon,
-    ], direct: widget.wide ? _cast.indexOf(mine) : null);
+    ], direct: widget.wide ? _cast.indexOf(mine) : null, level: widget.level);
     _cam = null;
     _won = 0;
     _seenOut = 0;
@@ -229,6 +233,7 @@ class _DuelState extends GameStageState<DuelStage> {
           stickers: widget.stickers,
           mine: _mine!,
           held: _held,
+          level: widget.level,
           keep: widget.onKeep ?? (_) async {},
         ),
       ),

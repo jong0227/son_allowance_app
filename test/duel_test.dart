@@ -88,6 +88,27 @@ void main() {
     expect(duel.hidden(me), isFalse);
   });
 
+  test('난이도가 오르면 상대가 더 잘한다. 저장값을 모르면 보통이다', () {
+    expect(DuelLevel.of(null), DuelLevel.normal);
+    expect(DuelLevel.of('??'), DuelLevel.normal);
+    expect(DuelLevel.of('hard'), DuelLevel.hard);
+    // 가만히 서 있는 사람이 얼마나 오래 버티는지로 견준다.
+    double lasts(DuelLevel level) {
+      var sum = 0.0;
+      for (var seed = 0; seed < 60; seed++) {
+        final cast = ([...DuelWeapon.values]..shuffle(Random(seed))).take(Duel.handCast).toList();
+        final duel = Duel(cast, seed: seed, direct: 0, level: level);
+        while (duel.winner == null && duel.fighters.first.playing && duel.time < 95) {
+          duel.step(1 / 40);
+        }
+        sum += duel.time;
+      }
+      return sum / 60;
+    }
+
+    expect(lasts(DuelLevel.easy), greaterThan(lasts(DuelLevel.expert) + 3));
+  });
+
   test('큰 맵은 어디든 걸어갈 수 있다', () {
     final duel = Duel(DuelWeapon.values.take(3).toList(), seed: 1, direct: 0);
     bool open(int x, int y) => duel.map[y][x] == DuelTile.road || duel.map[y][x] == DuelTile.bush;

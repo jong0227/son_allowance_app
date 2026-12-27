@@ -80,6 +80,43 @@ enum DuelWeapon {
 /// #벽, o나무 상자(로켓에 부서짐), ~물(총알만 지나감), g풀숲(숨는 곳), .길
 enum DuelTile { road, wall, crate, water, bush }
 
+/// 사람이 움직이는 판의 난이도. 주고받는 피해는 늘 같고 상대가 얼마나 잘 겨누고 피하는지만 다르다.
+/// 이름은 저장값이라 바꾸지 말 것.
+enum DuelLevel {
+  easy('쉬움', '천천히 쏘고 자주 빗나가요', wobble: .6, lead: 0, wait: 2.8, think: .5, dodge: 0),
+  normal('보통', '가끔 피하고 조금 빗나가요', wobble: .3, lead: .3, wait: 1.35, think: .35, dodge: .25),
+  hard('어려움', '잘 겨누고 총알을 자주 피해요', wobble: .15, lead: .6, wait: 1.1, think: .25, dodge: .6),
+  expert(
+    '아주 어려움',
+    '움직일 곳을 미리 겨누고 굴러서 피해요',
+    wobble: .05,
+    lead: .9,
+    wait: .95,
+    think: .15,
+    dodge: .9,
+    rolls: true,
+  );
+
+  const DuelLevel(
+    this.label,
+    this.hint, {
+    required this.wobble,
+    required this.lead,
+    required this.wait,
+    required this.think,
+    required this.dodge,
+    this.rolls = false,
+  });
+  final String label, hint;
+
+  /// 겨눈 곳에서 빗나가는 정도, 움직일 곳을 미리 겨누는 정도, 다음에 쏠 때까지의 배수,
+  /// 생각하는 간격(초), 날아오는 것을 알아채고 피할 확률
+  final double wobble, lead, wait, think, dodge;
+  final bool rolls;
+
+  static DuelLevel of(String? name) => values.asNameMap()[name] ?? normal;
+}
+
 class DuelFighter {
   DuelFighter(this.id, this.weapon, this.x, this.y);
 
@@ -129,6 +166,9 @@ class DuelShot {
   late int _bounce = spec.bounce;
   bool _back = false;
   final _seen = <DuelFighter>{};
+
+  /// 이 총알을 알아채고 피하는 선수인지
+  final _noticed = <DuelFighter, bool>{};
 }
 
 /// 진 선수가 떨어뜨리는 별. 주우면 체력이 차고 조금 세진다. 직접 하는 판에만 나온다.
@@ -158,7 +198,7 @@ class DuelFx {
 
 class Duel {
   /// [direct]번째 선수를 사람이 움직이면 판의 규칙이 달라진다([byHand]).
-  Duel(List<DuelWeapon> cast, {int? seed, int? direct})
+  Duel(List<DuelWeapon> cast, {int? seed, int? direct, this.level = DuelLevel.normal})
     : byHand = direct != null,
       _random = Random(seed) {
     if (direct != null) {
@@ -201,6 +241,7 @@ class Duel {
   /// 사람이 움직이는 판. 혼자 숨어 있기보다 피하고 싸우고 별을 줍는 쪽이 유리하게 한다.
   /// 큰 맵에서 떨어져 시작하고, 판이 천천히 좁아지고, 한 사람에게 몰려들지 않고, 별과 구르기가 있다.
   final bool byHand;
+  final DuelLevel level;
   static const readyTime = 2.5, rollEvery = 1.0, starHeal = 45.0, handCast = 8;
   List<DuelStar> stars = [];
 
@@ -213,7 +254,7 @@ class Duel {
       ..vx = x * 760
       ..vy = y * 760
       ..safe = .4
-      ..rollWait = rollEvery;
+      ..rollWait = p.direct ? rollEvery : rollEvery * 3;
     return true;
   }
 
@@ -364,7 +405,6 @@ class Duel {
     if (!p.playing || playing.length < 2 || (p.safe > 0 && by != null)) return;
     // 오래 끌면 점점 세져서 꼭 끝난다.
     final d = damage * (by == null ? 1 : by.weapon.power * by.boost) *
-        (p.direct ? .5 : 1) * // 사람은 두 배로 버틴다
         (1 + max(0, time - (byHand ? 60 : 24)) * .12);
     p
       ..hp -= d
@@ -594,14 +634,15 @@ class Duel {
       p.cooldown -= d;
       final reach = sees || (spec != null && (spec.lob || spec.bounce > 0));
       if (p.cooldown > 0 || m >= w.range + 30 || !reach) return;
-      p.cooldown = w.cooldown * _between(.85, 1.15);
+      final bot = byHand && !p.direct;
+      p.cooldown = w.cooldown * _between(.85, 1.15) * (bot ? level.wait : 1);
       if (spec == null) {
         p.lock = DuelWeapon.beamWait;
         return;
       }
-      final lead = spec.lob ? 0.0 : m / spec.speed * .5;
+      final lead = spec.lob ? 0.0 : m / spec.speed * (bot ? level.lead : .5);
       p.aim = atan2(e.y + e.vy * lead - p.y, e.x + e.vx * lead - p.x) +
-          _between(-.1, .1) * (byHand && !p.direct ? 1.7 : 1);
+          (bot ? _between(-level.wobble, level.wobble) : _between(-.1, .1));
       if (w.burst > 0) {
         p
           .._left = w.burst
@@ -617,7 +658,7 @@ class Duel {
       double off, double d) {
     final want = p.weapon.range * .7;
     if ((p._think -= d) < 0) {
-      p._think = .25;
+      p._think = byHand ? level.think : .25;
       p._weak = p.hp < 50 && m > 150 && time < (byHand ? 40 : 18);
       Point<double>? goal;
       if (off > zone - 70) {
@@ -654,12 +695,34 @@ class Duel {
       ax += -uy * p.turn * .8 - ux * back;
       ay += ux * p.turn * .8 - uy * back;
     }
+    if (byHand && level.dodge > 0) (ax, ay) = _dodge(p, ax, ay);
     for (final f in fires) {
       if (f.by == p) continue;
       final k = max(1.0, _far(p.x - f.x, p.y - f.y));
       if (k >= f.radius + 30) continue;
       ax += (p.x - f.x) / k * 1.8;
       ay += (p.y - f.y) / k * 1.8;
+    }
+    return (ax, ay);
+  }
+
+  /// 나를 향해 날아오는 총알을 옆으로 비켜 선다. 가장 잘하는 상대는 구르기도 한다.
+  (double, double) _dodge(DuelFighter p, double ax, double ay) {
+    for (final s in shots) {
+      if (s.by == p || s.spec.lob) continue;
+      final dx = p.x - s.x, dy = p.y - s.y, m = _far(dx, dy), v = _far(s.vx, s.vy);
+      if (m > 200 || v < 1 || (dx * s.vx + dy * s.vy) / max(1, m * v) < .92) continue;
+      if (!s._noticed.putIfAbsent(p, () => _random.nextDouble() < level.dodge)) continue;
+      // 총알이 지나가는 줄에서 이미 벗어난 쪽으로 간다.
+      final side = s.vx * dy - s.vy * dx < 0 ? -1 : 1;
+      final x = -s.vy / v * side, y = s.vx / v * side;
+      if (level.rolls && m < 110 && p.rollWait <= 0) {
+        p
+          ..moveX = x
+          ..moveY = y;
+        roll(p);
+      }
+      return (x, y);
     }
     return (ax, ay);
   }
