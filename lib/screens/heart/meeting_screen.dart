@@ -13,6 +13,7 @@ import 'story_screen.dart';
 import 'story_talk.dart';
 import 'tasks_screen.dart';
 import 'week_pitch.dart';
+import 'week_report.dart';
 
 /// 부모 '가족회의'. 주말에 다 같이 모여 왼쪽 탭부터 차례로 한다.
 /// 발표(아이의 발표 → 엄마·아빠 한마디 → 주말 선물) → 한 주 기록 → 같이 정하기.
@@ -51,7 +52,9 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
     final sunday = DateTime(monday.year, monday.month, monday.day + 6);
     bool inWeek(DateTime d) => !d.isBefore(monday) && d.isBefore(end);
 
-    final pitch = ref.watch(pitchProvider((childId: _id, monday: monday)));
+    final texts = WeekFacts.watch(ref, _id, monday)?.texts ?? const <String, String>{};
+    final pitch = ref.watch(pitchProvider((childId: _id, monday: monday)))?.renew(texts);
+    final report = ref.watch(weekReportProvider((childId: _id, monday: monday)));
     final cards = ref.watch(praiseCardsProvider(_id)).where((n) => inWeek(n.date)).toList();
     bool picked(HeartNote c) => pitch?.cards.contains(c.id) ?? false;
     final all = ref.watch(storiesProvider(_id));
@@ -112,17 +115,24 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
           if (pitch == null || pitch.isEmpty)
             LifeCard(
               child: Text(
-                '아이가 ‘내 기록 › 가족회의 준비하기’에서 자랑을 고르면 여기에 나와요.',
+                '아이가 ‘가족회의’에서 자랑을 고르면 여기에 나와요.',
                 style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
               ),
             )
-          else
+          else ...[
+            PillButton(
+              '발표 화면 같이 보기',
+              onPressed: () =>
+                  openHeartPage(context, PitchShowPage(childId: _id, monday: monday)),
+            ),
             PitchPicks(pitch),
+          ],
           if (pitch != null)
             if (pickedCards(ref, _id, pitch) case final got when got.isNotEmpty) ...[
               const SectionTitle('아이가 보여 준 칭찬 카드'),
               GotCards(got),
             ],
+          if (report != null) ReportCard(report),
           _Feedback(key: ValueKey(('say', _id, monday)), childId: _id, monday: monday),
           _WeekendGift(key: ValueKey(('gift', _id, monday)), childId: _id, monday: monday),
         ],

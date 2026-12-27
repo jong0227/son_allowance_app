@@ -282,7 +282,8 @@ class _DayRecord extends ConsumerWidget {
                         ? '쉬는 날'
                         : day.tasks.isEmpty
                         ? ''
-                        : '${day.tasks.length}개 중 ${done.length}개 했어요',
+                        : '${day.tasks.length}개 중 ${done.length}개 했어요'
+                              '${day.none.isEmpty ? '' : ' · 숙제 없는 날'}',
                     style: sub,
                   ),
                 ),

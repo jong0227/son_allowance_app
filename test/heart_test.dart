@@ -8,6 +8,38 @@ import 'package:son_allowance_app/services/heart_service.dart';
 
 /// 하트: 할 일은 기록만, 하트는 칭찬 카드로만. 소원·정정·백업.
 void main() {
+  test('가족회의 준비는 금요일 저녁 6시부터 일요일까지', () {
+    expect(isMeetingTime(DateTime(2026, 12, 25, 17, 59)), false); // 금
+    expect(isMeetingTime(DateTime(2026, 12, 25, 18)), true);
+    expect(isMeetingTime(DateTime(2026, 12, 27, 23)), true); // 일
+    expect(isMeetingTime(DateTime(2026, 12, 28, 9)), false); // 월
+  });
+
+  test('고른 자랑의 숫자는 지금 것으로 바뀌고, 쓴 말은 남는다', () {
+    const old = WeekPitch(
+        picks: ['방 정리하기 5번 중 3번', '밥 잘 먹기 2번', '줄넘기 2번'],
+        powers: {'방 정리하기 5번 중 3번': 1},
+        why: {'방 정리하기 5번 중 3번': '혼자 했어요'});
+    const now = {'방 정리하기': '방 정리하기 6번 중 4번', '밥 잘 먹기': '밥 잘 먹기 6번 중 6번'};
+    final p = old.renew(now);
+    expect(p.picks, ['방 정리하기 6번 중 4번', '밥 잘 먹기 6번 중 6번', '줄넘기 2번']);
+    expect((p.powers.values.single, p.why['방 정리하기 6번 중 4번']), (1, '혼자 했어요'));
+    expect(timesOf(p.picks.first), (total: 6, done: 4));
+    expect(timesOf('줄넘기 2번'), null);
+  });
+
+  test('한 주 정리는 질문만 건네고, 숫자가 바뀐 자랑에도 그 질문을 찾는다', () {
+    const report = WeekReport(headline: '이번 주', questions: {'줄넘기 6번 중 3번': '어떻게 했어?'});
+    expect(report.questionFor('줄넘기 6번 중 4번'), '어떻게 했어?');
+    expect(report.questionFor('방 정리'), null);
+    const pitch = WeekPitch(picks: ['가']);
+    expect(pitch.ready, isFalse, reason: '고르기만 해서는 준비가 끝나지 않는다');
+    expect(pitch.explain('가', '내가 했어').ready, isTrue);
+    expect(WeekPitch.decode(pitch.toggleShow('꾸준히 한 일').encode()).show, ['꾸준히 한 일']);
+    expect(WeekReport.decode(report.encode())!.encode(), report.encode());
+    expect(WeekReport.decode('x'), null);
+  });
+
   test('보낸 칭찬 카드의 하트를 나중에 고친다', () async {
     final db = AppDatabase.forTesting(NativeDatabase.memory());
     addTearDown(db.close);
