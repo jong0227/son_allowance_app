@@ -41,6 +41,14 @@ Future<void> showNewSticker(BuildContext context, int count) {
     big: sticker.name,
     extra: Column(
       children: [
+        if (stickerFacts[sticker.id] case final fact?) ...[
+          Text(
+            fact,
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.body, height: 1.5),
+          ),
+          const SizedBox(height: AppGap.sm),
+        ],
         Wrap(
           alignment: WrapAlignment.center,
           spacing: AppGap.xs,
@@ -289,6 +297,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
                       open: i < have,
                       gold: first + i < count - stickerCountOnce,
                       big: StickerArt(page.stickers[i].id, size: 200),
+                      fact: stickerFacts[page.stickers[i].id],
                     ),
                   ),
                 ],
@@ -359,13 +368,14 @@ class _StickerPageState extends ConsumerState<StickerPage> {
     required bool gold,
     required Widget big,
     String hint = '?',
+    String? fact,
   }) => Semantics(
     label: open ? name : '아직 못 만난 스티커',
     button: open,
-    onTap: open ? () => showStickerBig(context, big, name, gold: gold) : null,
+    onTap: open ? () => showStickerBig(context, big, name, gold: gold, fact: fact) : null,
     excludeSemantics: true,
     child: GestureDetector(
-      onTap: open ? () => showStickerBig(context, big, name, gold: gold) : null,
+      onTap: open ? () => showStickerBig(context, big, name, gold: gold, fact: fact) : null,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         decoration: BoxDecoration(
@@ -398,10 +408,16 @@ class _StickerPageState extends ConsumerState<StickerPage> {
 }
 
 /// 모은 스티커 한 장을 크게 보고 갤러리에 저장한다.
-Future<void> showStickerBig(BuildContext context, Widget art, String name, {bool gold = false}) =>
+Future<void> showStickerBig(
+  BuildContext context,
+  Widget art,
+  String name, {
+  bool gold = false,
+  String? fact,
+}) =>
     showDialog<void>(
       context: context,
-      builder: (_) => Theme(data: heartTheme, child: _StickerBig(art, name, gold)),
+      builder: (_) => Theme(data: heartTheme, child: _StickerBig(art, name, gold, fact)),
     );
 
 /// 가로 1024픽셀 PNG로 찍는다. 테스트에서는 진짜로 그릴 수 없어 바꿔 끼운다.
@@ -414,10 +430,11 @@ Future<Uint8List> Function(RenderRepaintBoundary box) stickerPng = (box) async {
 };
 
 class _StickerBig extends ConsumerStatefulWidget {
-  const _StickerBig(this.art, this.name, this.gold);
+  const _StickerBig(this.art, this.name, this.gold, this.fact);
   final Widget art;
   final String name;
   final bool gold;
+  final String? fact;
 
   @override
   ConsumerState<_StickerBig> createState() => _StickerBigState();
@@ -481,6 +498,14 @@ class _StickerBigState extends ConsumerState<_StickerBig> {
             textAlign: TextAlign.center,
             style: lifeText(AppText.heading, weight: FontWeight.w900),
           ),
+          if (widget.fact case final fact?) ...[
+            const SizedBox(height: AppGap.xs),
+            Text(
+              fact,
+              textAlign: TextAlign.center,
+              style: lifeText(AppText.bodyLg, height: 1.5),
+            ),
+          ],
           if (_say != null) ...[
             const SizedBox(height: AppGap.xs),
             Text(

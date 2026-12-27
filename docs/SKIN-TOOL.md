@@ -49,8 +49,9 @@
 - `heart`, `money`, `tiers`는 셋 중 하나만 있어도 된다.
 - 친구 폴더 이름은 영어 소문자, 숫자, `_`만 쓰고 1~20자다. 친구는 1~12명.
 - 그림은 PNG나 WebP만 받는다. JPG는 배경이 투명할 수 없어 받지 않는다.
-- `tiers` 파일 이름은 다음 28개만 쓴다:
-  `dirt wood wheat_seeds wheat glass coal water diorite stone copper iron gold lapis redstone emerald diamond netherite obsidian nether_portal beacon ender_ruins ender_portal ender_dragon nether_star end_crystal herobrine mojang torch`
+- `tiers` 파일 이름은 다음 31개만 쓴다:
+  `dirt wood wheat_seeds wheat glass coal water diorite stone copper iron gold lapis redstone emerald diamond netherite obsidian nether_portal beacon ender_ruins ender_portal ender_dragon nether_star end_crystal herobrine mojang torch sweden great_richest how_did_we_get_here`
+  뒤의 셋은 앱 v2.7.0부터 받는다. 그보다 옛 앱에서는 이 셋이 든 스킨을 열 수 없다.
 
 사람이 쓰는 `skin.json`은 아래 값만 받는다. 없는 값은 기본값을 쓴다.
 

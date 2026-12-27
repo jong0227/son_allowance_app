@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.6.0+79** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.7.0+80** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
@@ -30,7 +30,7 @@
   - **스티커 도감**(`data/stickers.dart`, `sticker_screen.dart`): 이야기를 남길 때마다 정해진 순서로 하나씩 열린다.
     저장하지 않고 이야기 수에서 센다(하루 3개까지). 하트와 이어 주지 않고, '연속 ○일'도 세지 않는다.
     이어 쓴 날은 **영어 일기에서만** 불꽃으로 보여 준다(`diaryStreak`, 저장하지 않고 센다). 끊겨도 끊겼다고 말하지 않는다.
-    순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것. 모은 스티커는 눌러서 갤러리에 저장한다(`Gallery.kt`, 체험에서는 막음).
+    순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것(8판 96장, 새 판은 금빛 바퀴 앞에 끼므로 누가 96장을 넘긴 뒤에는 순서를 다시 생각할 것). 뒤의 다섯 판은 `C:\dev\lifecraft-maps\stickers`의 도구로 만들고 `stickerFacts`에 한 줄 사실이 있다. 모은 스티커는 눌러서 갤러리에 저장한다(`Gallery.kt`, 체험에서는 막음).
     맨 아래 '저축 등급' 판은 용돈 모드 등급(Tiers 'savings')이다. 역대 최고 저축 점수(`TierScoreBreakdown.peakScore`)로 열려
     돈을 써도 사라지지 않는다. 주간 저축률 등급은 월요일마다 100%로 시작해 스티커로 쓰지 않는다.
   - **하트 게임 6가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
@@ -75,7 +75,7 @@
   - **튀어나오는 캐릭터**(`widgets/character_pop.dart`): `popFox`·`popMascot`은 화면 위로 크게 띄우고, 누르면 동작·표정·말이 바뀐다.
     단추가 있는 창이나 카드에서는 띄우지 말고 `ActingFigure`를 그 안에 넣을 것(띄우면 단추를 가려 눌리지 않는다). 하트나 보상을 약속하는 말은 쓰지 않는다.
   - **스킨**(`services/skin_package.dart`, `providers/skin_provider.dart`, `screens/skin_screen.dart`): 주인이 넣고 싶은 그림은 앱이 아니라 스킨 zip으로 각 폰에 넣는다.
-    zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀌고, 없는 등급은 이모지다.
+    zip 약속은 `docs/SKIN-TOOL.md`. 하트 친구·용돈 캐릭터·저축 등급 셋 중 있는 것만 바뀐다. 저축 등급은 **스킨 그림 → 직접 넣은 그림 → 이모지** 순서다(`TierIcon`, 구버전도 같이).
     적용했던 스킨은 `skins/` 아래 폴더로 모두 남아 다시 고를 수 있다(이름이 같으면 새 것으로 바꾼다).
     이 폰의 `skins/` 폴더에만 두고 동기화·내보내기·안드로이드 백업(`res/xml`)에 넣지 않는다. 아이 폰에서도 적용·바꾸기는 암호 없이 되고, 보내기·지우기만 부모 암호를 묻는다.
     카톡 등에서 zip을 열면 `SkinOpenActivity.kt`가 캐시에 복사하고 앱을 부르며, `SkinInbox`가 미리보기를 연다.
