@@ -1328,20 +1328,28 @@ void main() {
     await tester.tap(find.text('AI 친구랑 이야기하며 쓰기'));
     await settle(tester);
     await shot(tester, 'e_start');
-    // 아이가 오늘 횟수를 부모가 정한 10번 안에서 스스로 정한다.
-    expect(find.text('오늘 10번 남았어'), findsOneWidget);
-    await tester.tap(find.text('오늘 10번 남았어'));
+    // 처음에는 마음껏. 아이가 스스로 횟수를 정할 수도 있다.
+    await tester.tap(find.text('오늘 0번 이야기했어'));
     await settle(tester);
     expect(tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.add)).onPressed, isNull);
-    for (var i = 0; i < 7; i++) {
+    expect(find.text('마음껏'), findsOneWidget);
+    for (var i = 0; i < 17; i++) {
       await tester.tap(find.byTooltip('줄이기'));
       await settle(tester);
     }
     await shot(tester, 'e_limit');
     await tester.tapAt(const Offset(200, 60));
     await settle(tester);
-    expect(find.text('오늘 3번 남았어'), findsOneWidget);
-    for (final (i, t) in ['오늘 축구 했어', 'with friends', 'happy because win'].indexed) {
+    expect(find.text('오늘 4번 남았어'), findsOneWidget);
+    await tester.tap(find.text('I played …'));
+    await settle(tester);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'I played ');
+    for (final (i, t) in [
+      '오늘 축구 했어',
+      'I play 축구 today',
+      'I played with my friends.',
+      'happy because win',
+    ].indexed) {
       await tester.enterText(find.byType(TextField), t);
       await settle(tester);
       await tester.tap(find.byTooltip('보내기'));
@@ -1349,6 +1357,7 @@ void main() {
       await settle(tester);
       await shot(tester, 'e_chat$i');
     }
+    expect(find.textContaining('더 멋지게:'), findsOneWidget);
     expect(find.text('오늘 하기로 한 만큼 다 했어!'), findsOneWidget);
     expect(find.byType(TextField), findsNothing); // 정한 만큼 하면 더 보낼 수 없다
     await tester.tap(find.text('이야기한 걸로 일기 만들기'));
@@ -1357,7 +1366,9 @@ void main() {
     await shot(tester, 'e_diary');
     final chat = (await s.db.select(s.db.heartNotes).get()).where((n) => n.kind == 'chat');
     expect(chat, hasLength(1)); // 주고받을 때마다 같은 줄에 덮어쓴다
-    expect(ChatLine.decode(chat.single.message), hasLength(7));
+    final lines = ChatLine.decode(chat.single.message);
+    expect(lines, hasLength(9));
+    expect((lines[1].better, lines[1].tip.contains('soccer')), ('', true)); // 한국어로만 쓰면 힌트만
     await finish(tester);
   });
 

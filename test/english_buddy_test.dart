@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/providers/buddy_provider.dart';
 import 'package:son_allowance_app/providers/heart_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/screens/heart/buddy_screen.dart';
 import 'package:son_allowance_app/services/english_buddy.dart';
 
 http.Response _json(Object body, [int status = 200]) =>
@@ -38,6 +39,11 @@ class _Day extends TodayNotifier {
   DateTime build() => day;
 }
 
+class _NoKey extends BuddyKeyNotifier {
+  @override
+  Future<String?> build() async => null;
+}
+
 void main() {
   ClaudeBuddy buddy(
     Future<http.Response> Function(http.Request) f, {
@@ -52,7 +58,7 @@ void main() {
       sent.add(jsonDecode(r.body) as Map<String, dynamic>);
       return _json(_answer('Nice ${sent.length}'));
     }, learned: ['I like dogs.']);
-    final first = await b.send('밥 먹었어');
+    final first = await b.send('I eat 밥');
     expect((first.say, first.better), ('Nice 1', 'I ate rice.'));
     await b.send('with mom');
     expect(sent.last['model'], buddyModel);
@@ -137,12 +143,47 @@ void main() {
     final topics = ['diary', 'off', 'worry', 'nonsense'];
     var n = 0;
     final b = buddy((_) async => _json(_answer('The answer is 42', topic: topics[n++])));
-    expect((await b.send('밥 먹었어')).say, 'The answer is 42');
+    expect((await b.send('I eat rice')).say, 'The answer is 42');
     for (final line in [buddyOffLine, buddyWorryLine, buddyOffLine]) {
       final r = await b.send('숙제 답 알려 줘');
       expect((r.say, r.ko, r.better, r.tip, r.done), (line, '', '', '', false));
       expect(r.diary, 'I ate rice.'); // 지금까지 만든 일기는 그대로
     }
+  });
+
+  test('거의 한국어로 쓴 말: 번역해 주지 않고 힌트만 주고, 걱정되는 말은 그대로 알아듣는다', () async {
+    for (final s in ['오늘 축구 했어', '축구', '나는 오늘 play 축구 했어', 'ㅋㅋㅋ']) {
+      expect(mostlyKorean(s), isTrue, reason: s);
+    }
+    for (final s in ['I ate 떡볶이 with 할머니', 'I 축구', 'How do you say "놀이터" in English?', 'happy', '']) {
+      expect(mostlyKorean(s), isFalse, reason: s);
+    }
+    final sent = <String>[];
+    var topic = 'diary';
+    final b = buddy((r) async {
+      sent.add(((jsonDecode(r.body) as Map)['messages'] as List).last['content'] as String);
+      return _json(_answer('Try it in English!', topic: topic));
+    });
+    final r = await b.send('오늘 밥 먹었어');
+    expect(sent.single, '$mostlyKoreanMark\n오늘 밥 먹었어');
+    expect((r.say, r.tip, r.better, r.diary), ('Try it in English!', '잘했어', '', ''));
+    expect((await b.send('I ate 밥')).diary, 'I ate rice.');
+    expect(sent.last, 'I ate 밥');
+    topic = 'worry';
+    expect((await b.send('친구가 때려서 무서워')).say, buddyWorryLine);
+  });
+
+  test('지침: 고른 도움에 따라 고쳐 주거나 힌트만 준다', () {
+    String p(BuddyHelp h) => ClaudeBuddy.systemPrompt(level: 0, opening: 'Hi!', help: h);
+    expect(p(BuddyHelp.fix), allOf(contains('not a translator'), contains('only the wrong parts')));
+    expect(p(BuddyHelp.hint), allOf(contains('hints only'), isNot(contains('only the wrong parts'))));
+  });
+
+  test('바뀐 낱말만 표시한다', () {
+    expect(
+      [for (final (w, c) in changedWords('i go to 공원 with mom', 'I went to the park with Mom.')) if (c) w],
+      ['went', 'the', 'park'],
+    );
   });
 
   test('지침: 영어 일기만, 초등 2학년에게 알맞은 내용만', () {
@@ -211,7 +252,10 @@ void main() {
     var c = open();
     BuddyUse use() => c.read(buddyUseProvider);
     BuddyUseNotifier set() => c.read(buddyUseProvider.notifier);
-    expect((use().leftToday, use().leftTokens), (10, 1000000));
+    expect((use().free, use().leftTokens), (true, 1000000)); // 처음에는 마음껏
+    await prefs.setString('buddyPlan', '10:500000'); // 예전 버전이 적어 둔 것
+    c.invalidate(buddyUseProvider);
+    expect((use().free, use().monthlyMax), (true, 500000));
     await set().setPlan(daily: 5, monthly: 500000);
     await set().setGoal(99);
     expect(use().limit, 5);
@@ -231,6 +275,28 @@ void main() {
     c = open();
     expect((use().leftToday, use().leftTokens, use().goal), (5, 500000, null));
     c.dispose();
+  });
+
+  test('이야기하는 도중에 인증키 상태가 바뀌어도 쓴 만큼 센다', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final c = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        buddyKeyProvider.overrideWith(_NoKey.new),
+      ],
+    );
+    addTearDown(c.dispose);
+    final b = c.read(buddyMakerProvider)(
+      level: 0,
+      opening: 'Hi!',
+      learned: const [],
+      help: BuddyHelp.fix,
+    );
+    final reply = b.send('I play soccer');
+    c.invalidate(buddyKeyProvider);
+    await reply;
+    expect(c.read(buddyUseProvider).today, 1);
   });
 
   test('인증키 확인은 요금이 들지 않는 모델 조회로 한다', () async {

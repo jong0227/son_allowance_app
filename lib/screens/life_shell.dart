@@ -109,6 +109,7 @@ class _LifeShellState extends ConsumerState<LifeShell> {
     if (isChild) ref.watch(keyArrivalProvider(child.id));
     if (!isChild && ref.watch(practiceProvider) == null) {
       for (final c in ref.watch(childrenListProvider).valueOrNull ?? const <Child>[]) {
+        ref.watch(keyResendProvider(c.id));
         ref.listen(newlyPlayedProvider(c.id), (_, next) => _tellPlay(c, next));
       }
     }
