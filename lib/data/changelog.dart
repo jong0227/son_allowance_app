@@ -29,6 +29,17 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '2.8.0',
+    date: '2026년 12월 28일',
+    headline: '앱에 바라는 점에서 이야기를 나눠요',
+    changes: [
+      '맨 위 Lifecraft 글씨를 두 번 톡톡 누르면 앱에 바라는 점이 열려요.',
+      '바라는 점마다 아빠, 엄마와 댓글을 주고받을 수 있어요.',
+      '해결 중인지, 해결했는지도 보여요. 새 소식이 있으면 Lifecraft 글씨에 빨간 점이 생겨요.',
+      '엄마, 아빠 폰의 스킨 화면에서 그림 만드는 지침을 복사할 수 있어요.',
+    ],
+  ),
+  ReleaseNote(
     version: '2.7.0',
     date: '2026년 12월 28일',
     headline: '새 스티커 60장!',

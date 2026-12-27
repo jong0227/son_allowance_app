@@ -642,7 +642,8 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
         ),
       StoryTalk(
         childId: widget.childId,
-        story: s,
+        storyId: s.id,
+        seen: s.seen,
         onReply: (c) {
           setState(() => _replyTo = c);
           _focus.requestFocus();

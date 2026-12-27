@@ -147,6 +147,10 @@ void main() {
 
   test('저축 등급 31개의 그림을 모두 스킨에 넣을 수 있다', () {
     expect(tierSkinNames.keys, [for (var i = 1; i <= 31; i++) 'sav_${'$i'.padLeft(2, '0')}']);
+    // GPT에게 줄 지침의 이름도 같아야 한다
+    final guide = File('assets/skin_guide.txt').readAsStringSync();
+    final listed = RegExp(r'^ ?\d+ (\w+) = ', multiLine: true).allMatches(guide);
+    expect(listed.map((m) => m[1]), unorderedEquals(tierSkinNames.values));
     final paths = [for (final n in tierSkinNames.values) 'tiers/$n.png'];
     expect(SkinPackage.read(_zip(paths: paths)).info.tierCount, 31);
   });

@@ -36,7 +36,12 @@ void main() {
     }
     // 로고 글자만 뽑은 글꼴(OFL)과 그 사용 허락 글
     final logo = others.where((p) => RegExp(r'fonts.(LifeLogo-Black\.ttf|OFL-NunitoSans\.txt)$').hasMatch(p));
-    expect(others.where((p) => !maps.contains(p) && !logo.contains(p)), isEmpty);
+    // 스킨 그림을 맡길 때 복사하는 글
+    final guide = others.where((p) => p.endsWith('skin_guide.txt'));
+    expect(
+      others.where((p) => !maps.contains(p) && !logo.contains(p) && !guide.contains(p)),
+      isEmpty,
+    );
   });
 
   for (final path in files) {

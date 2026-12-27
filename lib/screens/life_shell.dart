@@ -13,7 +13,9 @@ import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/child_avatar.dart';
 import '../widgets/life_art.dart';
+import 'heart/ask_screen.dart';
 import 'heart/heart_shell.dart';
+import 'heart/heart_widgets.dart' show openHeartPage;
 import 'heart/play_status.dart';
 import 'main_shell.dart';
 import 'map_screen.dart';
@@ -158,16 +160,7 @@ class LifeTopBar extends StatelessWidget implements PreferredSizeWidget {
       // 양쪽이 같은 폭을 나눠 가져서 가운데 단추가 화면 정가운데에 온다.
       title: Row(
         children: [
-          const Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(left: 14, right: AppGap.xs),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: LifeWordmark(),
-              ),
-            ),
-          ),
+          Expanded(child: _WishLogo(childId: child.id)),
           if (child.heartEnabled)
             const ModeSwitch()
           else
@@ -205,6 +198,48 @@ class LifeTopBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 맨 위 왼쪽 글씨. **두 번 누르면** '앱에 바라는 점'이 열린다. 새 소식이 있으면 빨간 점이 붙는다.
+class _WishLogo extends ConsumerWidget {
+  const _WishLogo({required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final news = ref.watch(ideaNewsProvider);
+    final fresh = news.marks.isNotEmpty || news.talks.isNotEmpty;
+    void open() => openHeartPage(context, IdeaPage(childId: childId));
+    return Semantics(
+      button: true,
+      label: fresh ? 'Lifecraft, 앱에 바라는 점에 새 소식' : 'Lifecraft, 앱에 바라는 점 열기',
+      excludeSemantics: true,
+      onTap: open,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onDoubleTap: open,
+        child: SizedBox(
+          height: LifeTopBar.height,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 14, right: AppGap.sm),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Badge(
+                isLabelVisible: fresh,
+                smallSize: 8,
+                backgroundColor: LifeColors.heart,
+                child: const Padding(
+                  padding: EdgeInsets.only(right: AppGap.sm),
+                  child: LifeWordmark(),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

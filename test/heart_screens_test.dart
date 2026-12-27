@@ -29,6 +29,7 @@ import 'package:son_allowance_app/screens/heart/heart_widgets.dart';
 import 'package:son_allowance_app/screens/heart/shop_screen.dart';
 import 'package:son_allowance_app/screens/heart/sticker_screen.dart';
 import 'package:son_allowance_app/screens/heart/story_screen.dart';
+import 'package:son_allowance_app/screens/life_shell.dart' show LifeWordmark;
 import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/screens/heart/duel_arena.dart';
@@ -1780,17 +1781,24 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('앱에 바라는 점: 적고, 모아 보고, 끝난 것을 체크한다', (tester) async {
+  testWidgets('앱에 바라는 점: 두 번 눌러 열고, 댓글을 달고, 해결 중·해결했어요로 바꾼다', (tester) async {
     final s = await open(
       tester,
       '아빠',
       size: const Size(411, 960),
       seed: (s) => s.saveAsk('k', AskKind.idea, '스티커가 더 많으면 좋겠어', area: '하트', by: '아들'),
     );
-    tester
-        .state<NavigatorState>(find.byType(Navigator).first)
-        .push(MaterialPageRoute<void>(builder: (_) => const IdeaPage(childId: 'k')));
+    final c = ProviderScope.containerOf(tester.element(find.byType(LifeWordmark)));
+    expect(c.read(ideaNewsProvider).marks, hasLength(1)); // 아이가 올린 새 글
+    await tester.tap(find.byType(LifeWordmark));
     await settle(tester);
+    expect(find.byType(IdeaPage), findsNothing); // 한 번으로는 열리지 않는다
+    await tester.tap(find.byType(LifeWordmark));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byType(LifeWordmark));
+    await settle(tester);
+    expect(find.byType(IdeaPage), findsOneWidget);
+    expect(c.read(ideaNewsProvider).marks, isEmpty); // 열어 봤다
     await tester.tap(find.text('다른 앱'));
     await tester.enterText(find.byKey(const Key('ideaText')), '시간표 앱 글씨를 크게');
     await settle(tester);
@@ -1798,11 +1806,76 @@ void main() {
     await settle(tester);
     expect(find.text('모인 요청 2개'), findsOneWidget);
     await shot(tester, 'idea');
-    await tester.tap(find.byTooltip('다 됐어요').first);
+    await tester.ensureVisible(find.text('스티커가 더 많으면 좋겠어'));
+    await tester.tap(find.text('스티커가 더 많으면 좋겠어'));
+    await settle(tester);
+    await tester.tap(find.text('해결 중이에요'));
+    await tester.enterText(find.byKey(const Key('comment')), '어떤 스티커가 좋아?');
+    await settle(tester);
+    await tester.tap(find.byTooltip('댓글 보내기'));
+    await settle(tester);
+    expect(find.text('어떤 스티커가 좋아?'), findsOneWidget);
+    await shot(tester, 'idea_talk');
+    Future<List<HeartNote>> notes() => s.db.select(s.db.heartNotes).get();
+    expect((await notes()).where((n) => n.kind == 'seen'), isEmpty); // 이야기가 아니다
+    // 아이가 답글을 달면 새 소식이 되고, 펼쳐 둔 화면에서는 바로 읽은 것이 된다.
+    final id = (await notes()).firstWhere((n) => n.message.contains('스티커가 더')).id;
+    await tester.tap(find.byTooltip('Back'));
+    await settle(tester);
+    await s.addComment('k', id, '우주!', by: '아들', isParent: false);
+    await settle(tester);
+    expect(c.read(ideaNewsProvider).talks[id], hasLength(1));
+    expect(find.text('댓글 2'), findsOneWidget);
+    expect(find.text('모인 요청 2개'), findsOneWidget); // 해결 중은 아직 남아 있다
+    await tester.ensureVisible(find.text('스티커가 더 많으면 좋겠어'));
+    await tester.tap(find.text('스티커가 더 많으면 좋겠어'));
+    await settle(tester);
+    expect(c.read(ideaNewsProvider).talks, isEmpty);
+    await tester.tap(find.text('해결했어요'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Back'));
     await settle(tester);
     expect(find.text('모인 요청 1개'), findsOneWidget);
-    expect(find.text('끝난 요청'), findsOneWidget);
-    expect((await s.db.select(s.db.heartNotes).get()).where((n) => n.kind == 'idea'), hasLength(2));
+    expect(find.text('해결한 요청'), findsOneWidget);
+    await shot(tester, 'idea_done');
+    expect((await notes()).where((n) => n.kind == 'idea'), hasLength(2));
+    await finish(tester);
+  });
+
+  testWidgets('앱에 바라는 점: 아이는 어디까지 됐는지 보기만 하고 댓글을 단다', (tester) async {
+    final s = await open(
+      tester,
+      AppSettings.childRole,
+      seed: (s) async {
+        final id = await s.saveAsk(
+          'k',
+          AskKind.idea,
+          '스티커가 더 많으면 좋겠어',
+          area: '하트',
+          by: AppSettings.childRole,
+        );
+        await s.answerAsk(id, AskStatus.later, by: '아빠');
+      },
+    );
+    final c = ProviderScope.containerOf(tester.element(find.byType(LifeWordmark)));
+    expect(c.read(ideaNewsProvider).marks, hasLength(1)); // 아빠가 바꿨다
+    await shot(tester, 'idea_badge');
+    await tester.tap(find.byType(LifeWordmark));
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byType(LifeWordmark));
+    await settle(tester);
+    expect(find.text('해결 중이에요'), findsOneWidget);
+    await tester.ensureVisible(find.text('스티커가 더 많으면 좋겠어'));
+    await tester.tap(find.text('스티커가 더 많으면 좋겠어'));
+    await settle(tester);
+    expect(find.text('해결했어요'), findsNothing); // 고르는 단추는 부모만
+    await tester.enterText(find.byKey(const Key('comment')), '고마워!');
+    await settle(tester);
+    await tester.tap(find.byTooltip('댓글 보내기'));
+    await settle(tester);
+    await shot(tester, 'idea_child');
+    final notes = await s.db.select(s.db.heartNotes).get();
+    expect(notes.where((n) => n.kind == 'comment'), hasLength(1));
     await finish(tester);
   });
 
