@@ -8,11 +8,13 @@ import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
+import 'story_talk.dart';
 
 // 물어보고 답을 받는 두 가지.
 // - 소원 물어보기: 아이가 가게에 없는 소원을 묻고, 엄마·아빠가 가게에 넣거나 답을 한다.
 //   넣어 준다고 약속하지 않는다. 하트 수는 부모가 정한다.
-// - 앱에 바라는 점: 가족 누구나 자기 폰에서 적고, 부모가 모아 보고 복사해 간다.
+// - 앱에 바라는 점: 가족 누구나 자기 폰에서 적고 댓글을 단다. 부모가 '해결 중'·'해결했어요'로 알려 주고,
+//   한꺼번에 복사해 간다. 맨 위 Lifecraft 글씨를 두 번 눌러도 열린다.
 
 String _day(DateTime d) => '${d.month}월 ${d.day}일';
 
@@ -345,7 +347,14 @@ class _AnswerState extends ConsumerState<_Answer> {
 
 const _areas = ['하트', '용돈', '수학·과학', '게임', '다른 앱'];
 
-/// 앱에 바라는 점. 아이도 부모도 쓰고, 부모는 끝난 것을 체크하고 한꺼번에 복사한다.
+/// 바라는 점의 모습. [AskStatus.later]를 '해결 중'으로 쓴다(옛 앱에서도 읽힌다).
+const _ideaSteps = [
+  (AskStatus.wait, '올렸어요', LifeColors.sub),
+  (AskStatus.later, '해결 중이에요', LifeColors.lav),
+  (AskStatus.yes, '해결했어요', LifeColors.fire),
+];
+
+/// 앱에 바라는 점. 아이도 부모도 쓰고, 누르면 댓글을 달 수 있다. 부모는 한꺼번에 복사한다.
 class IdeaPage extends ConsumerStatefulWidget {
   const IdeaPage({super.key, required this.childId});
   final String childId;
@@ -391,8 +400,18 @@ class _IdeaPageState extends ConsumerState<IdeaPage> {
   Widget build(BuildContext context) {
     final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     final all = ref.watch(ideasProvider);
-    final open = all.where((a) => a.status == AskStatus.wait).toList();
-    final done = all.where((a) => a.status != AskStatus.wait).toList();
+    // 해결 중인 것이 맨 위, 해결한 것은 아래에 따로
+    final open = [
+      for (final step in const [AskStatus.later, AskStatus.wait])
+        ...all.where((i) => i.ask.status == step),
+    ];
+    final done = all.where((i) => i.ask.status == AskStatus.yes).toList();
+    final news = ref.watch(ideaNewsProvider);
+    if (news.marks.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(openedCardsProvider.notifier).openAll(news.marks);
+      });
+    }
     return HeartSubPage(
       title: '앱에 바라는 점',
       child: HeartBody(
@@ -451,64 +470,235 @@ class _IdeaPageState extends ConsumerState<IdeaPage> {
                       small: true,
                       dark: false,
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: ideasText(open)));
+                        Clipboard.setData(ClipboardData(text: ideasText([for (final i in open) i.ask])));
                         heartToast(context, '복사했어요. 원하는 곳에 붙여 넣으세요.');
                       },
                     ),
             ),
-          for (final a in open) _row(a, isChild),
-          if (done.isNotEmpty) SectionTitle(isChild ? '다 된 것' : '끝난 요청'),
-          for (final a in done) _row(a, isChild),
+          for (final i in open) _IdeaRow(i, fresh: news.talks.containsKey(i.ask.id)),
+          if (done.isNotEmpty) SectionTitle(isChild ? '해결한 것' : '해결한 요청'),
+          for (final i in done) _IdeaRow(i, fresh: news.talks.containsKey(i.ask.id)),
+          Text(
+            isChild
+                ? '맨 위 Lifecraft 글씨를 두 번 누르면 언제든 여기로 올 수 있어.'
+                : '맨 위 Lifecraft 글씨를 두 번 누르면 언제든 여기로 올 수 있어요.',
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
         ],
       ),
     );
   }
+}
 
-  Widget _row(Ask a, bool isChild) {
-    final done = a.status != AskStatus.wait;
-    final service = ref.read(heartServiceProvider);
+class _IdeaStatus extends StatelessWidget {
+  const _IdeaStatus(this.ask);
+  final Ask ask;
+
+  @override
+  Widget build(BuildContext context) {
+    final (_, label, color) = _ideaSteps.firstWhere((s) => s.$1 == ask.status);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+      ),
+      child: Text(
+        label,
+        style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.ink),
+      ),
+    );
+  }
+}
+
+String _ideaBy(Ask a) => [if (a.area.isNotEmpty) a.area, a.author, _day(a.date)].join(' · ');
+
+class _IdeaRow extends ConsumerWidget {
+  const _IdeaRow(this.idea, {required this.fresh});
+  final Idea idea;
+
+  /// 안 읽은 댓글이 있다
+  final bool fresh;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = idea.ask;
+    final talks = ref.watch(commentsProvider(idea.childId))[a.id]?.length ?? 0;
     return LifeCard(
-      child: Row(
+      onTap: () => openHeartPage(context, IdeaTalkPage(childId: idea.childId, id: a.id)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  [if (a.area.isNotEmpty) a.area, a.author, _day(a.date)].join(' · '),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _ideaBy(a),
                   style: lifeText(AppText.label, weight: FontWeight.w700, color: LifeColors.sub),
                 ),
-                Text(a.text, style: lifeText(AppText.title, height: 1.5)),
+              ),
+              _IdeaStatus(a),
+            ],
+          ),
+          const SizedBox(height: AppGap.xs),
+          Text(
+            a.text,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: lifeText(AppText.title, height: 1.5),
+          ),
+          const SizedBox(height: AppGap.xs),
+          Row(
+            children: [
+              const Icon(Icons.chat_bubble_outline, size: 16, color: LifeColors.sub),
+              const SizedBox(width: AppGap.xs),
+              Badge(
+                isLabelVisible: fresh,
+                smallSize: 8,
+                child: Text(
+                  talks == 0 ? '댓글 달기' : '댓글 $talks',
+                  style: lifeText(AppText.body, weight: FontWeight.w700, color: LifeColors.sub),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 바라는 점 하나와 가족의 댓글. 부모는 여기서 어디까지 됐는지 알려 준다.
+class IdeaTalkPage extends ConsumerStatefulWidget {
+  const IdeaTalkPage({super.key, required this.childId, required this.id});
+  final String childId, id;
+
+  @override
+  ConsumerState<IdeaTalkPage> createState() => _IdeaTalkPageState();
+}
+
+class _IdeaTalkPageState extends ConsumerState<IdeaTalkPage> {
+  final _focus = FocusNode();
+  StoryComment? _replyTo;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete(Ask a, bool isChild) async {
+    final yes = await heartConfirm(
+      context,
+      isChild ? '이 글을 지울까?' : '이 요청을 지울까요?',
+      a.text,
+      '지우기',
+    );
+    if (!yes || !mounted) return;
+    await ref.read(heartServiceProvider).deleteNote(a.id);
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
+    final a = ref
+        .watch(asksProvider((childId: widget.childId, kind: AskKind.idea)))
+        .where((x) => x.id == widget.id)
+        .firstOrNull;
+    if (a == null) {
+      // 그사이 다른 폰에서 지웠다
+      return HeartSubPage(
+        title: '앱에 바라는 점',
+        child: Center(child: Text(isChild ? '지운 글이야.' : '지운 글이에요.')),
+      );
+    }
+    final fresh = ref.watch(ideaNewsProvider).talks[a.id];
+    if (fresh != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(openedCardsProvider.notifier).openAll(fresh);
+      });
+    }
+    return HeartSubPage(
+      title: '앱에 바라는 점',
+      child: Column(
+        children: [
+          Expanded(
+            child: HeartBody(
+              gap: AppGap.md,
+              children: [
+                LifeCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        _ideaBy(a),
+                        style: lifeText(
+                          AppText.label,
+                          weight: FontWeight.w700,
+                          color: LifeColors.sub,
+                        ),
+                      ),
+                      const SizedBox(height: AppGap.xs),
+                      Text(a.text, style: lifeText(AppText.titleLg, height: 1.5)),
+                      const SizedBox(height: AppGap.md),
+                      if (isChild)
+                        Align(alignment: Alignment.centerLeft, child: _IdeaStatus(a))
+                      else
+                        Wrap(
+                          spacing: AppGap.snug,
+                          children: [
+                            for (final (status, label, _) in _ideaSteps)
+                              ChoiceChip(
+                                label: Text(label),
+                                selected: a.status == status,
+                                onSelected: (_) => ref
+                                    .read(heartServiceProvider)
+                                    .answerAsk(a.id, status, by: editorName(ref)),
+                              ),
+                          ],
+                        ),
+                      if (!isChild || a.author == editorName(ref))
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: InkWell(
+                            onTap: () => _delete(a, isChild),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+                              child: Text(
+                                '지우기',
+                                style: lifeText(
+                                  AppText.body,
+                                  weight: FontWeight.w800,
+                                  color: LifeColors.sub,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                StoryTalk(
+                  childId: widget.childId,
+                  storyId: a.id,
+                  onReply: (c) {
+                    setState(() => _replyTo = c);
+                    _focus.requestFocus();
+                  },
+                ),
               ],
             ),
           ),
-          if (!isChild || a.author == editorName(ref))
-            IconButton(
-              tooltip: '지우기',
-              visualDensity: VisualDensity.compact,
-              onPressed: () async {
-                final yes = await heartConfirm(
-                  context,
-                  isChild ? '이 글을 지울까?' : '이 요청을 지울까요?',
-                  a.text,
-                  '지우기',
-                );
-                if (yes) await service.deleteNote(a.id);
-              },
-              icon: const Icon(Icons.close, size: 18),
-            ),
-          if (isChild)
-            TickMark(done)
-          else
-            IconButton(
-              tooltip: done ? '아직 안 끝났어요' : '다 됐어요',
-              onPressed: () => service.answerAsk(
-                a.id,
-                done ? AskStatus.wait : AskStatus.yes,
-                by: editorName(ref),
-              ),
-              icon: TickMark(done),
-            ),
+          CommentBar(
+            childId: widget.childId,
+            storyId: a.id,
+            focus: _focus,
+            replyTo: _replyTo,
+            markSeen: false,
+            onDone: () => setState(() => _replyTo = null),
+          ),
         ],
       ),
     );

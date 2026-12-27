@@ -196,7 +196,7 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('앱에 바라는 점'),
         subtitle: Text(switch (ref
             .watch(ideasProvider)
-            .where((a) => a.status == AskStatus.wait)
+            .where((i) => i.ask.status != AskStatus.yes)
             .length) {
           0 => parent ? '고치고 싶은 것이나 새 기능을 적어 두세요' : '바뀌면 좋겠는 것을 적어 봐',
           final n => parent ? '모인 요청 $n개' : '$n개를 적어 뒀어',

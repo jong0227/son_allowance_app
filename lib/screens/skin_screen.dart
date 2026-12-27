@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 import '../providers/settings_provider.dart';
@@ -58,6 +59,13 @@ class _SkinPageState extends ConsumerState<SkinPage> {
   Future<void> _send(ActiveSkin skin) async {
     if (!await _parentOk(context, ref)) return;
     await Share.shareXFiles([XFile(skin.zip.path, mimeType: 'application/zip')]);
+  }
+
+  /// 스킨 그림을 만들 때 AI에게 붙여 넣을 글
+  Future<void> _copyGuide() async {
+    final guide = await rootBundle.loadString('assets/skin_guide.txt');
+    await Clipboard.setData(ClipboardData(text: guide));
+    if (mounted) heartToast(context, '지침을 복사했어요. ChatGPT에 붙여 넣으세요.');
   }
 
   /// 남겨 둔 스킨으로 바꾼다. null이면 기본 그림.
@@ -143,6 +151,8 @@ class _SkinPageState extends ConsumerState<SkinPage> {
           _choice(null, on: skin == null),
           for (final s in saved) _choice(s, on: s.dir == skin?.dir),
           PillButton(_busy ? '파일을 살펴보고 있어요…' : '파일에서 불러오기', onPressed: _busy ? null : _pick),
+          if (!ref.watch(settingsProvider.select((s) => s.isChild)))
+            PillButton('GPT에게 줄 그림 지침 복사', dark: false, onPressed: _copyGuide),
           LifeCard(
             color: LifeColors.warm,
             child: Text(

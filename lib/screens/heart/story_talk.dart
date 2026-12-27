@@ -129,11 +129,20 @@ class _Like extends ConsumerWidget {
   }
 }
 
-/// 이야기 아래의 하트와 댓글들
+/// 이야기(또는 앱에 바라는 점) 아래의 하트와 댓글들
 class StoryTalk extends ConsumerWidget {
-  const StoryTalk({super.key, required this.childId, required this.story, required this.onReply});
+  const StoryTalk({
+    super.key,
+    required this.childId,
+    required this.storyId,
+    this.seen,
+    required this.onReply,
+  });
   final String childId;
-  final Story story;
+  final String storyId;
+
+  /// 부모의 '봤어요'
+  final HeartNote? seen;
 
   /// '답글 달기'를 누른 댓글
   final ValueChanged<StoryComment> onReply;
@@ -141,10 +150,10 @@ class StoryTalk extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
-    final comments = ref.watch(commentsProvider(childId))[story.id] ?? const <StoryComment>[];
-    final likes = ref.watch(likesProvider(childId))[story.id] ?? const <String>{};
+    final comments = ref.watch(commentsProvider(childId))[storyId] ?? const <StoryComment>[];
+    final likes = ref.watch(likesProvider(childId))[storyId] ?? const <String>{};
     final names = [for (final w in likes) _nameOf(ref, childId, w)];
-    final seen = story.seen;
+    final seen = this.seen;
     final sub = lifeText(AppText.body, color: LifeColors.sub);
     return LifeCard(
       padding: const EdgeInsets.fromLTRB(14, 6, 8, 10),
@@ -163,7 +172,7 @@ class StoryTalk extends ConsumerWidget {
                   style: sub,
                 ),
               ),
-              _Like(childId: childId, target: story.id, size: 26),
+              _Like(childId: childId, target: storyId, size: 26),
             ],
           ),
           // 댓글이 생기기 전 버전의 답장과 칭찬 카드로 보낸 답
@@ -303,12 +312,16 @@ class CommentBar extends ConsumerStatefulWidget {
     required this.storyId,
     required this.focus,
     this.replyTo,
+    this.markSeen = true,
     required this.onDone,
   });
   final String childId;
   final String storyId;
   final FocusNode focus;
   final StoryComment? replyTo;
+
+  /// 부모가 달면 '봤어요'도 남길지. 이야기에만 쓴다.
+  final bool markSeen;
 
   /// 보냈거나 답글을 그만둘 때
   final VoidCallback onDone;
@@ -346,7 +359,7 @@ class _CommentBarState extends ConsumerState<CommentBar> {
             _text.text,
             replyTo: widget.replyTo?.id,
             by: editorName(ref),
-            isParent: !ref.read(settingsProvider).isChild,
+            isParent: widget.markSeen && !ref.read(settingsProvider).isChild,
           ),
     );
     if (!mounted) return;

@@ -444,10 +444,36 @@ final newAnswersProvider = Provider.family<List<Ask>, String>((ref, childId) {
 });
 
 /// 앱에 바라는 점. 아이가 둘이어도 한곳에 모은다.
-final ideasProvider = Provider<List<Ask>>((ref) => [
+typedef Idea = ({String childId, Ask ask});
+
+final ideasProvider = Provider<List<Idea>>((ref) => [
       for (final c in ref.watch(childrenListProvider).valueOrNull ?? const <Child>[])
-        ...ref.watch(asksProvider((childId: c.id, kind: AskKind.idea))),
-    ]..sort((a, b) => b.date.compareTo(a.date)));
+        for (final a in ref.watch(asksProvider((childId: c.id, kind: AskKind.idea))))
+          (childId: c.id, ask: a),
+    ]..sort((a, b) => b.ask.date.compareTo(a.ask.date)));
+
+/// 바라는 점에서 이 폰이 아직 안 본 소식. [marks]는 남이 올렸거나 '해결 중'·'해결했어요'로 바꾼 것,
+/// [talks]는 바라는 점 id → 남이 단 새 댓글 id들. 맨 위 Lifecraft 글씨의 빨간 점이 된다.
+final ideaNewsProvider =
+    Provider<({List<String> marks, Map<String, List<String>> talks})>((ref) {
+  final from = ref.watch(todayProvider).subtract(const Duration(days: 14));
+  final me = ref.watch(settingsProvider.select((s) => s.deviceOwner));
+  final opened = ref.watch(openedCardsProvider);
+  final marks = <String>[];
+  final talks = <String, List<String>>{};
+  for (final (:childId, ask: a) in ref.watch(ideasProvider)) {
+    final byOther = a.status == AskStatus.wait
+        ? a.author != me && !a.date.isBefore(from)
+        : a.answeredBy != me;
+    if (byOther && !opened.contains(a.mark)) marks.add(a.mark);
+    final fresh = [
+      for (final c in ref.watch(commentsProvider(childId))[a.id] ?? const <StoryComment>[])
+        if (c.author != me && !opened.contains(c.id) && !c.date.isBefore(from)) c.id,
+    ];
+    if (fresh.isNotEmpty) talks[a.id] = fresh;
+  }
+  return (marks: marks, talks: talks);
+});
 
 /// 이야기나 댓글 id → 하트를 누른 사람들
 final likesProvider = Provider.family<Map<String, Set<String>>, String>((ref, childId) {
