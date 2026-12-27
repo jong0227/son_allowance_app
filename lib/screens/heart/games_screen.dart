@@ -48,6 +48,7 @@ enum HeartGame {
     required List<DuelCharacter> characters,
     required int stickers,
     required bool direct,
+    Future<void> Function(int slot)? onKeep,
   }) => switch (this) {
     HeartGame.marble => MarbleStage(key: key, slots: slots, onReady: onReady),
     HeartGame.ladder => LadderStage(key: key, slots: slots, onReady: onReady),
@@ -61,6 +62,7 @@ enum HeartGame {
       characters: characters,
       stickers: stickers,
       direct: direct,
+      onKeep: onKeep,
     ),
   };
 
@@ -335,17 +337,27 @@ class _GamePageState extends ConsumerState<GamePage> {
       small: '비밀 조종기를 찾았다!',
       big: '이번엔 네가 직접 움직여',
       extra: Text(
-        '친구마다 선물을 하나씩 들고 있어.\n끝까지 남은 친구의 선물을 받아!\n\n맵을 끌면 움직이고, 쏘는 건 알아서 해.\n위험하면 구르고, 떨어진 별을 주워!',
+        '친구마다 선물을 하나씩 들고 있어.\n끝까지 남은 친구의 선물을 받아!\n\n왼손으로 움직이고 오른손으로 굴러.\n쏘는 건 알아서 해. 별을 주우면 세져!\n두 판 하고 선물 하나를 고를 수 있어.',
         textAlign: TextAlign.center,
         style: lifeText(AppText.body, color: LifeColors.sub),
       ),
     );
   }
 
+  /// 저장한 줄. 직접 한 판의 선물로 바꿀 때 쓴다.
+  String? _saved;
+  Future<void> _keep(int slot) async {
+    final id = _saved, slots = _playing;
+    if (id == null || slots == null) return;
+    await heartTry(
+      context,
+      () => ref.read(heartServiceProvider).changeSpin(id, slots[slot], by: editorName(ref)),
+    );
+  }
+
   Future<void> _play(List<SpinSlot> slots, DateTime? secretWeek) async {
     setState(() => _playing = slots);
     int? index;
-    String? saved;
     final direct = _direct;
     final ok = await heartTry(context, () async {
       index = await ref
@@ -355,7 +367,7 @@ class _GamePageState extends ConsumerState<GamePage> {
             by: editorName(ref),
             game: widget.game.name,
             games: _allGames,
-            saved: (id) => saved = id,
+            saved: (id) => _saved = id,
           );
       if (direct && secretWeek != null) {
         await ref
@@ -375,8 +387,8 @@ class _GamePageState extends ConsumerState<GamePage> {
     if (!shown || !mounted) return;
     // 직접 한 판은 이긴 친구가 든 선물을 받는다.
     final won = direct ? _stage.currentState?.won : null;
-    if (won != null && saved != null) {
-      await ref.read(heartServiceProvider).changeSpin(saved!, slots[won], by: editorName(ref));
+    if (won != null) {
+      await _keep(won);
       if (!mounted) return;
     }
     HapticFeedback.heavyImpact();
@@ -440,6 +452,7 @@ class _GamePageState extends ConsumerState<GamePage> {
                     characters: ref.watch(duelCharactersProvider),
                     stickers: ref.watch(stickerCountProvider(widget.childId)),
                     direct: _direct,
+                    onKeep: _keep,
                   ),
                 ),
               ),

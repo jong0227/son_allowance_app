@@ -15,7 +15,7 @@ void main() {
     for (var seed = 0; seed < 900; seed++) {
       final cast = ([...DuelWeapon.values]..shuffle(Random(seed))).take(8).toList();
       final duel = Duel(cast, seed: seed);
-      while (duel.winner == null && duel.time < 70) {
+      while (duel.winner == null && duel.time < 95) {
         duel.step(1 / 40);
       }
       expect(duel.winner, isNotNull, reason: '$seed번째 판이 안 끝났다');
@@ -41,14 +41,14 @@ void main() {
   test('직접 움직이는 선수는 시킨 쪽으로 가고, 가만히 있어도 끝난다', () {
     final duel = Duel([DuelWeapon.shotgun, DuelWeapon.sniper, DuelWeapon.ink], seed: 3, direct: 0);
     final me = duel.fighters.first;
-    final before = (me.x - Duel.centerX).abs() + (me.y - Duel.centerY).abs();
+    final before = (me.x - duel.centerX).abs() + (me.y - duel.centerY).abs();
     me
-      ..moveX = (Duel.centerX - me.x).sign
-      ..moveY = (Duel.centerY - me.y).sign;
+      ..moveX = (duel.centerX - me.x).sign
+      ..moveY = (duel.centerY - me.y).sign;
     for (var i = 0; i < 40; i++) {
       duel.step(1 / 60);
     }
-    expect((me.x - Duel.centerX).abs() + (me.y - Duel.centerY).abs(), lessThan(before - 20));
+    expect((me.x - duel.centerX).abs() + (me.y - duel.centerY).abs(), lessThan(before - 20));
     me
       ..moveX = 0
       ..moveY = 0;
@@ -86,6 +86,25 @@ void main() {
     expect(duel.hidden(me), isTrue);
     me.lurk = Duel.lurkMax;
     expect(duel.hidden(me), isFalse);
+  });
+
+  test('큰 맵은 어디든 걸어갈 수 있다', () {
+    final duel = Duel(DuelWeapon.values.take(3).toList(), seed: 1, direct: 0);
+    bool open(int x, int y) => duel.map[y][x] == DuelTile.road || duel.map[y][x] == DuelTile.bush;
+    final seen = {(0, 0)};
+    final queue = [(0, 0)];
+    while (queue.isNotEmpty) {
+      final (x, y) = queue.removeLast();
+      for (final (a, b) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) {
+        if (a < 0 || b < 0 || a >= duel.cols || b >= duel.rows || !open(a, b)) continue;
+        if (seen.add((a, b))) queue.add((a, b));
+      }
+    }
+    for (var y = 0; y < duel.rows; y++) {
+      for (var x = 0; x < duel.cols; x++) {
+        if (open(x, y)) expect(seen, contains((x, y)));
+      }
+    }
   });
 
   test('영어 일기 이어 쓴 날과 이레 묶음', () {

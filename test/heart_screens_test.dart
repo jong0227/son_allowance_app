@@ -30,6 +30,7 @@ import 'package:son_allowance_app/screens/heart/sticker_screen.dart';
 import 'package:son_allowance_app/screens/heart/story_screen.dart';
 import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
+import 'package:son_allowance_app/screens/heart/duel_arena.dart';
 import 'package:son_allowance_app/screens/heart/duel_stage.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 import 'package:son_allowance_app/services/key_box.dart';
@@ -892,21 +893,59 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('직접 대결하기!'));
     await settle(tester);
-    final finger = await tester.startGesture(tester.getCenter(find.byType(DuelStage)));
-    await finger.moveBy(const Offset(-40, -30));
-    await tester.pump(const Duration(milliseconds: 80));
-    await shot(tester, 'duel_direct');
-    expect(find.bySemanticsLabel('구르기'), findsOneWidget);
-    for (var i = 0; i < 45; i++) {
+    expect(find.byType(DuelArenaPage), findsOneWidget);
+    expect(tester.takeException(), isNull, reason: '가로로 돌지 않는 화면에서도 넘치지 않는다');
+    await shot(tester, 'arena_tall');
+    tester.view.physicalSize = const Size(740, 360);
+    await settle(tester);
+    final finger = await tester.startGesture(const Offset(120, 250));
+    await finger.moveBy(const Offset(10, -45));
+    for (var i = 0; i < 25; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    await tester.tap(find.text('구르기!')); // 끌고 있는 동안 다른 손가락으로
+    await tester.tapAt(const Offset(650, 280)); // 움직이는 동안 오른손으로 구른다
     await tester.pump(const Duration(milliseconds: 60));
-    await shot(tester, 'duel_roll');
+    await shot(tester, 'arena_play');
     await finger.up();
-    for (var i = 0; i < 80 && find.byType(Dialog).evaluate().isEmpty; i++) {
+    Future<void> until(Finder f) async {
+      for (var i = 0; i < 400 && f.evaluate().isEmpty; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
       await settle(tester);
+      expect(f, findsOneWidget);
     }
+
+    Future<String> row() async =>
+        (await tester.runAsync(() => s.db.select(s.db.wishOrders).get()))!.single.titleAtOrder;
+    await until(find.text('첫 판 선물이야!'));
+    expect(find.text(keepWords(await row())), findsOneWidget, reason: '첫 판 선물은 바로 저장된다');
+    await shot(tester, 'arena_again');
+    await tester.tap(find.text('한 판 더!'));
+    await settle(tester);
+    await shot(tester, 'arena_pick');
+    await tester.tap(find.text('둘째 판 시작!'));
+    await settle(tester);
+    expect(find.text('둘째 판 시작!'), findsNothing);
+    // 나가기를 누르면 판이 멈추고 묻는다.
+    await tester.tap(find.byTooltip('나가기'));
+    await settle(tester);
+    await tester.tap(find.text('계속하기'));
+    final board = find.byWidgetPredicate(
+      (w) => w is Text && (w.data == '하나만 골라!' || w.data == '두 판 다 같은 선물이네!'),
+    );
+    await until(board);
+    await shot(tester, 'arena_choose');
+    if (find.text('좋아!').evaluate().isNotEmpty) {
+      await tester.tap(find.text('좋아!'));
+    } else {
+      await tester.tap(
+        find.descendant(of: find.byType(DuelArenaPage), matching: find.byType(LifeCard)).last,
+      );
+    }
+    await settle(tester);
+    expect(find.byType(DuelArenaPage), findsNothing);
+    tester.view.physicalSize = const Size(360, 740);
+    await settle(tester);
     expect(find.text('친구들 대결에서 나왔어!'), findsOneWidget);
     final got = (await s.db.select(s.db.wishOrders).get()).single; // 한 번만 쓴다
     expect(

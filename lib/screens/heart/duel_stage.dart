@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +9,7 @@ import '../../data/duel_cast.dart';
 import '../../services/duel.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'duel_arena.dart';
 import 'game_stages.dart';
 import 'heart_widgets.dart';
 
@@ -23,25 +23,47 @@ class DuelStage extends GameStage {
     required this.characters,
     required this.stickers,
     this.direct = false,
+    this.onKeep,
+    this.wide = false,
+    this.paused = false,
+    this.mine,
+    this.held,
+    this.onStart,
   });
   final List<DuelCharacter> characters;
   final int stickers;
 
-  /// 응원하는 선수를 아이가 직접 움직인다.
+  /// 고른 선수를 아이가 직접 움직인다. 여기서는 고르기만 하고 판은 [DuelArenaPage]에서 한다.
   final bool direct;
+
+  /// 직접 한 첫 판의 선물을 저장한다.
+  final Future<void> Function(int slot)? onKeep;
+
+  /// 여기부터는 [DuelArenaPage]만 쓴다. 가로 전체 화면의 큰 맵
+  final bool wide;
+  final bool paused;
+  final String? mine;
+  final Map<String, int>? held;
+
+  /// 있으면 선수를 다시 고르는 중이다.
+  final VoidCallback? onStart;
 
   @override
   GameStageState createState() => _DuelState();
 }
 
 const _ink = Color(0xFF302343);
+
 /// 맵 둘레의 풀밭. 가장자리에 선 선수와 이름이 잘리지 않게 한다.
-const _view = Rect.fromLTRB(-44, -70, Duel.width + 44, Duel.height + 22);
+const _view = Rect.fromLTRB(-44, -70, 844, 972);
 
 const _mineColor = Color(0xFF8064C8);
 
 /// 이긴 선수를 보여 주는 시간(초)
 const _cheerTime = 2.4;
+
+/// 핸들을 끝까지 민 거리
+const _reach = 52.0;
 
 class _DuelState extends GameStageState<DuelStage> {
   late final Ticker _ticker;
@@ -61,8 +83,16 @@ class _DuelState extends GameStageState<DuelStage> {
   String _say = '';
   Offset? _from, _to;
 
+  /// 핸들을 잡은 손가락
+  int? _finger;
+
+  /// 큰 맵에서 지금 보여 주는 곳의 가운데와 크기(판의 거리)
+  Offset? _cam;
+  Size _seen = Size.zero;
+  int? _result;
+
   /// 직접 하는 판에서 친구마다 든 선물(칸 번호). 선물을 먼저, 할인권을 나중에 나눠 준다.
-  late final _held = <String, int>{};
+  late final _held = widget.held ?? <String, int>{};
   late final _order = [
     for (final gift in [true, false])
       ...[
@@ -81,8 +111,9 @@ class _DuelState extends GameStageState<DuelStage> {
 
   @override
   int? get won {
+    if (!widget.wide) return _result;
     final w = _duel.winner;
-    return widget.direct && w != null ? _slotOf(_cast[w.id]) : null;
+    return w == null ? null : _slotOf(_cast[w.id]);
   }
 
   static const _pickGift = '받고 싶은 선물을 든 친구를 골라!';
@@ -94,6 +125,7 @@ class _DuelState extends GameStageState<DuelStage> {
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
+    _mine = widget.mine;
     _reset();
   }
 
@@ -121,10 +153,10 @@ class _DuelState extends GameStageState<DuelStage> {
     _cast = widget.direct
         ? drawDuelCast(all, mine, widget.stickers, most: Duel.handCast)
         : drawDuelCast(all, mine, widget.stickers);
-    _duel = Duel(
-      [for (final c in _cast) c.weapon],
-      direct: widget.direct ? _cast.indexOf(mine) : null,
-    );
+    _duel = Duel([
+      for (final c in _cast) c.weapon,
+    ], direct: widget.wide ? _cast.indexOf(mine) : null);
+    _cam = null;
     _won = 0;
     _seenOut = 0;
     _say = widget.direct ? _pickGift : '응원할 선수를 골라 줘';
@@ -186,13 +218,32 @@ class _DuelState extends GameStageState<DuelStage> {
   }
 
   @override
-  Future<bool> play(int index) {
+  Future<bool> play(int index) async {
+    if (!widget.direct || widget.wide) return _run(index);
+    _slotOf(_cast.first); // 선물을 나눠 둔다
+    final got = await Navigator.of(context).push<int>(
+      MaterialPageRoute(
+        builder: (_) => DuelArenaPage(
+          slots: widget.slots,
+          characters: widget.characters,
+          stickers: widget.stickers,
+          mine: _mine!,
+          held: _held,
+          keep: widget.onKeep ?? (_) async {},
+        ),
+      ),
+    );
+    _result = got;
+    return mounted;
+  }
+
+  Future<bool> _run(int index) {
     final done = Completer<bool>();
     setState(() {
       if (_won > 0) _reset();
       _done = done;
       _gift = widget.slots[index].title;
-      _say = widget.direct ? '맵을 끌어서 움직여! 별을 주우면 세져' : '시작! 누가 끝까지 남을까?';
+      _say = widget.direct ? '별을 주우면 세져!' : '시작! 누가 끝까지 남을까?';
       _last = Duration.zero;
       // 움직임을 줄인 폰에서는 끝난 모습만 보여 준다.
       while (calm && !widget.direct && _duel.winner == null) {
@@ -207,15 +258,24 @@ class _DuelState extends GameStageState<DuelStage> {
     // 잠깐 멈췄다 돌아와도 한꺼번에 많이 건너뛰지 않게 한다.
     var d = min(1.0, (now - _last).inMicroseconds / 1e6);
     _last = now;
+    if (widget.paused) return;
+    // 내가 진 뒤에는 남은 판을 빨리 보여 준다.
+    if (widget.wide && _duel.winner == null && !_me.playing) d *= 3;
     if (_duel.winner != null) _won += d;
     if (_duel.winner == null && _duel.playing.length == 2 && !widget.direct) d *= .7;
     while (d > 0) {
       final booms = _duel.effects.where((f) => f.kind == DuelFxKind.boom).length;
       _duel.step(min(d, 1 / 60));
-      if (_duel.effects.where((f) => f.kind == DuelFxKind.boom).length > booms) _shake = 12;
+      if (_duel.effects.where((f) => f.kind == DuelFxKind.boom).length > booms) {
+        final b = _duel.effects.lastWhere((f) => f.kind == DuelFxKind.boom);
+        // 큰 맵에서는 멀리서 터진 것에 흔들리지 않는다.
+        if (!widget.wide || (Offset(b.x, b.y) - (_cam ?? Offset.zero)).distance < 500) _shake = 12;
+      }
       _shake = max(0, _shake - 1);
       d -= 1 / 60;
     }
+    if (widget.wide) _look((now - _seenAt).inMicroseconds / 1e6);
+    _seenAt = now;
     if (_duel.beaten.length > _seenOut) {
       if (!calm) HapticFeedback.selectionClick();
       setState(() {
@@ -248,61 +308,9 @@ class _DuelState extends GameStageState<DuelStage> {
     if (_playing && _duel.roll(_me) && !calm) HapticFeedback.lightImpact();
   }
 
-  /// 직접 하는 동안 선수 고르는 줄 자리에 나오는 구르기 단추. 손가락이 닿자마자 구른다.
-  Widget _rollButton() => Listener(
-    onPointerDown: (_) => _roll(),
-    child: Semantics(
-      button: true,
-      label: '구르기',
-      onTap: _roll,
-      excludeSemantics: true,
-      child: AnimatedBuilder(
-        animation: _frame,
-        builder: (_, _) {
-          final wait = _me.playing ? _me.rollWait / Duel.rollEvery : 1.0;
-          return ClipRRect(
-            borderRadius: BorderRadius.circular(AppRadius.lg),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                const ColoredBox(color: LifeColors.fog),
-                FractionallySizedBox(
-                  alignment: Alignment.centerLeft,
-                  widthFactor: 1 - wait,
-                  child: ColoredBox(color: wait > 0 ? const Color(0xFFD9D0F2) : _mineColor),
-                ),
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      '구르기!',
-                      style: lifeText(
-                        AppText.numSm,
-                        weight: FontWeight.w900,
-                        color: wait > 0 ? LifeColors.sub : Colors.white,
-                      ),
-                    ),
-                    Text(
-                      '구르는 동안은 안 맞아',
-                      style: lifeText(
-                        AppText.label,
-                        weight: FontWeight.w700,
-                        color: wait > 0 ? LifeColors.sub : Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    ),
-  );
-
   /// 손가락을 처음 댄 곳에서 끈 쪽으로 간다.
   void _steer(Offset? from, Offset? to) {
-    if (!_playing || !widget.direct || _duel.winner != null) return;
+    if (!_playing || _duel.winner != null) from = to = null;
     _from = from;
     _to = to;
     final me = _me;
@@ -312,10 +320,197 @@ class _DuelState extends GameStageState<DuelStage> {
     }
     final v = to - from, k = v.distance;
     me
-      ..moveX = k > 12 ? v.dx / k : 0
-      ..moveY = k > 12 ? v.dy / k : 0;
-    if (k > 70) _to = from + v / k * 70;
+      ..moveX = k > 8 ? v.dx / k : 0
+      ..moveY = k > 8 ? v.dy / k : 0;
+    if (k > _reach) _to = from + v / k * _reach;
   }
+
+  Duration _seenAt = Duration.zero;
+
+  /// 화면이 나를 따라간다. 내가 지면 나를 이긴 선수를, 끝나면 이긴 선수를 본다.
+  void _look(double d) {
+    final p =
+        _duel.winner ??
+        (_me.playing
+            ? _me
+            : _me.beatenBy?.playing == true
+            ? _me.beatenBy!
+            : _duel.playing.first);
+    // 맵 끝에서는 멈춘다. 화면이 맵보다 크면 가운데에 둔다.
+    double hold(double at, double view, double all) {
+      final edge = view / 2 - 70;
+      return edge * 2 >= all ? all / 2 : at.clamp(edge, all - edge);
+    }
+
+    final to = Offset(hold(p.x, _seen.width, _duel.width), hold(p.y, _seen.height, _duel.height));
+    final from = _cam;
+    _cam = from == null ? to : from + (to - from) * min(1, d * 7);
+  }
+
+  Widget _controls(EdgeInsets pad, Size size) {
+    final home = Offset(pad.left + 96, size.height - pad.bottom - 92);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // 왼쪽 어디든 대면 그 자리에 핸들이 온다.
+            Expanded(
+              child: Listener(
+                key: const Key('duel_stick'),
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (e) {
+                  if (_finger != null) return;
+                  _finger = e.pointer;
+                  _steer(e.localPosition, e.localPosition);
+                },
+                onPointerMove: (e) {
+                  if (e.pointer == _finger) _steer(_from ?? e.localPosition, e.localPosition);
+                },
+                onPointerUp: _drop,
+                onPointerCancel: _drop,
+              ),
+            ),
+            // 오른쪽은 어디를 눌러도 구른다.
+            Expanded(
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => _roll(),
+                child: Semantics(button: true, label: '구르기', onTap: _roll),
+              ),
+            ),
+          ],
+        ),
+        IgnorePointer(child: CustomPaint(painter: _StickPainter(this, home))),
+        Positioned(
+          right: pad.right + 28,
+          bottom: pad.bottom + 28,
+          child: IgnorePointer(
+            child: AnimatedBuilder(
+              animation: _frame,
+              builder: (_, _) {
+                final wait = _me.playing ? _me.rollWait / Duel.rollEvery : 1.0;
+                return SizedBox.square(
+                  dimension: 112,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: wait > 0 ? const Color(0x99302343) : _mineColor,
+                        ),
+                      ),
+                      CircularProgressIndicator(
+                        value: 1 - wait,
+                        strokeWidth: 7,
+                        color: Colors.white,
+                        backgroundColor: Colors.white24,
+                      ),
+                      Center(
+                        child: Text(
+                          '구르기',
+                          style: lifeText(
+                            AppText.heading,
+                            weight: FontWeight.w900,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void _drop(PointerEvent e) {
+    if (e.pointer != _finger) return;
+    _finger = null;
+    _steer(null, null);
+  }
+
+  /// 가로 전체 화면
+  Widget _wideView(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final size = box.biggest;
+      // 화면 모양이 달라도 보이는 넓이는 같다(접는 폰의 펼친 화면은 가로로 돌지 않는다).
+      final k = sqrt(size.width * size.height / (1080 * 600));
+      _seen = size / k;
+      if (_cam == null || !_playing) {
+        _cam = null;
+        _look(1);
+      }
+      final safe = MediaQuery.paddingOf(context);
+      final pad = EdgeInsets.fromLTRB(
+        max(safe.left, 12),
+        max(safe.top, 12),
+        max(safe.right, 12),
+        max(safe.bottom, 12),
+      );
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          RepaintBoundary(
+            child: CustomPaint(painter: _DuelPainter(this), size: Size.infinite),
+          ),
+          if (_playing && _duel.winner == null) _controls(pad, size),
+          IgnorePointer(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(pad.left + 60, pad.top, pad.right + 132, 0),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xCC302343),
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                    child: Text(
+                      _say,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: lifeText(AppText.body, weight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: pad.right,
+            top: pad.top,
+            width: 120,
+            height: 84,
+            child: IgnorePointer(child: CustomPaint(painter: _MiniMap(this))),
+          ),
+          if (widget.onStart case final start?)
+            Align(
+              alignment: Alignment.bottomCenter,
+              child: ColoredBox(
+                color: const Color(0xCC302343),
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(pad.left, AppGap.sm, pad.right, pad.bottom),
+                  child: Row(
+                    children: [
+                      Expanded(child: SizedBox(height: 104, child: _choices())),
+                      const SizedBox(width: AppGap.md),
+                      PillButton('둘째 판 시작!', onPressed: start),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 
   _Label label(String text, double size, Color color) =>
       _labels.putIfAbsent((text, size, color), () => _Label(context, text, size, color));
@@ -324,31 +519,8 @@ class _DuelState extends GameStageState<DuelStage> {
     borderRadius: BorderRadius.circular(AppRadius.lg),
     child: AspectRatio(
       aspectRatio: _view.width / _view.height,
-      child: LayoutBuilder(
-        builder: (context, box) {
-          Offset at(PointerEvent e) =>
-              e.localPosition * (_view.width / box.maxWidth) + _view.topLeft;
-          final canvas = Listener(
-            onPointerDown: (e) => _steer(at(e), at(e)),
-            onPointerMove: (e) => _steer(_from ?? at(e), at(e)),
-            onPointerUp: (_) => _steer(null, null),
-            onPointerCancel: (_) => _steer(null, null),
-            child: RepaintBoundary(
-              child: CustomPaint(painter: _DuelPainter(this), size: Size.infinite),
-            ),
-          );
-          if (!widget.direct || !_playing) return canvas;
-          // 끌 때 화면이 위아래로 밀리지 않게 한다.
-          return RawGestureDetector(
-            gestures: {
-              EagerGestureRecognizer: GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
-                EagerGestureRecognizer.new,
-                (_) {},
-              ),
-            },
-            child: canvas,
-          );
-        },
+      child: RepaintBoundary(
+        child: CustomPaint(painter: _DuelPainter(this), size: Size.infinite),
       ),
     ),
   );
@@ -411,29 +583,30 @@ class _DuelState extends GameStageState<DuelStage> {
       : SkinImage(art.file!, size: 42, fallback: const SizedBox.square(dimension: 42));
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      _arena(),
-      const SizedBox(height: AppGap.sm),
-      Text(
-        _say,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        textAlign: TextAlign.center,
-        style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
-      ),
-      const SizedBox(height: AppGap.sm),
-      SizedBox(
-        height: widget.direct ? 104 : 88,
-        child: widget.direct && _playing ? _rollButton() : ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: widget.characters.length,
-          separatorBuilder: (_, _) => const SizedBox(width: AppGap.sm),
-          itemBuilder: (_, i) => _choice(widget.characters[i]),
-        ),
-      ),
-    ],
+  Widget build(BuildContext context) => widget.wide
+      ? _wideView(context)
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _arena(),
+            const SizedBox(height: AppGap.sm),
+            Text(
+              _say,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+            ),
+            const SizedBox(height: AppGap.sm),
+            SizedBox(height: widget.direct ? 104 : 88, child: _choices()),
+          ],
+        );
+
+  Widget _choices() => ListView.separated(
+    scrollDirection: Axis.horizontal,
+    itemCount: widget.characters.length,
+    separatorBuilder: (_, _) => const SizedBox(width: AppGap.sm),
+    itemBuilder: (_, i) => _choice(widget.characters[i]),
   );
 }
 
@@ -488,16 +661,6 @@ class _Tiles {
   /// 칸 하나 그림의 크기. 풀과 벽이 칸 밖으로 조금 나온다.
   static const box = Rect.fromLTWH(-8, -18, 66, 76);
 
-  late final floor = _make(const Rect.fromLTWH(0, 0, Duel.width, Duel.height), (c) {
-    for (var y = 0; y < Duel.rows; y++) {
-      for (var x = 0; x < Duel.cols; x++) {
-        c.drawRect(
-          Rect.fromLTWH(x * 50, y * 50, 50, 50),
-          _fill((x + y).isEven ? const Color(0xFFEDC28A) : const Color(0xFFE7B878)),
-        );
-      }
-    }
-  });
   late final wall = _block(const Color(0xFFC4785A), const Color(0xFF7A4B3A));
   late final crate = _block(const Color(0xFFD99A52), const Color(0xFF8A5530), wood: true);
   late final bush = _make(box, (c) {
@@ -505,7 +668,13 @@ class _Tiles {
       RRect.fromLTRBR(-3, -7, 53, 52, const Radius.circular(13)),
       _fill(const Color(0xFF3F8A35)),
     );
-    for (final (x, y) in const [(12.0, 6.0), (36.0, 2.0), (24.0, 20.0), (8.0, 30.0), (41.0, 27.0)]) {
+    for (final (x, y) in const [
+      (12.0, 6.0),
+      (36.0, 2.0),
+      (24.0, 20.0),
+      (8.0, 30.0),
+      (41.0, 27.0),
+    ]) {
       c.drawCircle(Offset(x, y), 12, _fill(const Color(0xFF5CB549)));
     }
     for (final (x, y) in const [(14.0, 1.0), (37.0, -2.0), (25.0, 15.0)]) {
@@ -534,16 +703,13 @@ class _Tiles {
       ..translate(-area.left, -area.top);
     draw(canvas);
     final picture = recorder.endRecording();
-    final image = picture.toImageSync(
-      (area.width * _scale).ceil(),
-      (area.height * _scale).ceil(),
-    );
+    final image = picture.toImageSync((area.width * _scale).ceil(), (area.height * _scale).ceil());
     picture.dispose();
     return image;
   }
 
   void dispose() {
-    for (final i in [floor, wall, crate, bush]) {
+    for (final i in [wall, crate, bush]) {
       i.dispose();
     }
   }
@@ -567,31 +733,51 @@ class _DuelPainter extends CustomPainter {
       ..color = Colors.white.withValues(alpha: alpha),
   );
 
-  void _eachTile(DuelTile tile, void Function(double x, double y) draw) {
-    for (var y = 0; y < Duel.rows; y++) {
-      for (var x = 0; x < Duel.cols; x++) {
-        if (duel.map[y][x] == tile) draw(x * Duel.tile, y * Duel.tile);
+  late Rect _area = _view;
+
+  void _inView(void Function(int x, int y) draw) {
+    int at(double v, int most) => (v / Duel.tile).floor().clamp(0, most - 1);
+    for (var y = at(_area.top - 60, duel.rows); y <= at(_area.bottom + 60, duel.rows); y++) {
+      for (var x = at(_area.left - 60, duel.cols); x <= at(_area.right + 60, duel.cols); x++) {
+        draw(x, y);
       }
     }
+  }
+
+  void _eachTile(DuelTile tile, void Function(double x, double y) draw) {
+    _inView((x, y) {
+      if (duel.map[y][x] == tile) draw(x * Duel.tile, y * Duel.tile);
+    });
   }
 
   @override
   void paint(Canvas canvas, Size size) {
     final t = duel.time;
+    if (s.widget.wide) {
+      _area = Rect.fromCenter(center: s._cam!, width: s._seen.width, height: s._seen.height);
+    }
     canvas
       ..save()
-      ..scale(size.width / _view.width)
-      ..translate(-_view.left, -_view.top)
-      ..drawRect(_view, _fill(const Color(0xFF7DB765)));
+      ..clipRect(Offset.zero & size)
+      ..scale(size.width / _area.width)
+      ..translate(-_area.left, -_area.top)
+      ..drawRect(_area, _fill(const Color(0xFF7DB765)));
     if (s._shake > 0 && !s.calm) {
       canvas.translate(sin(t * 90) * s._shake * .5, cos(t * 77) * s._shake * .5);
     }
-    _image(canvas, s._tiles.floor, const Rect.fromLTWH(0, 0, Duel.width, Duel.height));
+    canvas.drawRect(Rect.fromLTWH(0, 0, duel.width, duel.height), _fill(const Color(0xFFE7B878)));
+    final light = _fill(const Color(0xFFEDC28A));
+    _inView((x, y) {
+      if ((x + y).isEven) canvas.drawRect(Rect.fromLTWH(x * 50, y * 50, 50, 50), light);
+    });
     for (final f in duel.fires) {
       _fire(canvas, f, t);
     }
     _eachTile(DuelTile.water, (x, y) => _water(canvas, x, y, t));
-    for (final (tile, image) in [(DuelTile.wall, s._tiles.wall), (DuelTile.crate, s._tiles.crate)]) {
+    for (final (tile, image) in [
+      (DuelTile.wall, s._tiles.wall),
+      (DuelTile.crate, s._tiles.crate),
+    ]) {
       _eachTile(tile, (x, y) => _image(canvas, image, _Tiles.box.translate(x, y)));
     }
     for (final (i, star) in duel.stars.indexed) {
@@ -628,7 +814,7 @@ class _DuelPainter extends CustomPainter {
       if (ready > 0) {
         s
             .label('${(ready / Duel.readyTime * 3).ceil()}', 130, Colors.white)
-            .paint(canvas, Duel.centerX, Duel.centerY + 60);
+            .paint(canvas, _area.center.dx, _area.center.dy + 40);
       } else if (me.playing && me.lurk > Duel.lurkMax - 1.5) {
         // 너무 오래 숨으면 들킨다고 미리 알려 준다.
         s
@@ -637,22 +823,16 @@ class _DuelPainter extends CustomPainter {
       }
     }
     if (_cheering) _cheer(canvas, duel.winner!);
-    if (s._from case final from? when s._to != null) {
-      canvas
-        ..drawCircle(from, 70, _fill(const Color(0x55FFFFFF)))
-        ..drawCircle(s._to!, 30, _fill(const Color(0xBBFFFFFF)));
-    }
+    canvas.restore();
+    if (s.widget.wide) return;
     canvas
-      ..restore()
       ..save()
       ..scale(size.width / _view.width)
       ..drawRRect(
         RRect.fromLTRBR(694, 10, 872, 58, const Radius.circular(14)),
         _fill(const Color(0xCC302343)),
       );
-    s
-        .label('남은 선수 ${duel.playing.length}', 28, Colors.white)
-        .paint(canvas, 783, 53, edged: false);
+    s.label('남은 선수 ${duel.playing.length}', 28, Colors.white).paint(canvas, 783, 53, edged: false);
     canvas.restore();
   }
 
@@ -693,7 +873,8 @@ class _DuelPainter extends CustomPainter {
 
   void _portrait(Canvas c, DuelFighter p, double side, {bool happy = false}) {
     final who = s._cast[p.id];
-    final image = s._art[_DuelState._keyOf(happy ? who.happy : who.art)] ??
+    final image =
+        s._art[_DuelState._keyOf(happy ? who.happy : who.art)] ??
         s._art[_DuelState._keyOf(who.art)];
     if (image == null) {
       c
@@ -703,7 +884,12 @@ class _DuelPainter extends CustomPainter {
     }
     // 그림의 가로세로 비율을 지킨다.
     final long = max(image.width, image.height), w = side * image.width / long;
-    final to = Rect.fromLTWH(-w / 2, side * .4 - side * image.height / long, w, side * image.height / long);
+    final to = Rect.fromLTWH(
+      -w / 2,
+      side * .4 - side * image.height / long,
+      w,
+      side * image.height / long,
+    );
     final paint = Paint()..filterQuality = FilterQuality.medium;
     if (p.hit > 0 && p.playing) {
       paint.colorFilter = const ColorFilter.mode(Color(0x99FFFFFF), BlendMode.srcATop);
@@ -992,11 +1178,8 @@ class _DuelPainter extends CustomPainter {
   }
 
   void _fog(Canvas c) {
-    final all = _view.inflate(20);
-    final hole = Rect.fromCircle(
-      center: const Offset(Duel.centerX, Duel.centerY),
-      radius: duel.zone,
-    );
+    final all = _area.inflate(20);
+    final hole = Rect.fromCircle(center: Offset(duel.centerX, duel.centerY), radius: duel.zone);
     c
       ..drawPath(
         Path()
@@ -1033,7 +1216,7 @@ class _DuelPainter extends CustomPainter {
   }
 
   void _cheer(Canvas c, DuelFighter w) {
-    final x = w.x.clamp(110.0, Duel.width - 110), y = w.y.clamp(230.0, Duel.height - 100);
+    final x = w.x.clamp(110.0, duel.width - 110), y = w.y.clamp(230.0, duel.height - 100);
     final jump = s.calm ? 0.0 : sin(s._won * 9).abs() * 16;
     c
       ..drawCircle(Offset(x, y), 105, _fill(const Color(0x66FFFFFF)))
@@ -1042,9 +1225,15 @@ class _DuelPainter extends CustomPainter {
     _portrait(c, w, 180, happy: true);
     c.restore();
     final text = s.label(s._gift, 38, _ink);
-    final half = min(text.fill.width / 2 + 28, Duel.width / 2 - 12);
-    final mid = x.clamp(half + 12, Duel.width - half - 12);
-    final tag = RRect.fromLTRBR(mid - half, y - 205, mid + half, y - 135, const Radius.circular(22));
+    final half = min(text.fill.width / 2 + 28, duel.width / 2 - 12);
+    final mid = x.clamp(half + 12, duel.width - half - 12);
+    final tag = RRect.fromLTRBR(
+      mid - half,
+      y - 205,
+      mid + half,
+      y - 135,
+      const Radius.circular(22),
+    );
     c
       ..drawRRect(tag, _fill(Colors.white))
       ..drawRRect(tag, _line(_mineColor, 6));
@@ -1062,6 +1251,64 @@ class _DuelPainter extends CustomPainter {
   bool shouldRepaint(_DuelPainter old) => true;
 }
 
+/// 왼손 핸들. 손을 대지 않으면 왼쪽 아래에서 기다린다.
+class _StickPainter extends CustomPainter {
+  _StickPainter(this.s, this.home) : super(repaint: s._frame);
+  final _DuelState s;
+  final Offset home;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final at = s._from ?? home;
+    canvas
+      ..drawCircle(at, _reach + 14, _fill(const Color(0x55302343)))
+      ..drawCircle(at, _reach + 14, _line(const Color(0x99FFFFFF), 4))
+      ..drawCircle(s._to ?? at, 32, _fill(const Color(0xE6FFFFFF)));
+  }
+
+  @override
+  bool shouldRepaint(_StickPainter old) => true;
+}
+
+/// 오른쪽 위 작은 지도. 나(보라), 보이는 상대(빨강), 별(노랑), 독구름이 닿지 않는 곳
+class _MiniMap extends CustomPainter {
+  _MiniMap(this.s) : super(repaint: s._frame);
+  final _DuelState s;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final duel = s._duel, k = size.width / duel.width;
+    canvas
+      ..clipRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)))
+      ..drawRect(Offset.zero & size, _fill(const Color(0xCC5C8A2E)))
+      ..drawCircle(
+        Offset(duel.centerX, duel.centerY) * k,
+        duel.zone * k,
+        _fill(const Color(0xFFE7B878)),
+      );
+    for (final star in duel.stars) {
+      canvas.drawCircle(Offset(star.x, star.y) * k, 2.5, _fill(const Color(0xFFFFF1AC)));
+    }
+    for (final p in duel.playing) {
+      if (p == s._me || duel.hidden(p)) continue;
+      canvas.drawCircle(Offset(p.x, p.y) * k, 3.5, _fill(const Color(0xFFD8362F)));
+    }
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(10)),
+      _line(_ink, 6),
+    );
+    final me = s._me;
+    if (me.playing) {
+      canvas
+        ..drawCircle(Offset(me.x, me.y) * k, 5.5, _fill(Colors.white))
+        ..drawCircle(Offset(me.x, me.y) * k, 4, _fill(_mineColor));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MiniMap old) => true;
+}
+
 /// 대결 화면의 제목. [open]이면 반짝이고, 누르면 흔들린다. 일곱 번 누르면 [onFound].
 class DuelTitle extends StatefulWidget {
   const DuelTitle(this.text, {super.key, required this.open, required this.onFound});
@@ -1077,10 +1324,7 @@ class DuelTitle extends StatefulWidget {
 
 class _DuelTitleState extends State<DuelTitle> with TickerProviderStateMixin {
   late final _shine = AnimationController(vsync: this, duration: const Duration(seconds: 3));
-  late final _shake = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 420),
-  );
+  late final _shake = AnimationController(vsync: this, duration: const Duration(milliseconds: 420));
   int _taps = 0;
 
   @override
