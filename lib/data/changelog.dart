@@ -29,6 +29,14 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '2.5.3',
+    date: '2026년 12월 27일',
+    headline: '친구들 대결 다듬기',
+    changes: [
+      '친구들 대결을 더 재미있게 다듬었어요.',
+    ],
+  ),
+  ReleaseNote(
     version: '2.5.2',
     date: '2026년 12월 27일',
     headline: 'AI 친구와 영어를 더 잘 배우기',
