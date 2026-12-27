@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../data/duel_cast.dart';
+import '../../services/duel.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
@@ -20,6 +21,7 @@ class DuelArenaPage extends StatefulWidget {
     required this.stickers,
     required this.mine,
     required this.held,
+    required this.level,
     required this.keep,
   });
   final List<SpinSlot> slots;
@@ -29,6 +31,7 @@ class DuelArenaPage extends StatefulWidget {
 
   /// 친구마다 든 선물. 두 판 모두 같다.
   final Map<String, int> held;
+  final DuelLevel level;
 
   /// 첫 판의 선물을 바로 저장한다. 둘째 판을 하다 앱이 꺼져도 잃지 않는다.
   final Future<void> Function(int slot) keep;
@@ -223,6 +226,7 @@ class _DuelArenaPageState extends State<DuelArenaPage> {
               paused: _asking,
               mine: widget.mine,
               held: widget.held,
+              level: widget.level,
               onStart: _step == _Step.pick ? _play : null,
             ),
             if (_step == _Step.play || _step == _Step.pick)

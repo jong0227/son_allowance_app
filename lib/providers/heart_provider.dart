@@ -9,6 +9,7 @@ import '../data/friends.dart';
 import '../data/playgrounds.dart';
 import '../data/stickers.dart';
 import '../data/heart_prompts.dart';
+import '../services/duel.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import '../practice.dart';
@@ -215,6 +216,13 @@ final currentChildIdProvider = Provider<String?>((ref) {
   return (settings.isChild ? settings.deviceChildId : null) ??
       ref.watch(selectedChildIdProvider) ??
       ref.watch(childrenListProvider).valueOrNull?.firstOrNull?.id;
+});
+
+/// 부모가 정한 대결 난이도. 정한 적이 없으면 보통
+final duelLevelProvider = Provider.family<DuelLevel, String>((ref, childId) {
+  final id = HeartService.duelId(childId);
+  final notes = ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[];
+  return DuelLevel.of(notes.where((n) => n.id == id).firstOrNull?.message);
 });
 
 /// 지금 보고 있는 아이의 친구들

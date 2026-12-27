@@ -32,6 +32,7 @@ import 'package:son_allowance_app/screens/settings_screen.dart';
 import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/screens/heart/duel_arena.dart';
 import 'package:son_allowance_app/screens/heart/duel_stage.dart';
+import 'package:son_allowance_app/screens/heart/roulette_screen.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 import 'package:son_allowance_app/services/key_box.dart';
 import 'package:son_allowance_app/widgets/character_pop.dart';
@@ -846,6 +847,32 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('부모가 대결 난이도를 고르면 저장된다', (tester) async {
+    final s = await open(
+      tester,
+      '아빠',
+      size: const Size(360, 740),
+      seed: (s) => s.addSpinStarters(by: '엄마'),
+    );
+    openHeartPage(tester.element(find.byType(Scaffold).first), const GameManagePage());
+    await settle(tester);
+    await tester.scrollUntilVisible(
+      find.text('어려움'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.text('어려움'));
+    await settle(tester);
+    expect(find.textContaining('가끔 피하고'), findsOneWidget, reason: '처음에는 보통');
+    await tester.tap(find.text('어려움'));
+    await settle(tester);
+    expect(find.textContaining('총알을 자주 피해요'), findsOneWidget);
+    await shot(tester, 'duel_level');
+    final row = (await s.db.select(s.db.heartNotes).get()).singleWhere((n) => n.kind == 'duel');
+    expect((row.id, row.message), (HeartService.duelId('k'), 'hard'));
+    await finish(tester);
+  });
+
   testWidgets('친구들 대결: 일주일 일기를 다 쓰면 제목이 바뀌고, 일곱 번 누르면 직접 한다', (tester) async {
     // 금요일 저녁이 지난 가장 최근의 토~금
     final now = DateTime.now();
@@ -1310,7 +1337,10 @@ void main() {
     await settle(tester);
     expect(find.text('눌러서 엄마 아빠에게 켜 달라고 하자'), findsOneWidget);
     await tester.tap(find.text('AI 친구랑 이야기하며 쓰기'));
-    await work();
+    // 열쇠를 파일에 쓰는 시간은 컴퓨터가 바쁘면 길어진다.
+    for (var i = 0; i < 20 && find.text('엄마 아빠에게 부탁했어!').evaluate().isEmpty; i++) {
+      await work();
+    }
     expect(find.text('부모 암호 입력'), findsNothing);
     expect(find.text('엄마 아빠에게 부탁했어!'), findsOneWidget);
     final lock = (await s.db.select(s.db.heartNotes).get())
