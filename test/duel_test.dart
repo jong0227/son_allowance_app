@@ -58,18 +58,52 @@ void main() {
     expect(duel.winner, isNotNull);
   });
 
-  test('영어 일기를 토요일부터 금요일까지 다 쓰면 금요일 저녁부터 쳐 준다', () {
-    final sat = DateTime(2026, 12, 19);
-    final all = [for (var i = 0; i < 7; i++) DateTime(2026, 12, 19 + i, 20)];
-    expect(fullDiaryWeek(all, DateTime(2026, 12, 25, 17, 59)), isNull);
-    expect(fullDiaryWeek(all, DateTime(2026, 12, 25, 18)), sat);
-    expect(fullDiaryWeek(all, DateTime(2027, 1, 3)), sat);
-    for (var i = 0; i < 7; i++) {
-      expect(fullDiaryWeek([...all]..removeAt(i), DateTime(2027, 1, 3)), isNull, reason: '$i일째');
+  test('직접 하는 판: 떨어져서 시작하고, 구르면 안 맞고, 오래 숨으면 들킨다', () {
+    for (var seed = 0; seed < 40; seed++) {
+      final cast = ([...DuelWeapon.values]..shuffle(Random(seed))).take(Duel.handCast).toList();
+      final duel = Duel(cast, seed: seed, direct: seed % cast.length);
+      final me = duel.fighters.singleWhere((p) => p.direct);
+      for (final p in duel.fighters) {
+        final tile = duel.map[p.y ~/ Duel.tile][p.x ~/ Duel.tile];
+        expect(tile, DuelTile.road, reason: '벽 속에서 시작하지 않는다');
+        if (p != me) expect(sqrt(pow(p.x - me.x, 2) + pow(p.y - me.y, 2)), greaterThan(500));
+      }
+      while (duel.time < Duel.readyTime - .1) {
+        duel.step(1 / 60);
+      }
+      expect(duel.fighters.every((p) => p.hp == Duel.maxHp), isTrue, reason: '처음엔 아무도 안 쏜다');
     }
-    // 일요일에 시작한 이레는 한 주가 아니다.
-    final late = [for (final d in all) d.add(const Duration(days: 1))];
-    expect(fullDiaryWeek(late, DateTime(2027, 1, 3)), isNull);
+    final duel = Duel([DuelWeapon.shotgun, DuelWeapon.sniper], seed: 1, direct: 0);
+    final me = duel.fighters.first;
+    expect(duel.roll(me), isTrue);
+    expect(me.safe, greaterThan(0));
+    expect(duel.roll(me), isFalse, reason: '바로 또 구를 수는 없다');
+    final y = duel.map.indexWhere((r) => r.contains(DuelTile.bush));
+    me
+      ..safe = 0
+      ..x = duel.map[y].indexOf(DuelTile.bush) * Duel.tile + 25
+      ..y = y * Duel.tile + 25;
+    expect(duel.hidden(me), isTrue);
+    me.lurk = Duel.lurkMax;
+    expect(duel.hidden(me), isFalse);
+  });
+
+  test('영어 일기 이어 쓴 날과 이레 묶음', () {
+    DateTime day(int i) => DateTime(2026, 12, 16 + i, 20);
+    final week = [for (var i = 0; i < 7; i++) day(i)];
+    expect(diaryStreak(week, day(6)), 7);
+    expect(diaryStreak(week, day(7)), 7, reason: '오늘 아직 안 썼어도 어제까지 이어져 있다');
+    expect(diaryStreak(week, day(8)), 0);
+    expect(diaryStreak([...week, day(6)], day(6)), 7, reason: '하루에 두 번 써도 하루');
+    expect(diaryStreak(const [], day(0)), 0);
+
+    expect(fullDiaryWeek(week), DateTime(2026, 12, 16), reason: '수요일에 시작해도 된다');
+    for (var i = 0; i < 7; i++) {
+      expect(fullDiaryWeek([...week]..removeAt(i)), isNull, reason: '$i일째');
+    }
+    // 이어서 쓰는 동안은 같은 묶음이고, 열나흘째에 새 묶음이 된다.
+    expect(fullDiaryWeek([for (var i = 0; i < 13; i++) day(i)]), DateTime(2026, 12, 16));
+    expect(fullDiaryWeek([for (var i = 0; i < 14; i++) day(i)]), DateTime(2026, 12, 23));
   });
 
   test('선수 뽑기: 고른 친구는 꼭 나오고, 못 연 친구는 안 나오고, 무기는 겹치지 않는다', () {

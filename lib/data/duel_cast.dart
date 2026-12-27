@@ -84,7 +84,12 @@ const _most = 8, _least = 6;
 
 /// 한 판에 나올 선수들. [mine]은 꼭 나오고, 처음부터 있는 선수가 먼저, 스티커 선수가 빈자리를 채운다.
 /// 모자라면 같은 캐릭터가 다른 무기를 들고 한 번 더 나온다.
-List<DuelCharacter> drawDuelCast(List<DuelCharacter> all, DuelCharacter mine, int stickers) {
+List<DuelCharacter> drawDuelCast(
+  List<DuelCharacter> all,
+  DuelCharacter mine,
+  int stickers, {
+  int most = _most,
+}) {
   final open = all.where((c) => c.stickers <= stickers && c.id != mine.id).toList()..shuffle();
   final cast = [mine];
   bool fresh(DuelCharacter c) => cast.every((o) => o.weapon != c.weapon);
@@ -92,7 +97,7 @@ List<DuelCharacter> drawDuelCast(List<DuelCharacter> all, DuelCharacter mine, in
   final skin = all.any((c) => c.id.startsWith('skin_'));
   if (skin) open.sort((a, b) => (a.stickers > 0 ? 1 : 0) - (b.stickers > 0 ? 1 : 0));
   for (final c in open) {
-    if (cast.length < _most && fresh(c)) cast.add(c);
+    if (cast.length < most && fresh(c)) cast.add(c);
   }
   final spare = DuelWeapon.values.where((w) => cast.every((c) => c.weapon != w)).toList()..shuffle();
   for (var i = 0; cast.length < _least; i++) {

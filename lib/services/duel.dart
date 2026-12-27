@@ -100,8 +100,17 @@ class DuelFighter {
   bool direct = false;
   double moveX = 0, moveY = 0;
 
+  /// 구르기를 다시 할 수 있을 때까지 남은 시간, 구르는 동안 맞지 않는 남은 시간
+  double rollWait = 0, safe = 0;
+
+  /// 별을 주워 세진 만큼(1이 보통)
+  double boost = 1;
+
   /// 레이저를 모으는 남은 시간
   double lock = 0;
+
+  /// 풀숲에 숨어 있던 시간. 나와 있으면 줄어든다.
+  double lurk = 0;
 
   double _calm = 0, _think = 0, _burn = 0, _gap = 0, _side = 0;
   int _left = 0;
@@ -120,6 +129,12 @@ class DuelShot {
   late int _bounce = spec.bounce;
   bool _back = false;
   final _seen = <DuelFighter>{};
+}
+
+/// 진 선수가 떨어뜨리는 별. 주우면 체력이 차고 조금 세진다. 직접 하는 판에만 나온다.
+class DuelStar {
+  DuelStar(this.x, this.y);
+  final double x, y;
 }
 
 class DuelFire {
@@ -142,7 +157,14 @@ class DuelFx {
 }
 
 class Duel {
-  Duel(List<DuelWeapon> cast, {int? seed, int? direct}) : _random = Random(seed) {
+  /// [direct]번째 선수를 사람이 움직이면 판의 규칙이 달라진다([byHand]).
+  Duel(List<DuelWeapon> cast, {int? seed, int? direct})
+    : byHand = direct != null,
+      _random = Random(seed) {
+    if (direct != null) {
+      _startByHand(cast, direct);
+      return;
+    }
     final turn = _random.nextInt(8);
     for (final (i, w) in cast.indexed) {
       final (c, r) = _starts[(i * 8 ~/ cast.length + turn) % 8];
@@ -150,9 +172,42 @@ class Duel {
         ..aim = atan2(centerY - _mid(r), centerX - _mid(c))
         ..cooldown = _between(.8, 1.6)
         ..turn = _random.nextBool() ? 1 : -1
-        .._think = _between(0, .3)
-        ..direct = i == direct);
+        .._think = _between(0, .3));
     }
+  }
+
+  /// 사람은 아래 가운데에서 혼자 시작하고, 나머지는 멀리 떨어진 곳에 선다.
+  void _startByHand(List<DuelWeapon> cast, int direct) {
+    final spots = [(0, 0), (15, 0), (0, 9), (15, 9), (7, 0)]..shuffle(_random);
+    for (final (i, w) in cast.indexed) {
+      final me = i == direct;
+      final (c, r) = me ? (8, 18) : spots.removeLast();
+      fighters.add(DuelFighter(i, w, _mid(c), _mid(r))
+        ..aim = atan2(centerY - _mid(r), centerX - _mid(c))
+        ..cooldown = me ? readyTime : _between(readyTime, readyTime + 1)
+        ..turn = _random.nextBool() ? 1 : -1
+        .._think = _between(0, .3)
+        ..direct = me);
+    }
+  }
+
+  /// 사람이 움직이는 판. 혼자 숨어 있기보다 피하고 싸우고 별을 줍는 쪽이 유리하게 한다.
+  /// 떨어져서 시작하고, 판이 천천히 좁아지고, 한 사람에게 몰려들지 않고, 별과 구르기가 있다.
+  final bool byHand;
+  static const readyTime = 2.5, rollEvery = 2.5, starHeal = 45.0, handCast = 6;
+  List<DuelStar> stars = [];
+
+  /// 가던 쪽으로 구른다. 구르는 동안은 맞지 않는다.
+  bool roll(DuelFighter p) {
+    if (!p.playing || p.rollWait > 0 || winner != null) return false;
+    var x = p.moveX, y = p.moveY;
+    if (x == 0 && y == 0) (x, y) = (cos(p.aim), sin(p.aim));
+    p
+      ..vx = x * 760
+      ..vy = y * 760
+      ..safe = .4
+      ..rollWait = rollEvery;
+    return true;
   }
 
   static const width = 800.0, height = 950.0, centerX = 400.0, centerY = 475.0;
@@ -216,7 +271,11 @@ class Duel {
   }
 
   /// 풀숲에 숨어 있다. 쏘거나 맞으면 잠깐 보인다.
-  bool hidden(DuelFighter p) => p.shown <= 0 && _tileAt(p.x, p.y) == DuelTile.bush;
+  bool hidden(DuelFighter p) =>
+      p.shown <= 0 && _tileAt(p.x, p.y) == DuelTile.bush && !(byHand && p.lurk >= lurkMax);
+
+  /// 직접 하는 판에서는 이만큼 숨어 있으면 풀숲이 흔들려 들킨다.
+  static const lurkMax = 4.0;
 
   bool _sees(DuelFighter a, DuelFighter b) {
     final n = (_far(b.x - a.x, b.y - a.y) / 14).ceil();
@@ -274,9 +333,11 @@ class Duel {
   }
 
   void _hurt(DuelFighter p, double damage, DuelFighter? by, [double kx = 0, double ky = 0]) {
-    if (!p.playing || playing.length < 2) return;
+    if (!p.playing || playing.length < 2 || (p.safe > 0 && by != null)) return;
     // 오래 끌면 점점 세져서 꼭 끝난다.
-    final d = damage * (by?.weapon.power ?? 1) * (1 + max(0, time - 24) * .12);
+    final d = damage * (by == null ? 1 : by.weapon.power * by.boost) *
+        (p.direct ? .8 : 1) * // 사람은 조금 더 버틴다
+        (1 + max(0, time - (byHand ? 40 : 24)) * .12);
     p
       ..hp -= d
       ..hit = .16
@@ -294,6 +355,7 @@ class Duel {
       ..out = .001
       ..beatenBy = by;
     beaten.add(p);
+    if (byHand) stars.add(DuelStar(p.x, p.y));
     effects.add(DuelFx(DuelFxKind.out, p.x, p.y, .7, color: p.weapon.color));
   }
 
@@ -372,7 +434,9 @@ class Duel {
   void step(double d) {
     time += d;
     if (winner != null) return _fade(d);
-    zone = time < 40 ? max(140, 660 - max(0, time - 5) * 25) : max(0, 140 - (time - 40) * 10);
+    zone = byHand
+        ? (time < 48 ? max(150, 660 - max(0, time - 8) * 15) : max(0, 150 - (time - 48) * 10))
+        : (time < 40 ? max(140, 660 - max(0, time - 5) * 25) : max(0, 140 - (time - 40) * 10));
     final live = playing.toList();
     for (final p in live) {
       if (p.playing) _act(p, live, d);
@@ -389,6 +453,17 @@ class Duel {
     }
     fires.removeWhere((f) => f.left <= 0);
     _fade(d);
+    stars.removeWhere((s) {
+      for (final p in playing) {
+        if (_far(p.x - s.x, p.y - s.y) >= body + 20) continue;
+        p
+          ..hp = min(maxHp, p.hp + starHeal)
+          ..boost = min(1.6, p.boost + .15);
+        effects.add(DuelFx(DuelFxKind.crate, s.x, s.y, .5, color: 0xFFFFD33D));
+        return true;
+      }
+      return false;
+    });
     final left = playing.toList();
     if (left.length == 1) winner = left.single;
   }
@@ -409,8 +484,14 @@ class Duel {
       ..slow = max(0, p.slow - d)
       ..flash = max(0, p.flash - d)
       ..shown = max(0, p.shown - d)
+      ..safe = max(0, p.safe - d)
+      ..rollWait = max(0, p.rollWait - d)
       .._calm += d;
-    if (p._calm > 3 && time < 20) p.hp = min(maxHp, p.hp + 14 * d); // 잠깐 쉬면 낫는다
+    if (byHand) {
+      final inside = _tileAt(p.x, p.y) == DuelTile.bush;
+      p.lurk = (p.lurk + (inside ? d : -d * .7)).clamp(0, lurkMax + 1);
+    }
+    if (p._calm > 3 && time < (byHand ? 30 : 20)) p.hp = min(maxHp, p.hp + 14 * d); // 잠깐 쉬면 낫는다
 
     DuelFighter? e;
     var best = double.infinity;
@@ -420,6 +501,11 @@ class Duel {
       if (hidden(q) && k > 85) continue;
       if (q == p._target) k *= .75;
       if (!p.direct && !_sees(p, q)) k += 160;
+      if (byHand && !p.direct) {
+        if (_far(q.x - p.x, q.y - p.y) > 430) continue; // 멀리 있는 선수는 아직 못 본다
+        // 이미 다른 선수가 노리는 상대에게는 덜 몰려든다.
+        if (live.any((o) => o != p && o.playing && !o.direct && o._target == q)) k += 200;
+      }
       if (k < best) (best, e) = (k, q);
     }
     p._target = e;
@@ -485,7 +571,8 @@ class Duel {
         return;
       }
       final lead = spec.lob ? 0.0 : m / spec.speed * .5;
-      p.aim = atan2(e.y + e.vy * lead - p.y, e.x + e.vx * lead - p.x) + _between(-.1, .1);
+      p.aim = atan2(e.y + e.vy * lead - p.y, e.x + e.vx * lead - p.x) +
+          _between(-.1, .1) * (byHand && !p.direct ? 1.7 : 1);
       if (w.burst > 0) {
         p
           .._left = w.burst
@@ -508,6 +595,8 @@ class Duel {
         goal = const Point(centerX, centerY);
       } else if (p._weak) {
         goal = _nearBush(p); // 힘이 빠지면 풀숲에 숨는다
+      } else if (_nearStar(p) case final s?) {
+        goal = s;
       } else if (e != null) {
         if (!sees || m > want + 30) goal = Point(e.x, e.y);
       } else {
@@ -538,6 +627,13 @@ class Duel {
       ay += (p.y - f.y) / k * 1.8;
     }
     return (ax, ay);
+  }
+
+  Point<double>? _nearStar(DuelFighter p) {
+    for (final s in stars) {
+      if (_far(s.x - p.x, s.y - p.y) < 220) return Point(s.x, s.y);
+    }
+    return null;
   }
 
   Point<double>? _nearBush(DuelFighter p) {

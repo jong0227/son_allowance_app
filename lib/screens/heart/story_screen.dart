@@ -80,6 +80,7 @@ class StoryScreen extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final question = pickOfDay(dailyQuestions, today);
     final answered = answeredQuestion(stories, today, question);
+    final streak = diaryStreak(diaryDates(stories), today);
     final month = stories
         .where((s) => s.date.year == today.year && s.date.month == today.month)
         .length;
@@ -136,16 +137,19 @@ class StoryScreen extends ConsumerWidget {
                         maxLines: 1,
                         style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
                       ),
-                      Text(
-                        switch (k) {
-                          StoryKind.english => '오늘 단어 3개',
-                          StoryKind.reading => '별점 주기',
-                          _ => '기분 고르기',
-                        },
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: lifeText(AppText.caption, color: LifeColors.sub),
-                      ),
+                      if (k == StoryKind.english && streak > 0)
+                        StreakBadge(streak)
+                      else
+                        Text(
+                          switch (k) {
+                            StoryKind.english => '오늘 단어 3개',
+                            StoryKind.reading => '별점 주기',
+                            _ => '기분 고르기',
+                          },
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: lifeText(AppText.caption, color: LifeColors.sub),
+                        ),
                     ],
                   ),
                 ),
@@ -222,6 +226,79 @@ class StoryScreen extends ConsumerWidget {
           StoryBookCard(childId: child.id),
         ],
       ],
+    );
+  }
+}
+
+/// 영어 일기를 쓴 날들
+Iterable<DateTime> diaryDates(List<Story> stories) =>
+    stories.where((s) => s.kind == StoryKind.english).map((s) => s.date);
+
+/// 불꽃과 '3일째'. 이어 쓴 날이 없으면 쓰지 않는다(끊겼다고 알리지 않는다).
+class StreakBadge extends StatelessWidget {
+  const StreakBadge(this.days, {super.key});
+  final int days;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      const PixelIcon('streak', size: AppText.titleLg),
+      const SizedBox(width: 2),
+      Flexible(
+        child: Text(
+          '$days일 연속',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: lifeText(AppText.label, weight: FontWeight.w900, color: warmInk),
+        ),
+      ),
+    ],
+  );
+}
+
+/// 영어 일기를 쓰는 화면 맨 위의 일곱 칸. 이레마다 새로 채운다.
+class StreakCard extends ConsumerWidget {
+  const StreakCard({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider);
+    final dates = diaryDates(ref.watch(storiesProvider(childId))).toList();
+    final days = diaryStreak(dates, today);
+    final wrote = dates.any((d) => dayOf(d) == today);
+    // 이레를 채운 다음 날에는 새 줄을 시작한다.
+    final full = days == 0 || (days % 7 == 0 && !wrote) ? 0 : (days - 1) % 7 + 1;
+    return LifeCard(
+      color: LifeColors.warm,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            days == 0
+                ? '오늘 쓰면 첫 번째 불꽃이 켜져'
+                : wrote
+                ? '영어 일기 $days일 연속! 오늘도 썼어'
+                : '영어 일기 $days일 연속! 오늘 쓰면 ${days + 1}일이야',
+            style: lifeText(AppText.body, weight: FontWeight.w800, color: warmInk),
+          ),
+          const SizedBox(height: AppGap.xs),
+          ExcludeSemantics(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Opacity(
+                    opacity: i < full ? 1 : .22,
+                    child: const PixelIcon('streak', size: PixelSize.md),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -414,7 +491,8 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     setState(() => _busy = true);
     final service = ref.read(heartServiceProvider);
     // 저장하면 목록이 바뀌므로 스티커는 저장 전에 세어 둔다.
-    final dates = [for (final s in ref.read(storiesProvider(widget.childId))) s.date];
+    final stories = ref.read(storiesProvider(widget.childId));
+    final dates = [for (final s in stories) s.date];
     final ok = await heartTry(
       context,
       () => widget.kind.isNote
@@ -438,7 +516,19 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     if (!ok) return setState(() => _busy = false);
     final count = stickerCount([...dates, DateTime.now()]);
     final fresh = widget.editing == null && count > stickerCount(dates);
-    if (!fresh) heartToast(context, widget.editing == null ? '이야기를 남겼어!' : '고쳤어!');
+    final streak = widget.kind == StoryKind.english && widget.editing == null
+        ? diaryStreak([...diaryDates(stories), DateTime.now()], DateTime.now())
+        : 0;
+    if (!fresh) {
+      heartToast(
+        context,
+        widget.editing != null
+            ? '고쳤어!'
+            : streak > 1
+            ? '영어 일기 $streak일 연속!'
+            : '이야기를 남겼어!',
+      );
+    }
     final nav = Navigator.of(context);
     // pop()은 '나갈까요?'를 묻지 않는다(뒤로 가기에만 묻는다).
     nav.pop();
@@ -482,6 +572,8 @@ class _StoryPageState extends ConsumerState<StoryPage> {
         Text('어떤 힘을 썼어?', style: lifeText(AppText.title, weight: FontWeight.w800)),
         PowerPicker(value: _power, onChanged: (v) => setState(() => _power = v)),
       ],
+      if (widget.kind == StoryKind.english && widget.editing == null)
+        StreakCard(childId: widget.childId),
       if (widget.kind == StoryKind.mind) _moodPicker(),
       if (widget.kind == StoryKind.english && widget.editing == null && widget.draft == null)
         BuddyEntry(childId: widget.childId),

@@ -312,7 +312,7 @@ class _GamePageState extends ConsumerState<GamePage> {
   /// 대결에서 응원하는 선수를 직접 움직인다. 한 판만.
   bool _direct = false;
 
-  /// 직접 조종이 열린 주. 체험에서는 늘 열려 있어 부모가 먼저 보여 줄 수 있다.
+  /// 직접 조종이 열린 이레의 첫날. 체험에서는 늘 열려 있어 부모가 먼저 보여 줄 수 있다.
   ({bool open, DateTime? week}) get _secret {
     if (widget.game != HeartGame.duel) return (open: false, week: null);
     if (ref.watch(practiceProvider) != null) return (open: true, week: null);
@@ -321,7 +321,6 @@ class _GamePageState extends ConsumerState<GamePage> {
           .watch(storiesProvider(widget.childId))
           .where((s) => s.kind == StoryKind.english)
           .map((s) => s.date),
-      DateTime.now(),
     );
     if (week == null) return (open: false, week: null);
     final used = HeartService.directId(widget.childId, week);
@@ -336,7 +335,7 @@ class _GamePageState extends ConsumerState<GamePage> {
       small: '비밀 조종기를 찾았다!',
       big: '이번엔 네가 직접 움직여',
       extra: Text(
-        '친구마다 선물을 하나씩 들고 있어.\n끝까지 남은 친구의 선물을 받아!\n\n맵을 끌면 움직이고, 쏘는 건 알아서 해.',
+        '친구마다 선물을 하나씩 들고 있어.\n끝까지 남은 친구의 선물을 받아!\n\n맵을 끌면 움직이고, 쏘는 건 알아서 해.\n위험하면 구르고, 떨어진 별을 주워!',
         textAlign: TextAlign.center,
         style: lifeText(AppText.body, color: LifeColors.sub),
       ),
