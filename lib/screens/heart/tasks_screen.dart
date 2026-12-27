@@ -146,7 +146,7 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                           [
                             ?t.timeLabel,
                             // '매일'은 모든 줄에 붙어 눈에 걸리기만 한다.
-                            if (onTap != null && t.weekdays & 127 != 127) weekdaysLabel(t.weekdays),
+                            if (onTap != null && t.weekdays != 127) weekdaysLabel(t.weekdays),
                           ].join(' · '),
                           style: lifeText(AppText.label, color: LifeColors.sub),
                         ),
@@ -164,7 +164,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   }
 }
 
-String weekdaysLabel(int bits) => switch (bits & 127) {
+String weekdaysLabel(int bits) => bits & onceAWeek == 0
+    ? _daysLabel(bits)
+    : '${_daysLabel(bits)} 중 하루';
+
+String _daysLabel(int bits) => switch (bits & 127) {
   127 => '매일',
   31 => '평일',
   96 => '주말',
@@ -376,7 +380,7 @@ class _TaskPageState extends ConsumerState<TaskPage> {
       title: editing == null ? '할 일 추가' : '할 일 고치기',
       action: editing == null ? '추가' : '저장',
       dirty: _title.text.trim() != (editing?.title ?? widget.title ?? '').trim(),
-      onAction: _busy || _title.text.trim().isEmpty || _days == 0 ? null : _save,
+      onAction: _busy || _title.text.trim().isEmpty || _days & 127 == 0 ? null : _save,
       children: [
         TextField(
           controller: _title,
@@ -419,6 +423,16 @@ class _TaskPageState extends ConsumerState<TaskPage> {
               ),
             ],
           ],
+        ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text('고른 요일 중 하루만 하면 돼요', style: lifeText(AppText.bodyLg)),
+          subtitle: Text(
+            '먼저 한 날이 있으면 다른 날에는 안 나와요.',
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
+          value: _days & onceAWeek != 0,
+          onChanged: (_) => setState(() => _days ^= onceAWeek),
         ),
         Row(
           children: [

@@ -117,6 +117,21 @@ final heartDoneProvider = StreamProvider.family<Set<String>, ChildDay>((ref, k) 
       .map((rows) => {for (final r in rows) r.taskId});
 });
 
+/// 같은 주의 다른 날에 해낸 할 일('하루만' 하는 일을 빼는 데 쓴다)
+final heartElsewhereProvider = StreamProvider.family<Set<String>, ChildDay>((ref, k) {
+  final db = ref.watch(databaseProvider);
+  final monday = mondayOf(k.date);
+  return (db.select(db.heartChecks)
+        ..where((t) =>
+            t.childId.equals(k.childId) &
+            t.deletedAt.isNull() &
+            t.date.isBiggerOrEqualValue(monday) &
+            t.date.isSmallerThanValue(DateTime(monday.year, monday.month, monday.day + 7)) &
+            t.date.equals(dayOf(k.date)).not()))
+      .watch()
+      .map((rows) => {for (final r in rows) r.taskId});
+});
+
 /// 화면에 그릴 하루: 할 일 목록 + 체크한 것 + 쉼
 class DayView {
   const DayView(this.tasks, this.done, this.rest);
@@ -136,10 +151,16 @@ final heartDayViewProvider = Provider.family<DayView?, ChildDay>((ref, k) {
   final tasks = ref.watch(heartTasksProvider(k.childId)).valueOrNull;
   final row = ref.watch(heartDayRowProvider(k));
   final done = ref.watch(heartDoneProvider(k)).valueOrNull;
-  if (tasks == null || done == null || !row.hasValue) return null;
+  final elsewhere = ref.watch(heartElsewhereProvider(k)).valueOrNull;
+  if (tasks == null || done == null || elsewhere == null || !row.hasValue) return null;
   return DayView(
     HeartService.viewTasks(
-        date: k.date, today: today, tasks: tasks, day: row.value, done: done),
+        date: k.date,
+        today: today,
+        tasks: tasks,
+        day: row.value,
+        done: done,
+        doneElsewhere: elsewhere),
     done,
     row.value?.rest ?? false,
   );
@@ -663,8 +684,9 @@ final heartRangeProvider = StreamProvider.autoDispose.family<Map<DateTime, DayVi
     ..where((t) =>
         t.childId.equals(k.childId) &
         t.deletedAt.isNull() &
-        t.date.isBiggerOrEqualValue(k.from) &
-        t.date.isSmallerThanValue(k.to));
+        // 범위 끝에 걸친 주도 통째로 봐야 '하루만' 하는 일을 뺄 수 있다.
+        t.date.isBiggerOrEqualValue(mondayOf(k.from)) &
+        t.date.isSmallerThanValue(mondayOf(k.to).add(const Duration(days: 7))));
 
   // 두 표 중 하나만 바뀌어도 함께 다시 읽는다.
   Future<Map<DateTime, DayView>> load() async {
@@ -679,8 +701,20 @@ final heartRangeProvider = StreamProvider.autoDispose.family<Map<DateTime, DayVi
         d = DateTime(d.year, d.month, d.day + 1)) {
       final row = rows[d];
       final marks = done[d] ?? const <String>{};
+      final monday = mondayOf(d);
+      final elsewhere = <String>{
+        for (var i = 0; i < 7; i++)
+          if (i != d.weekday - 1)
+            ...?done[DateTime(monday.year, monday.month, monday.day + i)],
+      };
       out[d] = DayView(
-        HeartService.viewTasks(date: d, today: today, tasks: tasks, day: row, done: marks),
+        HeartService.viewTasks(
+            date: d,
+            today: today,
+            tasks: tasks,
+            day: row,
+            done: marks,
+            doneElsewhere: elsewhere),
         marks,
         row?.rest ?? false,
       );

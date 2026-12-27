@@ -64,8 +64,13 @@ class HeartService {
         runsOn(t.weekdays, day);
   }
 
-  static DayTask toDayTask(HeartTask t) =>
-      DayTask(id: t.id, title: t.title, group: t.taskGroup, power: t.power);
+  static DayTask toDayTask(HeartTask t) => DayTask(
+      id: t.id,
+      title: t.title,
+      group: t.taskGroup,
+      power: t.power,
+      once: t.weekdays & onceAWeek != 0,
+      lastDay: (t.weekdays & 127).bitLength - 1);
 
   /// 화면에 보여 줄 그날의 할 일. 지난 날은 남겨 둔 목록 그대로,
   /// 오늘은 지금 할 일 + 이미 체크했는데 지워진 할 일. ([ensureDay]와 같은 규칙)
@@ -75,15 +80,18 @@ class HeartService {
     required List<HeartTask> tasks,
     required HeartDay? day,
     required Set<String> done,
+    Set<String> doneElsewhere = const {},
   }) {
+    List<DayTask> settle(List<DayTask> list) =>
+        settleOnce(list, date: date, today: today, done: done, elsewhere: doneElsewhere);
     final saved = day == null ? null : DayTask.decodeList(day.tasksSnapshot);
-    if (saved != null && dayOf(date) != dayOf(today)) return saved;
+    if (saved != null && dayOf(date) != dayOf(today)) return settle(saved);
     final live = tasks.where((t) => activeOn(t, date)).map(toDayTask).toList();
     final ids = {for (final t in live) t.id};
-    return [
+    return settle([
       ...live,
       ...?saved?.where((t) => !ids.contains(t.id) && done.contains(t.id)),
-    ];
+    ]);
   }
 
   /// 처음 쓰는 가족에게 넣어 주는 할 일(PLAN 1장). 부모가 고치고 지울 수 있다.
@@ -102,8 +110,22 @@ class HeartService {
     ('내가 먹은 그릇 정리하기', 1, null),
     ('집에 오면 편한 옷 갈아입기', null, null),
     (_schoolMeal, 4, null),
+    (_recycle, 2, null),
+    (_library, 5, null),
   ];
   static const _schoolMeal = '학교에서 잡곡밥 잘 먹기';
+  static const _recycle = '분리수거 하기';
+  static const _library = '도서관 가기';
+
+  /// 매일이 아닌 기본 할 일의 요일
+  static const _starterDays = {
+    _schoolMeal: 31, // 급식은 월~금
+    _recycle: 64, // 일요일
+    _library: 96 | onceAWeek, // 토·일 중 하루
+  };
+
+  /// 쓰던 가족에게도 묻지 않고 넣는 기본 할 일
+  static const _autoStarters = [_schoolMeal, _recycle, _library];
 
   /// 이 번호부터는 앱을 쓰던 중에 더해졌다. 이미 쓰던 가족에게는 부모 화면에서 넣을지 묻는다.
   static const laterStarters = 10;
@@ -129,7 +151,7 @@ class HeartService {
       power: Value(power),
       title: title,
       timeLabel: Value(time),
-      weekdays: Value(title == _schoolMeal ? 31 : 127), // 급식은 월~금
+      weekdays: Value(_starterDays[title] ?? 127),
       sortOrder: Value(i),
       startedAt: Value(dayOf(at)),
       graduatedAt: const Value(null),
@@ -164,13 +186,14 @@ class HeartService {
           // 1초만 뒤로 적어, 다른 폰에서 그 뒤에 고친 것이 이긴다.
           updatedAt: Value(t.updatedAt.add(const Duration(seconds: 1)))));
     }
-    final meal = starters.indexWhere((s) => s.$1 == _schoolMeal);
     final usesStarters = rows.any(
         (t) => t.deletedAt == null && t.id.startsWith('ht_${childId}_s'));
-    if (usesStarters && rows.every((t) => t.id != starterId(childId, meal))) {
-      await db
-          .into(db.heartTasks)
-          .insert(_starter(childId, meal, '', at, updatedAt: DateTime(2020)));
+    if (!usesStarters) return;
+    for (final title in _autoStarters) {
+      final i = starters.indexWhere((s) => s.$1 == title);
+      // 같은 이름을 직접 적어 둔 가족에게는 두 벌을 만들지 않는다.
+      if (rows.any((t) => t.id == starterId(childId, i) || t.title == title)) continue;
+      await db.into(db.heartTasks).insert(_starter(childId, i, '', at, updatedAt: DateTime(2020)));
     }
   }
 
@@ -378,7 +401,7 @@ class HeartService {
   }
 
   /// 기록 격자 한 칸
-  Future<DayMark> mark(String childId, DateTime date) async {
+  Future<DayMark> mark(String childId, DateTime date, {DateTime? now}) async {
     final day = await (db.select(db.heartDays)..where((t) => t.id.equals(dayId(childId, date))))
         .getSingleOrNull();
     if (day == null || day.deletedAt != null) {
@@ -389,9 +412,17 @@ class HeartService {
         doneTaskIds: const {},
       );
     }
+    final done = await _doneIds(childId, date);
+    final monday = mondayOf(date);
+    final elsewhere = <String>{
+      for (var i = 0; i < 7; i++)
+        if (i != date.weekday - 1)
+          ...await _doneIds(childId, DateTime(monday.year, monday.month, monday.day + i)),
+    };
     return markDay(
-      tasks: DayTask.decodeList(day.tasksSnapshot),
-      doneTaskIds: await _doneIds(childId, date),
+      tasks: settleOnce(DayTask.decodeList(day.tasksSnapshot),
+          date: date, today: now ?? DateTime.now(), done: done, elsewhere: elsewhere),
+      doneTaskIds: done,
       rest: day.rest,
     );
   }

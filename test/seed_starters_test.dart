@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/services/export_import_service.dart';
+import 'package:son_allowance_app/services/heart_calc.dart';
 import 'package:son_allowance_app/services/heart_service.dart';
 
 void main() {
@@ -14,16 +15,76 @@ void main() {
   Future<List<HeartTask>> live(AppDatabase db) async =>
       (await db.select(db.heartTasks).get()).where((t) => t.deletedAt == null).toList();
 
+  test('분리수거는 일요일에, 도서관은 주말 중 하루만 나온다', () async {
+    final db = open();
+    final s = HeartService(db);
+    final sat = DateTime(2026, 12, 19, 10), sun = DateTime(2026, 12, 20, 10);
+    await s.seedStarters('k', now: DateTime(2026, 12, 14));
+    Future<List<String>> titles(DateTime d) async =>
+        [for (final t in await s.tasksFor('k', d)) t.title];
+    expect(await titles(DateTime(2026, 12, 18)), isNot(contains('도서관 가기')));
+    expect(await titles(sat), allOf(contains('도서관 가기'), isNot(contains('분리수거 하기'))));
+    expect(await titles(sun), allOf(contains('도서관 가기'), contains('분리수거 하기')));
+
+    final library = (await live(db)).singleWhere((t) => t.title == '도서관 가기');
+    expect((library.power, weekdaysOf: library.weekdays), (5, weekdaysOf: 96 | onceAWeek));
+
+    Future<bool> shown(DateTime date, DateTime today) async {
+      final row = await (db.select(db.heartDays)
+            ..where((t) => t.id.equals(HeartService.dayId('k', date))))
+          .getSingleOrNull();
+      final done = {
+        for (final c in await db.select(db.heartChecks).get())
+          if (c.deletedAt == null) (dayOf(c.date), c.taskId)
+      };
+      return HeartService.viewTasks(
+        date: date,
+        today: today,
+        tasks: await live(db),
+        day: row,
+        done: {for (final c in done) if (c.$1 == dayOf(date)) c.$2},
+        doneElsewhere: {
+          for (final c in done)
+            if (c.$1 != dayOf(date) && mondayOf(c.$1) == mondayOf(date)) c.$2
+        },
+      ).any((t) => t.id == library.id);
+    }
+
+    await s.ensureDay('k', sat, now: sat);
+    // 둘 다 안 했으면, 지나간 토요일은 빠뜨린 날로 치지 않고 일요일에만 남는다.
+    final nextWeek = DateTime(2026, 12, 23);
+    expect(await shown(sat, sun), isTrue, reason: '어제 것은 아직 체크할 수 있다');
+    expect(await shown(sat, nextWeek), isFalse);
+    expect(await shown(sun, nextWeek), isTrue);
+
+    await s.check('k', sat, library.id, now: sat);
+    expect(await shown(sat, nextWeek), isTrue);
+    expect(await shown(sun, sun), isFalse, reason: '토요일에 했으면 일요일에는 뺀다');
+    // 다음 주말에는 다시 나온다.
+    expect(await shown(DateTime(2026, 12, 27), DateTime(2026, 12, 27)), isTrue);
+  });
+
+  test('같은 이름을 직접 적어 둔 가족에게는 두 벌을 넣지 않는다', () async {
+    final db = open();
+    final s = HeartService(db);
+    await s.seedStarters('k');
+    await (db.delete(db.heartTasks)..where((t) => t.title.equals('분리수거 하기'))).go();
+    await s.saveTask('k', title: '분리수거 하기', by: '아빠');
+    await s.seedStarters('k');
+    expect((await live(db)).where((t) => t.title == '분리수거 하기'), hasLength(1));
+  });
+
   test('할 일이 없던 아이에게 한 번만 들어가고, 모두 지우면 다시 생기지 않는다', () async {
     final db = open();
     final s = HeartService(db);
     await s.seedStarters('k');
     await s.seedStarters('k');
     expect(await live(db), hasLength(HeartService.starters.length));
-    // 급식 할 일은 월~금에만 나온다
+    // 급식은 월~금, 도서관은 주말, 분리수거는 일요일에만 나온다
     final n = HeartService.starters.length;
-    expect(await s.tasksFor('k', DateTime(2099, 1, 2)), hasLength(n)); // 금요일
-    expect(await s.tasksFor('k', DateTime(2099, 1, 3)), hasLength(n - 1));
+    expect(await s.tasksFor('k', DateTime(2099, 1, 2)), hasLength(n - 2)); // 금요일
+    expect(await s.tasksFor('k', DateTime(2099, 1, 3)), hasLength(n - 2)); // 토요일
+    expect(await s.tasksFor('k', DateTime(2099, 1, 4)), hasLength(n - 1)); // 일요일
     expect(await s.balance('k'), 0);
     for (final t in await live(db)) {
       await s.deleteTask(t.id, by: '아빠');

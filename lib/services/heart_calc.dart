@@ -361,8 +361,8 @@ String taskIcon(String title, {int? power}) {
   if (has(['가방', '준비물'])) return 'task_bag';
   if (has(['양치', '샤워', '씻'])) return 'task_brush';
   if (has(['옷', '갈아입'])) return 'task_clothes';
-  if (has(['책', '독서', '읽'])) return 'act_reading';
-  if (has(['방 ', '정리', '청소'])) return 'task_room';
+  if (has(['책', '독서', '읽', '도서관'])) return 'act_reading';
+  if (has(['방 ', '정리', '청소', '분리수거'])) return 'task_room';
   return HeartPower.of(power)?.icon ?? 'day_record';
 }
 
@@ -375,10 +375,28 @@ class DayTask {
   /// 여섯 가지 힘 중 어디인지(1~6). 기본 할 일은 null.
   final int? power;
 
-  const DayTask({required this.id, required this.title, required this.group, this.power});
+  /// 고른 요일 중 하루만 하면 되는 일
+  final bool once;
+
+  /// [once]인 일의 그 주 마지막 요일(0=월 … 6=일)
+  final int lastDay;
+
+  const DayTask(
+      {required this.id,
+      required this.title,
+      required this.group,
+      this.power,
+      this.once = false,
+      this.lastDay = 6});
 
   Map<String, dynamic> toJson() =>
-      {'id': id, 'title': title, 'group': group, if (power != null) 'power': power};
+      {
+        'id': id,
+        'title': title,
+        'group': group,
+        if (power != null) 'power': power,
+        if (once) 'once': lastDay,
+      };
 
   static DayTask? fromJson(dynamic j) {
     if (j is! Map) return null;
@@ -389,6 +407,8 @@ class DayTask {
       title: j['title'] is String ? j['title'] as String : '',
       group: j['group'] is String ? j['group'] as String : 'basic',
       power: j['power'] is int ? j['power'] as int : null,
+      once: j['once'] is int,
+      lastDay: j['once'] is int ? j['once'] as int : 6,
     );
   }
 
@@ -405,6 +425,27 @@ class DayTask {
       return const [];
     }
   }
+}
+
+/// 요일 값에 더하는 표시: 고른 요일 중 하루만 하면 된다. 예전 버전 앱은 모르고 고른 날마다 보여 준다.
+const onceAWeek = 128;
+
+/// '하루만' 하는 일을 그날 목록에서 뺀다. [done]은 그날, [elsewhere]는 같은 주 다른 날에 해낸 것.
+/// 다른 날에 했으면 빠진다. 둘 다 안 했으면 마지막 요일에만 남겨, 앞의 날을 빠뜨린 날로 만들지 않는다.
+/// 어제까지는 아직 체크할 수 있어 그대로 둔다.
+List<DayTask> settleOnce(List<DayTask> tasks,
+    {required DateTime date,
+    required DateTime today,
+    required Set<String> done,
+    required Set<String> elsewhere}) {
+  final old = dayOf(date).isBefore(DateTime(today.year, today.month, today.day - 1));
+  return [
+    for (final t in tasks)
+      if (!t.once ||
+          done.contains(t.id) ||
+          (!elsewhere.contains(t.id) && !(old && date.weekday - 1 < t.lastDay)))
+        t,
+  ];
 }
 
 /// 요일 비트(0=월 … 6=일)에 그 날짜가 들어 있는지.
