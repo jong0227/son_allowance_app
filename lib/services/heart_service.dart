@@ -576,7 +576,7 @@ class HeartService {
 
   static String reportId(String childId, DateTime monday) => 'hr_${childId}_${ymd(monday)}';
 
-  /// AI가 쓴 한 주 보고서. 고쳐 쓸 때마다 덮어쓴다.
+  /// AI가 정리한 한 주. 다시 정리할 때마다 덮어쓴다.
   Future<void> saveReport(String childId, DateTime monday, WeekReport report,
           {required String by, DateTime? now}) =>
       _putNote(reportId(childId, monday), childId, 'report', report.encode(), monday, by, now);

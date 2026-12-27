@@ -115,7 +115,7 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
           if (pitch == null || pitch.isEmpty)
             LifeCard(
               child: Text(
-                '아이가 ‘내 기록 › 가족회의 준비하기’에서 자랑을 고르면 여기에 나와요.',
+                '아이가 ‘가족회의’에서 자랑을 고르면 여기에 나와요.',
                 style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
               ),
             )

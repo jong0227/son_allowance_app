@@ -73,7 +73,7 @@ void main() {
     }
   });
 
-  test('한 주 보고서: 기록으로 먼저 쓰고, 바라는 말을 담아 다시 쓴다. 딴 이야기면 그대로 둔다', () async {
+  test('한 주 정리: 기록을 먼저 정리하고, 바라는 말을 담아 다시 정리한다. 딴 이야기면 그대로 둔다', () async {
     final sent = <Map<String, dynamic>>[];
     var topic = 'diary';
     final w = ClaudeReporter(
@@ -88,9 +88,9 @@ void main() {
               'type': 'text',
               'text': jsonEncode({
                 'topic': topic, 'headline': '꾸준한 한 주', 'steady': '방을 치웠어요.', 'special': '',
-                'grown': '', 'extra': '', 'next': '', 'say': '들어 주세요.', 'reply': '써 봤어!',
-                // 없는 번호와 두 번 고른 것은 버린다
-                'picks': [{'n': 2, 'why': '스스로 했어요.'}, {'n': 9, 'why': 'x'}, {'n': 2, 'why': 'y'}],
+                'grown': '', 'extra': '', 'wonder': ['뭐가 기억나?'], 'reply': '써 봤어!',
+                // 없는 번호는 버린다
+                'questions': [{'n': 2, 'q': '뭐부터 치웠어?'}, {'n': 9, 'q': 'x'}],
               }),
             },
           ],
@@ -99,7 +99,8 @@ void main() {
     );
     const proofs = ['밥 잘 먹기 6번 중 5번', '방 정리하기 6번 중 3번'];
     final first = await w.write(record: '- 방 정리하기', proofs: proofs);
-    expect(first.report!.picks, [(text: '방 정리하기 6번 중 3번', why: '스스로 했어요.')]);
+    expect(first.report!.questions, {'방 정리하기 6번 중 3번': '뭐부터 치웠어?'});
+    expect(first.report!.wonder, ['뭐가 기억나?']);
     expect(first.report!.sections, [('꾸준히 한 일', '방을 치웠어요.')]);
     final second = await w.write(
         record: '- 방', proofs: proofs, now: first.report, ask: '방 정리를 더 강조해 줘');

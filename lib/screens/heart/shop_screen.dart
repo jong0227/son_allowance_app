@@ -472,6 +472,7 @@ class HeartHistory extends ConsumerWidget {
 const wishIcons = [
   'wish_gift',
   'ticket',
+  'movie_screen',
   'task_meal',
   'act_reading',
   'day_rest',

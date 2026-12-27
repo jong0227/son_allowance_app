@@ -18,6 +18,7 @@ import 'package:son_allowance_app/providers/buddy_provider.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/heart_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/widgets/life_art.dart' show PixelIcon;
 import 'package:son_allowance_app/screens/heart/story_book.dart';
 import 'package:son_allowance_app/screens/heart/ask_screen.dart';
 import 'package:son_allowance_app/screens/heart/week_pitch.dart';
@@ -1040,9 +1041,9 @@ void main() {
         await s.praise('k', message: '끝까지 해냈구나', power: 4, by: '아빠');
       },
     );
-    await tab(tester, '내 기록');
-    await shot(tester, 'p_record');
-    await tester.tap(find.text('가족회의 준비하기'));
+    await tab(tester, '가족회의');
+    await shot(tester, 'p_tab');
+    await tester.tap(find.text('보여 주고 싶은 일 고르기'));
     await settle(tester);
     await shot(tester, 'p_pick');
     Future<void> pick(String text) async {
@@ -1066,12 +1067,12 @@ void main() {
     await pick('힘별로 모아 보기');
     expect(find.text(HeartPower.of(6)!.title), findsOneWidget);
     await shot(tester, 'p_picked');
-    await tester.tap(find.text('다음: 자랑 다듬기'));
+    await tester.tap(find.text('다음: 내 말로 쓰기'));
     await settle(tester);
     await tester.enterText(find.byKey(const Key('why')), '동생이 울어서 같이 풀었어');
     await settle(tester);
     await shot(tester, 'p_polish');
-    await tester.tap(find.text('다음: 하고 싶은 말'));
+    await tester.tap(find.text('다음: 발표하기'));
     await settle(tester);
     await tester.enterText(find.byType(TextField).last, '제일 뿌듯했던 건 도와준 거예요');
     await settle(tester);
@@ -1318,12 +1319,12 @@ void main() {
         by: '아들',
       ),
     );
-    expect(find.text('수학 0/4 · 과학 1/3 · 경제 0/6'), findsOneWidget);
+    expect(find.text('수학 0/5 · 과학 1/4 · 경제 0/6'), findsOneWidget);
     final ref = ProviderScope.containerOf(tester.element(find.byType(HeartShell)));
     expect(ref.read(newlyPlayedProvider('k')).single.$2.title, 'AI는 어떻게 다음 말을 맞힐까?');
     await tester.tap(find.text('놀이터'));
     await settle(tester);
-    expect(find.text('남은 놀이 2개'), findsOneWidget);
+    expect(find.text('남은 놀이 3개'), findsOneWidget);
     expect(find.text('장면 7개 중 2개를 해 봤어요'), findsOneWidget);
     await shot(tester, 'g_status');
     await finish(tester);
@@ -1487,7 +1488,7 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('금요일 저녁: 알림을 눌러 AI 보고서를 받고, 바라는 말을 넣어 발표를 만든다', (tester) async {
+  testWidgets('금요일 저녁: AI는 한 주를 정리하고 묻기만 하고, 고르기와 쓰기는 아이가 한다', (tester) async {
     final monday = mondayOf(DateTime.now());
     final s = await open(
       tester,
@@ -1508,35 +1509,59 @@ void main() {
     await tester.tap(find.text('가족회의 준비할 시간이야!'));
     await settle(tester);
     await shot(tester, 'r_look');
-    // 날마다 하는 일은 몇 번 중 몇 번으로, 특별한 일은 요일에
-    expect(find.text('꾸준히 한 일'), findsOneWidget);
-    expect(find.textContaining('번 중 1번'), findsWidgets);
-    await tester.tap(find.text('AI가 쓰는 한 주 보고서'));
+    await tester.tap(find.text('AI가 정리한 이번 주'));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    expect(find.text('AI와 함께 쓴 한 주 보고서'), findsOneWidget);
+    expect(find.text('AI가 모아 본 한 주'), findsOneWidget);
+    expect(find.text('생각해 보기'), findsOneWidget);
     await tester.enterText(find.byType(TextField).last, '줄넘기도 열심히 했다고 넣어 줘');
     await settle(tester);
     await tester.tap(find.byTooltip('보내기'));
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
-    expect(find.text('더 들려주고 싶은 이야기'), findsOneWidget);
+    expect(find.text('내가 더 넣은 것'), findsOneWidget);
     await shot(tester, 'r_report');
-    await tester.ensureVisible(find.text('이걸로 발표 만들기'));
+    Future<void> press(String text) async {
+      await tester.ensureVisible(find.text(text));
+      await settle(tester);
+      await tester.tap(find.text(text));
+      await settle(tester);
+    }
+
+    await press('이제 내가 골라 볼래');
+    await shot(tester, 'r_tab');
+    // 정리만으로는 아무것도 골라지거나 쓰이지 않는다
+    expect((await s.db.select(s.db.heartNotes).get()).where((n) => n.kind == 'week'), isEmpty);
+    await press('보여 주고 싶은 일 고르기');
+    expect(find.text('0/7'), findsOneWidget);
+    // 날마다 하는 일은 몇 번 중 몇 번으로, 특별한 일은 요일에
+    expect(find.text('꾸준히 한 일'), findsOneWidget);
+    expect(find.textContaining('번 중 1번'), findsWidgets);
+    await press('동생 숙제를 도와줬어');
+    await press('다음: 내 말로 쓰기');
+    expect(find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == '이 일을 할 때 어떤 마음이었어?'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('why')), '같이 풀어서 좋았어');
     await settle(tester);
-    await tester.tap(find.text('이걸로 발표 만들기'));
-    await settle(tester);
-    expect(find.textContaining('/7'), findsOneWidget);
     await shot(tester, 'r_polish');
+    await press('다음: 발표하기');
+    await tester.enterText(find.byType(TextField).last, '다음 주에도 도와줄 거예요');
+    await settle(tester);
+    await press('꾸준히 한 일');
+    await shot(tester, 'r_say');
+    await press('발표 화면 보기');
+    await tester.pageBack();
+    await settle(tester);
+    await tester.pageBack();
+    await settle(tester);
     final notes = await s.db.select(s.db.heartNotes).get();
     final pitch = WeekPitch.decode(notes.singleWhere((n) => n.kind == 'week').message);
     expect(pitch.powerOf('동생 숙제를 도와줬어'), HeartPower.siblings);
-    expect(pitch.say, isNotEmpty);
+    expect((pitch.say, pitch.show.join()), ('다음 주에도 도와줄 거예요', '꾸준히 한 일'));
     final report = WeekReport.decode(notes.singleWhere((n) => n.kind == 'report').message)!;
     expect(report.asks, ['줄넘기도 열심히 했다고 넣어 줘']);
     expect(ChatLine.decode(notes.singleWhere((n) => n.kind == 'chat').message), hasLength(3));
-    await tester.pageBack();
-    await settle(tester);
+    await shot(tester, 'r_done');
+    await tab(tester, '오늘');
     expect(find.text('가족회의 준비할 시간이야!'), findsNothing, reason: '다 준비하면 알림이 사라진다');
     await finish(tester);
 
@@ -1556,7 +1581,8 @@ void main() {
     expect(find.text('아이가 할 말'), findsOneWidget);
     await tester.tap(find.byTooltip('다음 장'));
     await settle(tester);
-    expect(find.text('AI와 함께 쓴 한 주 보고서'), findsOneWidget);
+    expect(find.text('AI가 모아 본 한 주'), findsOneWidget);
+    expect(find.text('내가 더 넣은 것'), findsNothing, reason: '아이가 고른 칸만 보인다');
     await shot(tester, 'r_show1');
     await tester.tap(find.byTooltip('다음 장'));
     await settle(tester);
@@ -1564,16 +1590,14 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('금요일 저녁 전에는 알림이 없고 보고서도 아직 못 연다', (tester) async {
+  testWidgets('금요일 저녁 전에는 알림이 없고 정리도 아직 못 연다', (tester) async {
     await open(tester, AppSettings.childRole, buddy: true, seed: full);
     expect(find.text('가족회의 준비할 시간이야!'), findsNothing);
-    await tab(tester, '내 기록');
-    await tester.tap(find.text('가족회의 준비하기'));
-    await settle(tester);
+    await tab(tester, '가족회의');
     expect(find.text('금요일 저녁 6시부터 볼 수 있어'), findsOneWidget);
     await tester.tap(find.text('금요일 저녁 6시부터 볼 수 있어'));
     await settle(tester);
-    expect(find.text('AI 한 주 보고서'), findsNothing);
+    expect(find.text('한 주 정리'), findsNothing);
     await finish(tester);
   });
 
@@ -1592,15 +1616,13 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('AI가 꺼진 폰에는 보고서 칸이 없다', (tester) async {
+  testWidgets('AI가 꺼진 폰에서는 정리 칸 없이 준비한다', (tester) async {
     await open(tester, AppSettings.childRole, size: const Size(411, 960), seed: full);
-    await tab(tester, '내 기록');
-    await tester.tap(find.text('가족회의 준비하기'));
+    await tab(tester, '가족회의');
+    expect(find.text('AI가 정리한 이번 주'), findsNothing);
+    await tester.tap(find.text('발표하기'));
     await settle(tester);
-    await tester.tap(find.text('3 발표하기'));
-    await settle(tester);
-    expect(find.text('하고 싶은 말'), findsOneWidget);
-    expect(find.text('AI가 쓰는 한 주 보고서'), findsNothing);
+    expect(find.text('마지막에 하고 싶은 말'), findsOneWidget);
     await finish(tester);
   });
 
@@ -2652,13 +2674,15 @@ void main() {
     await settle(tester);
     await tester.enterText(find.byType(TextField), '둘이 산책하기');
     await tester.tap(find.text('25개'));
+    await tester.tap(find.byWidgetPredicate((w) => w is PixelIcon && w.name == 'movie_screen'));
     await settle(tester);
     await shot(tester, 'h_wish_form');
     await tester.tap(find.text('추가'));
     await settle(tester);
     final all = await s.db.select(s.db.wishes).get();
     expect(all, hasLength(HeartService.wishStarters.length + 1));
-    expect(all.singleWhere((w) => w.title == '둘이 산책하기').price, 25);
+    final added = all.singleWhere((w) => w.title == '둘이 산책하기');
+    expect((added.price, added.icon), (25, 'movie_screen'));
     await finish(tester);
   });
 

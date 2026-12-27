@@ -61,9 +61,10 @@
     거의 한국어로 쓴 말(`mostlyKorean`)은 앱이 표시해서 보내고, AI가 번역해도 버리고 힌트만 보여 준다. 보내기를 막지는 말 것(걱정되는 말을 AI가 알아들어야 한다).
     하루 횟수는 처음부터 '마음껏'(`buddyFree`)이고 한 달 토큰이 요금을 막는다. 한도는 부모가 정하고(하루 횟수·한 달 토큰, `BuddyUse`), 아이는 그 안에서 오늘 횟수를 정한다. 이 폰의 SharedPreferences에만 센다.
     토큰은 응답의 usage로 세며 나온 토큰은 5배로 친다. 계정에 남은 요금은 인증키로 볼 수 없다.
-  - **AI 한 주 보고서**(`week_report.dart`, `services/week_reporter.dart`): 금요일 저녁 6시(`isMeetingTime`)부터 AI가 **먼저** 한 주를 돌아보고 쓴다. 아이가 바라는 것을 말하면 담아서 다시 쓴다.
-    `HeartNotes` kind `'report'`, id `hr_{아이}_{월요일}`. 권하는 자랑은 기록의 번호로만 고르게 해 지어내지 못한다. '이걸로 발표 만들기'는 아이가 이미 고르고 쓴 것을 덮지 않는다.
-    영어 친구와 같은 인증키·횟수·토큰을 쓰고, AI가 켜진 폰에만 나온다. 보내기 전에 이름을 가리고(`hideNames`), 주고받은 말은 `'chat'`으로 남는다. 체험은 `SampleReporter`.
+  - **가족회의 탭·AI 한 주 정리**(`family_tab.dart`, `week_report.dart`, `services/week_reporter.dart`): 아이 하트 화면의 다섯째 탭. 고르기 → 내 말로 쓰기 → 발표하기.
+    ⚠️ **AI는 기록을 정리하고 질문만 한다.** 자랑을 고르거나, 이유나 발표할 말을 대신 쓰지 않는다. 아이가 스스로 돌아보는 것이 뜻이라 그런 칸을 `WeekReport`에 다시 넣지 말 것.
+    금요일 저녁 6시(`isMeetingTime`)부터 AI가 **먼저** 정리해 둔다. `HeartNotes` kind `'report'`, id `hr_{아이}_{월요일}`. 정리한 내용은 아이가 고른 칸(`WeekPitch.show`)만 발표에 나온다.
+    AI가 꺼진 폰에서는 앱이 정해 둔 질문이 나온다. 영어 친구와 같은 인증키·횟수·토큰을 쓴다. 보내기 전에 이름을 가리고(`hideNames`), 주고받은 말은 `'chat'`으로 남는다. 체험은 `SampleReporter`.
     자랑 글 'O번 중 O번'의 숫자는 날마다 바뀌므로 볼 때마다 `WeekPitch.renew`로 맞춘다. 부모 가족회의의 '발표 화면 같이 보기'는 아이와 같은 `PitchShowPage`다.
   - **숙제가 없었어요**: 제목에 '숙제'가 든 할 일(`canBeNone`). `noneOf(할 일 id)`를 체크 줄로 남기고 `DayView`가 목록에서 뺀다. 한 것으로도 안 한 것으로도 세지 않는다.
   - **소원 물어보기·앱에 바라는 점**(`ask_screen.dart`, `Ask`): `HeartNotes` kind `'ask'`·`'idea'`, id `hq_{uuid}`. 소원은 부모가 하트 수를 정해 가게에 넣거나 말로 답한다.

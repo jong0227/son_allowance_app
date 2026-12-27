@@ -36,7 +36,7 @@ int buddyTokens(Map<String, dynamic> response) {
 enum BuddyTopic { diary, off, worry }
 
 const buddyOffLine = '나는 영어 일기만 도와줄 수 있어. 오늘 뭐 했는지 들려줄래?';
-const reportOffLine = '나는 이번 주 보고서만 도와줄 수 있어. 어떤 일을 더 넣고 싶어?';
+const reportOffLine = '나는 이번 주를 정리하는 것만 도와줄 수 있어. 이번 주에 뭐가 제일 기억나?';
 const buddyWorryLine = '말해 줘서 고마워. 이건 지금 바로 엄마 아빠나 선생님께 이야기해 줘. 꼭 도와주실 거야.';
 
 class BuddyError implements Exception {

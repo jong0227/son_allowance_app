@@ -28,14 +28,14 @@ void main() {
     expect(timesOf('줄넘기 2번'), null);
   });
 
-  test('보고서가 권한 자랑을 넣어도 아이가 고르고 쓴 것은 그대로다', () {
-    const report = WeekReport(headline: '좋은 한 주', say: '끝!', picks: [
-      (text: '가', why: 'AI가'),
-      (text: '나', why: 'AI가'),
-    ]);
-    final p = report.into(const WeekPitch(picks: ['가'], why: {'가': '내가'}), {'나': 3});
-    expect((p.picks.join(), p.why['가'], p.why['나'], p.powers['나'], p.say),
-        ('가나', '내가', 'AI가', 3, '끝!'));
+  test('한 주 정리는 질문만 건네고, 숫자가 바뀐 자랑에도 그 질문을 찾는다', () {
+    const report = WeekReport(headline: '이번 주', questions: {'줄넘기 6번 중 3번': '어떻게 했어?'});
+    expect(report.questionFor('줄넘기 6번 중 4번'), '어떻게 했어?');
+    expect(report.questionFor('방 정리'), null);
+    const pitch = WeekPitch(picks: ['가']);
+    expect(pitch.ready, isFalse, reason: '고르기만 해서는 준비가 끝나지 않는다');
+    expect(pitch.explain('가', '내가 했어').ready, isTrue);
+    expect(WeekPitch.decode(pitch.toggleShow('꾸준히 한 일').encode()).show, ['꾸준히 한 일']);
     expect(WeekReport.decode(report.encode())!.encode(), report.encode());
     expect(WeekReport.decode('x'), null);
   });

@@ -600,7 +600,7 @@ const orbit='<svg viewBox="0 0 236 236" fill="none" aria-hidden="true"><g transf
 
 
 
-const games=[{"id":"ai","title":"AI는 어떻게 다음 말을 맞힐까?","links":["brain","sense"],"count":7},{"id":"chip","title":"빛으로 얼마나 가늘게 그릴까?","links":["shadow","lens","mirror","color","wave"],"count":7},{"id":"infinity","title":"무한에도 크기가 있을까?","links":["star","atom"],"count":6}], activities={}
+const games=[{"id":"ai","title":"AI는 어떻게 다음 말을 맞힐까?","links":["brain","sense"],"count":7},{"id":"chip","title":"빛으로 얼마나 가늘게 그릴까?","links":["shadow","lens","mirror","color","wave"],"count":7},{"id":"infinity","title":"무한에도 크기가 있을까?","links":["star","atom"],"count":6},{"id":"atom119","title":"119번 원소는 왜 아직 없을까?","links":["atom","element"],"count":8}], activities={}
 // 놀이 파일들이 같이 쓰는 작은 도구. 숫자는 늘 계산해서 그린다.
 const kit={
  many:(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),
@@ -969,6 +969,257 @@ activities.infinity=(()=>{
  return {cover,titles,draw(i,t){return scenes[i-1](t)}}
 })()
 
+activities.atom119=(()=>{
+ const {many,svg,text,btn,pick,slide,stage,end}=kit
+ const titles=['번호가 곧 이름','밀기와 붙잡기','땅과 바다','꽉 찬 자리','살살, 세게, 딱!','더해서 119','사라진 발자국','오늘의 발견']
+ const C=c=>`var(--${c})`,P='peach',B='blue',G='gold',M='main',S='sub'
+ const dot=(x,y,r,c,o='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${C(c)}" ${o}/>`
+ const box=(x,y,w,h,c,r=6,o='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${C(c)}" ${o}/>`
+ const line=(d,c,w=3,o='')=>`<path d="${d}" fill="none" stroke="${C(c)}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${o}/>`
+ const tx=(x,y,s,n=14,c='ink')=>text(x,y,s,`style="font-size:${n}px;font-weight:700;fill:${c===G?'#18344e':C(c)}"`)
+ const edge=(c,w=2)=>`stroke="${C(c)}" stroke-width="${w}"`
+ const dash='stroke-dasharray="4 5"'
+ const hit=(a,l,s)=>`<g data-a="${a}" role="button" aria-label="${l}">${s}</g>`
+ const row=s=>`<div class="buttons">${s}</div>`,hot='class="hot"'
+ const view='<div class="v"></div>',say='<div class="say"></div>'
+ const val=(t,k,v)=>t.querySelector(`[data-i="${k}"]`).value=v
+ function points(x,y,r,n){
+  const u=r/(Math.sqrt(n-.5)+.9)
+  return Array.from({length:n},(_,i)=>{
+   const a=i*137.5*Math.PI/180,d=Math.sqrt(i+.5)*u
+   return [x+d*Math.cos(a),y+d*Math.sin(a),u*.9]
+  })
+ }
+ function core(x,y,r,z,n=0){
+  const a=points(x,y,r,z+n)
+  return many(a.length,i=>{
+   const [X,Y,R]=a[i],c=Math.floor((i+1)*z/a.length)>Math.floor(i*z/a.length)?P:B
+   return dot(X,Y,R,c,edge('paper',Math.min(1,R*.15)))+dot(X-R*.26,Y-R*.3,R*.27,'paper','opacity=".45"')
+  })
+ }
+ const cover=svg(292,142,box(6,5,280,132,'soft',24)+core(80,71,60,32,40)+
+  box(170,19,99,104,'paper',15,edge(M,3)+` ${dash}`)+tx(219,53,119,24)+tx(219,105,'?',47,M),'119번 원소는 왜 아직 없을까?')
+ function animate(t,draw){
+  let id=0
+  return ()=>{
+   const k=++id,here=t.firstChild,start=performance.now()
+   function tick(now){
+    if(k!==id||t.firstChild!==here)return
+    const p=Math.min(1,Math.max(0,(now-start)/600))
+    draw(p)
+    if(p<1)requestAnimationFrame(tick)
+   }
+   if(matchMedia('(prefers-reduced-motion: reduce)').matches)draw(1)
+   else tick(start)
+  }
+ }
+ const sy=('? H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og ?').split(' ')
+ const names=('? 수소 헬륨 리튬 베릴륨 붕소 탄소 질소 산소 플루오린 네온 소듐 마그네슘 알루미늄 규소 인 황 염소 아르곤 포타슘 칼슘 스칸듐 타이타늄 바나듐 크로뮴 망가니즈 철 코발트 니켈 구리 아연 갈륨 저마늄 비소 셀레늄 브로민 크립톤 루비듐 스트론튬 이트륨 지르코늄 나이오븀 몰리브데넘 테크네튬 루테늄 로듐 팔라듐 은 카드뮴 인듐 주석 안티모니 텔루륨 아이오딘 제논 세슘 바륨 란타넘 세륨 프라세오디뮴 네오디뮴 프로메튬 사마륨 유로퓸 가돌리늄 터븀 디스프로슘 홀뮴 어븀 툴륨 이터븀 루테튬 하프늄 탄탈럼 텅스텐 레늄 오스뮴 이리듐 백금 금 수은 탈륨 납 비스무트 폴로늄 아스타틴 라돈 프랑슘 라듐 악티늄 토륨 프로트악티늄 우라늄 넵투늄 플루토늄 아메리슘 퀴륨 버클륨 캘리포늄 아인슈타이늄 페르뮴 멘델레븀 노벨륨 로렌슘 러더포듐 더브늄 시보귬 보륨 하슘 마이트너륨 다름슈타튬 뢴트게늄 코페르니슘 니호늄 플레로븀 모스코븀 리버모륨 테네신 오가네손').split(' ')
+ function number(t){
+  let z=6
+  const ui=stage(t,view+slide('z','양성자 수',1,119,z)+row(btn('d:-1','하나 빼기')+btn('d:1','하나 더하기'))+say,{
+   z(v){z=v;paint()},d(v){z=Math.max(1,Math.min(119,z+v));val(t,'z',z);paint()}
+  })
+  function paint(first=false){
+   let table=''
+   function cell(i,x,y){
+    table+=box(7+x*15,119+y*11,13,9,i===z?M:i<z?'tint':'soft',2,edge(i===z?M:i<z?B:'line',1))
+   }
+   ;[1,3,11,19,37,55,87].forEach((a,j)=>{
+    for(let x=0;x<18;x++){
+     if(j===0&&x!==0&&x!==17||j>0&&j<3&&x>1&&x<12||j>4&&x===2)continue
+     cell(a+x-(j===0&&x?16:j>0&&j<3&&x>1?10:0)+(j>4&&x>2?14:0),x,j)
+    }
+   })
+   for(let i=0;i<15;i++){cell(57+i,i+2,7.4);cell(89+i,i+2,8.4)}
+   ui('.v',svg(300,225,core(78,56,53,z)+box(162,5,125,103,'tint',13,edge(M,2)+(z===119?' '+dash:''))+
+    tx(224,28,z,18)+tx(224,68,sy[z],34,M)+tx(224,95,names[z]||'',(names[z]||'').length>5?13:15)+table+
+    box(279,119,18,18,z===119?M:'paper',4,edge(M,1.5)+' '+dash)+tx(288,133,'?',13,z===119?'op':M),'양성자 '+z+'개와 주기율표'))
+   ui('.say',first?'주황 공을 하나씩 더해 봐.':z===119?'아직 아무도 못 만들었어. 빈칸이야!':z===79?'금! 하나만 더하면 수은이 돼.':z===78?'하나만 더하면 금!':`양성자 ${z}개인 ${names[z]||sy[z]}! 번호가 바뀌면 원소도 달라져.`)
+   t.querySelector('[data-a="d:-1"]').disabled=z===1
+   t.querySelector('[data-a="d:1"]').disabled=z===119
+  }
+  paint(true)
+ }
+ function force(t){
+  let z=12,k=0
+  const ui=stage(t,view+'<div class="p"></div>'+slide('z','양성자 수',3,40,z)+say,{
+   z(v){k=k===z-1?v-1:Math.min(k,v-1);z=v;paint()},
+   a(i){k=i;paint()},p(i){k=i?z-1:0;paint()}
+  })
+  function paint(first=false){
+   const a=points(150,82,78,z),[x,y,r]=a[k]
+   let near=0,links='',balls=''
+   a.forEach(([X,Y],i)=>{
+    if(i!==k){
+     const close=Math.hypot(X-x,Y-y)<r*2.65
+     if(close)near++
+     links+=line(`M${x} ${y}L${X} ${Y}`,close?B:P,close?5:2,close?'':dash)
+    }
+    balls+=hit('a:'+i,'양성자 '+(i+1),dot(X,Y,r*.62,P,edge(i===k?M:'paper',i===k?4:1))+dot(X,Y,r*.22,i===k?M:'paper','opacity=".7"'))
+   })
+   const bar=(Y,s,n,c)=>tx(37,Y+5,s,13)+box(78,Y-7,183,14,'soft')+box(78,Y-7,n*183/39,14,c)+tx(281,Y+5,n)
+   ui('.v',svg(300,222,links+balls+bar(181,'붙잡는 수',near,B)+bar(208,'미는 수',z-1,P),'가까운 공과 모든 공의 힘'))
+   ui('.p',pick('p',['가운데 공','가장자리 공'],k===0?0:k===z-1?1:-1))
+   ui('.say',first?'공을 골라 봐. 파란 줄은 붙잡는 힘, 점선은 미는 힘이야.':z<13?`붙잡는 힘은 아주 세! 옆 친구 ${near}개면 넉넉해.`:`세게 붙잡는 건 옆 친구 ${near}개뿐. 살짝 미는 건 ${z-1}개나 돼!`)
+  }
+  paint(true)
+ }
+ // 가로축 끝을 조금 늘려 아직 찾지 못한 섬도 표시한다.
+ function map(t){
+  let z=8,n=0
+  const targets=[8,26,82,118],X=v=>22+v*1.39,Y=v=>182-v*1.37
+  const f=a=>a/(1.98+.0155*a**(2/3))
+  let land='',curve=''
+  for(let a=0;a<=300;a++){
+   const q=f(a),x=X(a-q),y=Y(q)
+   if(q<=83)land+=dot(x,y,3+q*.055,G)
+   if(a-q<=170)curve+=(a?'L':'M')+x+' '+y
+  }
+  const bg=box(20,13,273,170,B,10,'opacity=".09"')+`<g opacity=".52">${land}${dot(X(146),Y(92),5,G)}</g>`+
+   line(curve,S,1.5,dash)+line('M22 17V182H289',S,2)+
+   dot(X(184),Y(116),11,'paper',edge(M,2)+' '+dash)+tx(211,17,'안정의 섬?',12)+
+   tx(12,16,119,12)+tx(12,186,0,12)+tx(258,198,170,12)+tx(138,200,'중성자 →',12)+tx(62,29,'양성자 ↑',12)+tx(222,160,'식으로 쉽게 그린 땅',12,S)
+  const ui=stage(t,view+'<div class="p"></div>'+slide('z','양성자',1,118,z)+slide('n','중성자',0,170,n)+say,{
+   z(v){z=v;paint()},n(v){n=v;paint()},p(i){z=targets[i];val(t,'z',z);paint()}
+  })
+  function paint(first=false){
+   const d=z-f(z+n),w=Math.min(10,Math.abs(d)*.65),x=X(n),y=Y(z)
+   const a=core(76,71,27,z,n),s=y<44?1:-1
+   ui('.v',svg(300,205,bg+many(3,i=>`<g transform="translate(${(i-1)*w} ${i%2*w*.55})" opacity="${i===1?1:.17}">${a}</g>`)+
+    tx(76,116,`${z} + ${n}`,13)+line(`M${x} ${y}v${s*22}`,M,3)+
+    `<path d="M${x} ${y+s*22}l15 ${-s*5} -15 ${-s*6}Z" fill="${C(M)}"/>`+dot(x,y,4,M,edge('paper',2)),'양성자와 중성자의 지도'))
+   ui('.p',pick('p',['산소','철','납','오가네손'],targets.indexOf(z)))
+   ui('.say',first?'중성자를 더해서 깃발을 땅으로 옮겨 봐.':Math.abs(d)>=1.1+z*.029?`중성자가 너무 ${d>0?'적어. 더해 봐!':'많아. 빼 봐!'}`:z>83?'여기는 큰 땅이 없어. 모두 언젠가 부서져.':'튼튼해!')
+  }
+  paint(true)
+ }
+ function seats(t){
+  const ends=[2,8,20,28,50,82,126]
+  let n=5
+  const ui=stage(t,view+slide('n','채운 수',0,126,n)+row(btn('next:0','다음 꽉 찬 수로',hot))+say+'<small>오른쪽 수는 그 줄까지 모두 채운 수야. 진짜 자리는 의자가 아니라 에너지 계단이야.</small>',{
+   n(v){n=v;paint()},next(){n=ends.find(v=>v>n)||2;val(t,'n',n);paint()}
+  })
+  function paint(first=false){
+   const full=ends.includes(n)
+   ui('.v',svg(300,179,many(7,i=>{
+    const start=ends[i-1]||0,m=ends[i]-start,y=164-i*24,u=Math.min(16,245/m),r=Math.min(6,u*.41)
+    return box(132-m*u/2-4,y-10,m*u+8,20,'soft',9,full&&n>=ends[i]?edge(G,3):'')+
+     many(m,j=>dot(132+(j-(m-1)/2)*u,y,r,j+start<n?M:'paper',edge(j+start<n?M:'sub',1)))+tx(280,y+5,ends[i],13)
+   }),'아래부터 채운 자리 '+n+'개'))
+   ui('.say',first?'양성자나 중성자가 앉을 자리야. 아래부터 채워 봐.':n===126?'126! 다음 마법의 수는? 과학자들도 아직 몰라.':n===20||n===28?'칼슘-48은 양성자 20개, 중성자 28개.<br>둘 다 마법의 수!':full?`${n}! 마법의 수야. 자리가 꽉 차서 유난히 튼튼해.`:`빈자리가 ${ends.find(v=>v>n)-n}개 남았어.`)
+  }
+  paint(true)
+ }
+ function fire(t){
+  let v=30,count=[0,0,0],before=[0,0,0],result=-1,msg='',run=0
+  const ui=stage(t,view+slide('v','세기',0,100,v)+row(btn('go:1','쏘기',hot)+btn('go:100','100번 쏘기')+btn('reset:0','새로 세기'))+say,{
+   v(a){v=a;result=-1;run++;msg='세기를 골랐어. 쏴 볼까?';paint(1)},
+   reset(){count=[0,0,0];result=-1;run++;msg='다시 쏴 봐!';paint(1)},
+   go(n){
+    before=[...count]
+    let made=0
+    for(let i=0;i<n;i++){
+     result=v<40?0:v>60?1:Math.random()<.05?2:1
+     count[result]++
+     if(result===2)made++
+    }
+    if(made)result=2
+    msg=made?`새 원자 ${made}개! 진짜로는 훨씬 어려워.<br>113번은 9년 동안 400조 번쯤 부딪혀서 딱 3개 찾았어.`:result===0?'서로 밀어서 튕겨 나왔어.':v>60?'너무 세서 산산이 흩어졌어!':'붙었다가 갈라졌어. 딱 맞아도 거의 다 갈라져.'
+    const id=++run
+    animate(t,p=>{if(run===id)paint(p)})()
+   }
+  })
+  function paint(p){
+   const q=Math.min(1,p*2),b=Math.max(0,p*2-1),shown=p<1?before:count,total=shown.reduce((a,b)=>a+b,0)
+   let s=box(5,8,290,127,'soft',22)+line('M22 71H276','line',6,dash)
+   if(result<0)s+=core(35,71,19,8,9)+core(224,71,40,32,42)+line(`M61 71h${20+v*1.08}l-8 -7m8 7 -8 7`,M,4)
+   else if(result===0||p<.5){
+    const x=35+q*128-b*125
+    s+=core(x,71,19,8,9)+core(224+b*20,71,40,32,42)
+    if(result===0)s+=many(3,i=>line(`M${x+24+i*7} 54q9 17 0 34`,P,3))
+   }else if(result===2||v<=60&&b<.35){
+    s+=dot(194,71,51,G,'opacity=".32"')+core(194,71,43,40,51)+dot(194,71,49,G,'fill-opacity="0" '+edge(G,4))
+   }else{
+    const h=v>60?b:(b-.35)/.65
+    s+=v>60?many(5,i=>{const a=i*2*Math.PI/5;return core(190+82*h*Math.cos(a),71+49*h*Math.sin(a),17,8,i?10:11)}):
+     core(190-121*h,71-24*h,31,18,23)+core(190+60*h,71+25*h,34,22,28)
+   }
+   let x=9
+   s+=box(9,145,282,14,'soft')+many(3,i=>{
+    const w=282*shown[i]/Math.max(1,total),c=[B,P,G][i],a=box(x,145,w,14,c,2)
+    x+=w
+    return a+dot(13+i*98,178,5,c)+tx(58+i*98,183,['튕김','갈라짐','새 원자'][i]+' '+shown[i],12)
+   })
+   ui('.v',svg(300,193,s,'가속기와 충돌 결과'))
+   ui('.say',p<1?'날아간다!':msg||'세기를 바꿔서 두 원자핵을 부딪쳐 봐.')
+  }
+  paint(1)
+ }
+ function add(t){
+  const goals=[113,118,119],shots=[20,22,23,30],aims=[83,96,97,98,99]
+  let g=0,a=0,b=0
+  const ui=stage(t,'<div class="g"></div>'+view+'<div class="a"></div><div class="b"></div>'+say,{
+   g(i){g=i;paint()},a(i){a=i;paint()},b(i){b=i;paint()}
+  })
+  function paint(first=false){
+   const x=shots[a],y=aims[b],z=x+y,w=goals[g],d=z-w
+   function choices(k,l,i){
+    return `<div style="display:grid;grid-template-columns:repeat(${l.length},1fr);gap:3px">`+
+     l.map((v,j)=>btn(k+':'+j,`${names[v]}<br>${v}`,`aria-pressed="${j===i}" style="font-size:12px;padding:3px 0;min-height:48px;line-height:15px;white-space:nowrap${names[v].length>5?';letter-spacing:-.12em':''}"`)).join('')+'</div>'
+   }
+   ui('.g',pick('g',goals.map(v=>v+'번'),g))
+   ui('.a',choices('a',shots,a))
+   ui('.b',choices('b',aims,b))
+   ui('.v',svg(300,148,tx(29,17,'날릴 공',12)+tx(110,17,'과녁',12)+core(29,60,25,x)+core(110,60,36,y)+
+    tx(63,65,'+',19)+tx(157,65,'=',19)+tx(29,111,x)+tx(110,111,y)+
+    many(2,i=>box(172+i*62,25,59,77,d?'tint':G,10)+tx(201+i*62,47,i?'목표':'합',12,d?'ink':G)+tx(201+i*62,81,i?w:z,23,d?'ink':G))+
+    (d?many(Math.abs(d),i=>dot(150+(i-(Math.abs(d)-1)/2)*12,132,4.5,d>0?P:'paper',edge(P,1.5))):line('M221 119l9 9 19 -18',G,6)),'양성자 더하기'))
+   ui('.say',first?'날릴 공과 과녁을 골라 목표를 맞춰 봐.':d?`${Math.abs(d)}개 ${d>0?'넘쳐':'모자라'}. 다른 짝을 골라 봐.`:w===113?'맞아! 일본 연구팀이 이렇게 니호늄을 만들었어.':w===118?x===20?'맞아! 이렇게 오가네손을 만들었어.':'수는 딱 맞아! 진짜로 성공한 짝은 칼슘과 캘리포늄이야.':x===20?'수는 맞아! 그런데 아인슈타이늄은 과녁으로 쓸 만큼 모을 수가 없어. 다른 짝은 없을까?':x===23?'이게 지금 일본에서 하는 방법이야. 2018년부터 찾고 있는데 아직 못 찾았어.':'러시아 연구팀이 고른 방법이야. 아직 찾는 중!')
+  }
+  paint(true)
+ }
+ function trace(t){
+  let guess=-1,used=[],moving=-1,back=false
+  const ui=stage(t,say+view+'<div class="p"></div>',{
+   guess(i){guess=i;paint(1)},
+   join(i){
+    if(guess<0){ui('.say','<b>먼저 아래에서 번호를 짐작해 봐!</b>');return}
+    if(used.includes(i))return
+    back=false;moving=i;used.push(i);play()
+   },
+   back(){back=true;moving=-1;play()}
+  })
+  const play=animate(t,p=>{
+   if(back&&p===1){used=[];guess=-1;back=false}
+   paint(p)
+  })
+  function paint(p){
+   const m=back?6-Math.floor(p*6):used.length,z=101+2*m
+   let s=core(74,79,48,Math.min(25,13+2*m),18+2*m)+tx(74,148,z,21,M)
+   s+=many(7,i=>{
+    const x=134+i*23,y=143-i*20
+    return box(x,y-17,26,20,i<=m?M:'soft',5)+tx(x+13,y-3,101+2*i,12,i<=m?'op':S)
+   })
+   s+=many(6,i=>{
+    const x=25+i*50,y=197,j=used.indexOf(i)
+    let q=j<0?0:back?Math.min(1,Math.max(0,6-p*6-j)):i===moving?p:1
+    if(q>=1)return ''
+    return hit('join:'+i,'接'.replace('接',' 붙이기 ')+(i+1),box(x-23,y-23,46,46,'soft',12)+core(x+(74-x)*q,y+(79-y)*q,16,2,2))
+   })
+   ui('.v',svg(300,224,s,'발자국과 양성자 둘, 중성자 둘인 덩어리'))
+   ui('.say',guess<0?'마지막은 101번이야. 처음은 몇 번이었을까? 아래에서 골라 봐.':m===6&&!back&&p===1?'113번, 니호늄! 2012년에 과학자들이 이 발자국으로 알아냈어.':'아래 덩어리를 눌러 돌려줘 봐. 주황 공이 두 개씩 돌아와!')
+   ui('.p',m===6&&!back?row(btn('back:0','다시 부서지기',hot)):pick('guess',['109번','111번','113번'],guess))
+  }
+  paint(1)
+ }
+ const scenes=[number,force,map,seats,fire,add,trace,t=>end(t,{
+  facts:['원소의 이름은 <b>양성자 수</b>가 정해','커질수록 서로 미는 힘이 이겨서 <b>아주 잠깐</b>만 있다가 부서져','118은 끝이 아니라 <b>잘 되던 방법이 막힌 곳</b>이야. 과학자들은 지금도 새 길을 찾고 있어'],
+  more:'오가네손은 1000분의 1초도 안 되어 절반이 다른 원자로 바뀌어. 1869년 멘델레예프는 주기율표에 아직 찾지 못한 원소의 자리를 비워 두었어. 나중에 갈륨, 스칸듐, 저마늄이 그 자리를 채웠지. 주기율표의 진짜 끝이 어디인지는 아직 아무도 몰라.',
+  video:'bYNevR7Ttds',name:'세모과학'
+ })]
+ return {cover,titles,draw(i,t){return scenes[i-1](t)}}
+})()
 const playground=$('#play')
 let activeGame,returnMap='all',scene=0,cleanup
 // 이번에 앱을 켠 뒤 직접 만진 장면. 넘기기만 한 것은 끝까지 한 것으로 치지 않는다.

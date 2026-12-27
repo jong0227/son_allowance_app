@@ -9,6 +9,7 @@ import '../../theme/app_theme.dart';
 import '../life_shell.dart';
 import '../settings_screen.dart';
 import 'child_view.dart';
+import 'family_tab.dart';
 import 'heart_widgets.dart';
 import 'meeting_screen.dart';
 import 'praise_screen.dart';
@@ -23,6 +24,9 @@ final heartTabIndexProvider = StateProvider<int>((ref) => 0);
 
 /// 아이 메뉴에서 '이야기'의 자리(오늘 화면에서 바로 넘어간다).
 const heartStoryTab = 2;
+
+/// 아이 메뉴에서 '가족회의'의 자리
+const heartFamilyTab = 4;
 
 /// 부모 메뉴에서 '할 일·소원'의 자리
 const parentTasksTab = 2;
@@ -59,6 +63,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
     _Tab('내 기록', Icons.bar_chart_outlined, Icons.bar_chart),
     _Tab('이야기', Icons.edit_note_outlined, Icons.edit_note),
     _Tab('하트 가게', Icons.storefront_outlined, Icons.storefront),
+    _Tab('가족회의', Icons.groups_outlined, Icons.groups),
   ];
   static const _parentTabs = [
     _Tab('칭찬하기', Icons.chat_bubble_outline, Icons.chat_bubble),
@@ -141,6 +146,7 @@ class _HeartShellState extends ConsumerState<HeartShell> {
                   (true, 1) => RecordScreen(child: child),
                   (true, heartStoryTab) => StoryScreen(child: child),
                   (true, 3) => ShopScreen(child: child),
+                  (true, heartFamilyTab) => FamilyTab(child: child),
                   (false, 0) => PraiseScreen(child: child),
                   (false, 1) => ChildViewScreen(child: child),
                   (false, 2) => TasksScreen(child: child),

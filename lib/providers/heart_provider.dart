@@ -287,7 +287,7 @@ final pitchProvider =
 });
 
 /// 가족회의에서 부모가 남긴 한마디(그 주). 빈 글은 뺀다.
-/// AI가 쓴 한 주 보고서. 아직 없으면 null.
+/// AI가 정리한 한 주. 아직 없으면 null.
 final weekReportProvider =
     Provider.family<WeekReport?, ({String childId, DateTime monday})>((ref, k) {
   final id = HeartService.reportId(k.childId, k.monday);

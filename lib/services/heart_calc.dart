@@ -117,34 +117,34 @@ bool isMeetingTime(DateTime now) => now.weekday > 5 || (now.weekday == 5 && now.
   return m == null ? null : (total: int.parse(m[1]!), done: int.parse(m[2]!));
 }
 
-/// AI가 한 주 기록을 돌아보고 쓴 보고서. HeartNotes kind 'report'에 JSON으로 남긴다.
+/// AI가 한 주 기록을 보기 좋게 정리한 것과, 생각해 볼 질문. HeartNotes kind 'report'에 JSON으로 남긴다.
+/// 무엇을 보여 주고 뭐라고 말할지는 아이의 몫이라, 자랑을 고르거나 발표할 말을 담는 칸은 두지 않는다.
 class WeekReport {
   const WeekReport({
     required this.headline,
     this.steady = '',
     this.special = '',
     this.grown = '',
-    this.next = '',
     this.extra = '',
-    this.say = '',
-    this.picks = const [],
+    this.questions = const {},
+    this.wonder = const [],
     this.asks = const [],
   });
 
   /// 한 줄로 말한 이번 주
   final String headline;
-  final String steady, special, grown, next;
+  final String steady, special, grown;
 
-  /// 아이가 더 넣어 달라고 한 이야기
+  /// 아이가 더 정리해 달라고 한 것
   final String extra;
 
-  /// 발표 끝에 할 말
-  final String say;
+  /// 한 일 → 그 일을 떠올리게 하는 질문. 답은 아이가 쓴다.
+  final Map<String, String> questions;
 
-  /// AI가 권하는 자랑과, 발표할 때 덧붙일 한 줄
-  final List<({String text, String why})> picks;
+  /// 한 주 전체를 돌아보는 질문
+  final List<String> wonder;
 
-  /// 아이가 고쳐 달라고 한 말들. 다시 쓸 때도 지킨다.
+  /// 아이가 부탁한 말들. 다시 정리할 때도 지킨다.
   final List<String> asks;
 
   /// 제목과 글. 빈 칸은 뺀다.
@@ -152,40 +152,25 @@ class WeekReport {
         for (final (t, s) in [
           ('꾸준히 한 일', steady),
           ('특별했던 일', special),
-          ('지난주보다 자란 점', grown),
-          ('더 들려주고 싶은 이야기', extra),
-          ('다음 주에 해 볼 일', next),
+          ('지난주보다 늘어난 일', grown),
+          ('내가 더 넣은 것', extra),
         ])
           if (s.isNotEmpty) (t, s),
       ];
 
-  WeekReport asked(List<String> asks) => WeekReport(
-      headline: headline,
-      steady: steady,
-      special: special,
-      grown: grown,
-      next: next,
-      extra: extra,
-      say: say,
-      picks: picks,
-      asks: asks);
-
-  /// 자랑 글을 바꿔 적는다([names]는 지금 글 → 바꿀 글).
+  /// 질문이 붙은 일의 글을 바꿔 적는다([names]는 지금 글 → 바꿀 글).
   WeekReport renamed(Map<String, String> names) => WeekReport.decode(jsonEncode({
         ...toJson(),
-        'picks': [for (final p in picks) {'text': names[p.text] ?? p.text, 'why': p.why}],
+        'questions': {for (final e in questions.entries) names[e.key] ?? e.key: e.value},
       }))!;
 
-  /// 권한 자랑을 발표에 넣는다. 아이가 이미 고르고 쓴 것은 그대로 둔다.
-  WeekPitch into(WeekPitch pitch, Map<String, int?> powers) {
-    var out = pitch;
-    for (final p in picks) {
-      if (!out.picks.contains(p.text)) out = out.toggle(p.text, powers[p.text]) ?? out;
-      if (out.picks.contains(p.text) && !out.why.containsKey(p.text)) {
-        out = out.explain(p.text, p.why);
-      }
+  /// [pick]에 어울리는 질문. 날이 지나 숫자가 바뀌어도 찾는다.
+  String? questionFor(String pick) {
+    String bare(String t) => t.replaceFirst(WeekPitch._times, '');
+    for (final MapEntry(:key, :value) in questions.entries) {
+      if (bare(key) == bare(pick)) return value;
     }
-    return out.say.isEmpty ? out.copyWith(say: say) : out;
+    return null;
   }
 
   Map<String, dynamic> toJson() => {
@@ -193,10 +178,9 @@ class WeekReport {
         'steady': steady,
         'special': special,
         'grown': grown,
-        'next': next,
         'extra': extra,
-        'say': say,
-        'picks': [for (final p in picks) {'text': p.text, 'why': p.why}],
+        'questions': questions,
+        'wonder': wonder,
         'asks': asks,
       };
 
@@ -206,20 +190,21 @@ class WeekReport {
     try {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       String s(String k) => (j[k] as String? ?? '').trim();
+      List<String> list(String k) =>
+          (j[k] as List? ?? const []).whereType<String>().where((t) => t.trim().isNotEmpty).toList();
       if (s('headline').isEmpty) return null;
       return WeekReport(
         headline: s('headline'),
         steady: s('steady'),
         special: s('special'),
         grown: s('grown'),
-        next: s('next'),
         extra: s('extra'),
-        say: s('say'),
-        picks: [
-          for (final p in (j['picks'] as List? ?? const []).whereType<Map>())
-            (text: '${p['text']}', why: '${p['why'] ?? ''}'),
-        ],
-        asks: (j['asks'] as List? ?? const []).whereType<String>().toList(),
+        questions: {
+          for (final e in (j['questions'] as Map? ?? const {}).entries)
+            if ('${e.value}'.trim().isNotEmpty) '${e.key}': '${e.value}'.trim(),
+        },
+        wonder: list('wonder'),
+        asks: list('asks'),
       );
     } catch (_) {
       return null;
@@ -234,7 +219,8 @@ class WeekPitch {
       this.picks = const [],
       this.powers = const {},
       this.why = const {},
-      this.cards = const []});
+      this.cards = const [],
+      this.show = const []});
   final String say;
 
   /// 아이가 **스스로 한 일** 가운데 고른 자랑. 부모가 써 준 칭찬 글은 [cards]에 따로 둔다.
@@ -249,6 +235,9 @@ class WeekPitch {
   /// 같이 보여 줄 받은 칭찬 카드 id
   final List<String> cards;
 
+  /// 발표에 같이 보여 주려고 고른 한 주 정리의 제목([WeekReport.sections])
+  final List<String> show;
+
   /// 여섯 힘과 기타에서 하나씩이면 딱 일곱. 고르는 일이 생각하는 연습이라 전부 늘어놓지 않는다.
   static const most = 7;
   static const mostCards = 3;
@@ -258,13 +247,15 @@ class WeekPitch {
           List<String>? picks,
           Map<String, int>? powers,
           Map<String, String>? why,
-          List<String>? cards}) =>
+          List<String>? cards,
+          List<String>? show}) =>
       WeekPitch(
           say: say ?? this.say,
           picks: picks ?? this.picks,
           powers: powers ?? this.powers,
           why: why ?? this.why,
-          cards: cards ?? this.cards);
+          cards: cards ?? this.cards,
+          show: show ?? this.show);
 
   HeartPower? powerOf(String pick) => HeartPower.of(powers[pick]);
 
@@ -292,6 +283,12 @@ class WeekPitch {
     if (cards.contains(id)) return copyWith(cards: [...cards]..remove(id));
     return cards.length >= mostCards ? null : copyWith(cards: [...cards, id]);
   }
+
+  WeekPitch toggleShow(String title) => copyWith(
+      show: show.contains(title) ? ([...show]..remove(title)) : [...show, title]);
+
+  /// 자랑을 고르고 제 말도 한 줄은 썼다.
+  bool get ready => picks.isNotEmpty && (why.isNotEmpty || say.isNotEmpty);
 
   WeekPitch explain(String pick, String text) =>
       copyWith(why: {...why}..remove(pick)..addAll({if (text.isNotEmpty) pick: text}));
@@ -325,7 +322,7 @@ class WeekPitch {
   bool get isEmpty => say.isEmpty && picks.isEmpty && cards.isEmpty;
 
   String encode() =>
-      jsonEncode({'say': say, 'picks': picks, 'powers': powers, 'why': why, 'cards': cards});
+      jsonEncode({'say': say, 'picks': picks, 'powers': powers, 'why': why, 'cards': cards, 'show': show});
 
   static WeekPitch decode(String raw) {
     try {
@@ -343,6 +340,7 @@ class WeekPitch {
         powers: map<int>('powers'),
         why: map<String>('why'),
         cards: list('cards', mostCards),
+        show: list('show', 9),
       );
     } catch (_) {
       return const WeekPitch();

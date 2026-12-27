@@ -11,7 +11,8 @@ import 'heart_widgets.dart';
 import 'story_talk.dart';
 import 'week_report.dart';
 
-// 가족회의: ① 꾸준히 한 일은 몇 번 중 몇 번, 특별한 일은 요일마다 돌아보고 ② 자랑을 골라 한 줄씩 다듬고 ③ 가족 앞에서 한 장씩 발표한다.
+// 가족회의(아이 탭은 family_tab). 돌아보고, 고르고, 할 말을 쓰는 것은 모두 아이가 한다. AI는 정리와 질문만 한다.
+// ① 꾸준히 한 일은 몇 번 중 몇 번, 특별한 일은 요일마다 돌아보고 ② 자랑을 골라 한 줄씩 다듬고 ③ 가족 앞에서 한 장씩 발표한다.
 // 그다음 엄마·아빠가 한마디를 남기고, 아주 잘한 주에는 주말 선물을 정한다(meeting_screen).
 // 자랑은 아이가 **한 일**만이다. 엄마·아빠가 써 준 칭찬 글은 '받은 칭찬'으로 누가 썼는지와 함께 따로 보인다.
 // 빠뜨린 일은 보여 주지 않는다(부모 가족회의 화면에서만). 여기서 하트를 약속하지도 않는다.
@@ -150,50 +151,13 @@ class WeekFacts {
   };
 }
 
-/// '내 기록' 맨 위의 입구
-class PitchEntry extends ConsumerWidget {
-  const PitchEntry({super.key, required this.childId});
-  final String childId;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final monday = mondayOf(ref.watch(todayProvider));
-    final n = ref.watch(pitchProvider((childId: childId, monday: monday)))?.picks.length ?? 0;
-    final report = ref.watch(buddyOnProvider) && ref.watch(needsPitchProvider(childId));
-    return LifeCard(
-      color: LifeColors.warm,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      onTap: asChild(context, ref, () => openHeartPage(context, PitchPage(childId: childId))),
-      child: Row(
-        children: [
-          const Fox(FoxFace.encourage, size: 64),
-          const SizedBox(width: AppGap.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('가족회의 준비하기', style: lifeText(AppText.titleLg, weight: FontWeight.w900)),
-                Text(
-                  report
-                      ? 'AI가 쓴 한 주 보고서를 볼 수 있어'
-                      : n == 0
-                      ? '이번 주에 뭘 했는지 보고 자랑을 골라 봐' : '자랑 $n개를 골라 뒀어',
-                  style: lifeText(AppText.body, weight: FontWeight.w700, color: warmInk),
-                ),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right, color: warmInk),
-        ],
-      ),
-    );
-  }
-}
-
-/// 가족회의 준비: 돌아보기 → 자랑 다듬기 → 발표하기
+/// 가족회의 준비: 돌아보고 고르기 → 내 말로 쓰기 → 발표하기
 class PitchPage extends ConsumerStatefulWidget {
-  const PitchPage({super.key, required this.childId});
+  const PitchPage({super.key, required this.childId, this.step = 0});
   final String childId;
+
+  /// 처음 열 단계
+  final int step;
 
   @override
   ConsumerState<PitchPage> createState() => _PitchPageState();
@@ -209,7 +173,7 @@ class _PitchPageState extends ConsumerState<PitchPage> {
   WeekPitch _pitch = const WeekPitch();
   WeekPitch _saved = const WeekPitch();
   bool _lastWeek = false;
-  int _step = 0;
+  late int _step = widget.step;
 
   /// 요일별(false) | 힘별(true)
   bool _byPower = false;
@@ -226,6 +190,7 @@ class _PitchPageState extends ConsumerState<PitchPage> {
   void initState() {
     super.initState();
     _load();
+    if (_step == 1) _startWriting();
     _say.addListener(() => setState(() {}));
     _own.addListener(() => setState(() {}));
     _why.addListener(() => setState(() {}));
@@ -298,8 +263,13 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     await _save();
     if (!mounted) return;
     setState(() => _step = step);
-    // 다듬을 차례가 되면 아직 안 쓴 첫 자랑을 펼쳐 둔다.
-    _edit(step == 1 ? _pitch.ordered.where((p) => !_pitch.why.containsKey(p)).firstOrNull : null);
+    step == 1 ? setState(_startWriting) : _edit(null);
+  }
+
+  /// 아직 안 쓴 첫 자랑을 펼쳐 둔다.
+  void _startWriting() {
+    _editing = _pitch.ordered.where((p) => !_pitch.why.containsKey(p)).firstOrNull;
+    _why.text = '';
   }
 
   @override
@@ -318,8 +288,8 @@ class _PitchPageState extends ConsumerState<PitchPage> {
       key: ValueKey(_step), // 단계를 넘기면 맨 위부터
       title: '가족회의 준비',
       action: switch (_step) {
-        0 => '다음: 자랑 다듬기',
-        1 => '다음: 하고 싶은 말',
+        0 => '다음: 내 말로 쓰기',
+        1 => '다음: 발표하기',
         _ => '발표 화면 보기',
       },
       dirty: _now != _saved,
@@ -338,7 +308,7 @@ class _PitchPageState extends ConsumerState<PitchPage> {
             },
       children: [
         HeartTabs(
-          labels: const ['1 돌아보기', '2 자랑 다듬기', '3 발표하기'],
+          labels: const ['1 고르기', '2 내 말로 쓰기', '3 발표하기'],
           value: _step,
           onChanged: (i) => _go(i),
         ),
@@ -352,28 +322,13 @@ class _PitchPageState extends ConsumerState<PitchPage> {
     );
   }
 
-  /// AI 보고서를 읽고, 마음에 들면 권한 자랑과 할 말로 발표를 채운다.
-  Future<void> _openReport(WeekFacts facts) async {
+  ({String childId, DateTime monday}) get _key => (childId: widget.childId, monday: _monday);
+
+  /// 정리한 것을 보고 온다. 고른 것과 쓴 말은 그대로다.
+  Future<void> _openReport() async {
     await _save();
     if (!mounted) return;
-    final use = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => WeekReportPage(childId: widget.childId, monday: _monday),
-      ),
-    );
-    final report = ref.read(weekReportProvider((childId: widget.childId, monday: _monday)));
-    if (use != true || !mounted || report == null) return;
-    // 보고서를 쓴 뒤 하루가 지나 숫자가 바뀐 자랑은 지금 것으로 넣는다.
-    final fresh = report.renamed({
-      for (final p in report.picks)
-        p.text: WeekPitch(picks: [p.text]).renew(facts.texts).picks.single,
-    });
-    setState(() {
-      _pitch = fresh.into(_now, {for (final p in facts.proofs) p.text: p.power?.no});
-      _say.text = _pitch.say;
-    });
-    await _go(1);
-    if (mounted) heartToast(context, 'AI가 고른 자랑을 넣었어. 네 말로 고쳐 봐!');
+    await openHeartPage(context, WeekReportPage(childId: widget.childId, monday: _monday));
   }
 
   Widget _head(String text) => Row(
@@ -415,9 +370,9 @@ class _PitchPageState extends ConsumerState<PitchPage> {
         },
       ),
       if (ref.watch(buddyOnProvider))
-        ReportEntry(childId: widget.childId, monday: monday, onOpen: () => _openReport(facts)),
+        ReportEntry(childId: widget.childId, monday: monday, onOpen: _openReport),
       PitchNumbers(facts),
-      _head('자랑하고 싶은 일을 골라 봐'),
+      _head('가족에게 보여 주고 싶은 일은?'),
       if (!_byPower) ...[
         if (facts.habits.isNotEmpty) ...[
           _part('꾸준히 한 일'),
@@ -656,10 +611,25 @@ class _PitchPageState extends ConsumerState<PitchPage> {
 
   // ---- 2 자랑 다듬기 ----
 
+  /// AI가 정리하지 않은 폰에서도 생각할 거리는 있어야 한다.
+  static const _ownQuestions = [
+    '이 일을 왜 골랐어?',
+    '할 때 제일 어려웠던 건 뭐야?',
+    '하고 나서 마음이 어땠어?',
+    '어떻게 했는지 들려줄래?',
+    '누가 같이 있었어? 뭐라고 했어?',
+    '다음에는 어떻게 해 보고 싶어?',
+    '이 일을 하면 누가 좋아할까?',
+  ];
+
+  String _question(String pick) =>
+      ref.watch(weekReportProvider(_key))?.questionFor(pick) ??
+      _ownQuestions[_pitch.ordered.indexOf(pick) % _ownQuestions.length];
+
   List<Widget> _polish() => [
-    _head('어떻게 했는지 한 줄씩 덧붙여 봐'),
+    _head('네 말로 써 봐'),
     if (_pitch.picks.isEmpty)
-      const FoxNote(FoxFace.thinking, '아직 고른 자랑이 없어', body: '‘1 돌아보기’에서 먼저 골라 봐.'),
+      const FoxNote(FoxFace.thinking, '아직 고른 자랑이 없어', body: '‘1 고르기’에서 먼저 골라 봐.'),
     for (final p in _pitch.ordered)
       LifeCard(
         color: powerColors(_pitch.powerOf(p)).$1,
@@ -684,6 +654,12 @@ class _PitchPageState extends ConsumerState<PitchPage> {
             ),
             if (_editing == p) ...[
               const SizedBox(height: AppGap.sm),
+              Text(
+                keepWords(_question(p)),
+                semanticsLabel: _question(p),
+                style: lifeText(AppText.title, weight: FontWeight.w800, height: 1.4),
+              ),
+              const SizedBox(height: AppGap.sm),
               TextField(
                 key: const Key('why'),
                 controller: _why,
@@ -692,7 +668,7 @@ class _PitchPageState extends ConsumerState<PitchPage> {
                 maxLength: 120,
                 style: lifeText(AppText.titleLg, height: 1.5),
                 decoration: const InputDecoration(
-                  hintText: '어떻게 했어? 왜 뿌듯해?',
+                  hintText: '생각나는 대로 써 봐',
                   counterText: '',
                   filled: true,
                   fillColor: Colors.white,
@@ -717,7 +693,11 @@ class _PitchPageState extends ConsumerState<PitchPage> {
   // ---- 3 발표하기 ----
 
   List<Widget> _speak(WeekFacts facts) => [
-    Text('하고 싶은 말', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+    Text('마지막에 하고 싶은 말', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+    WonderCard(switch (ref.watch(weekReportProvider(_key))?.wonder) {
+      final list? when list.isNotEmpty => list,
+      _ => const ['이번 주에 제일 뿌듯했던 순간은 언제야?', '다음 주에는 뭘 해 보고 싶어?'],
+    }),
     TextField(
       controller: _say,
       minLines: 2,
@@ -731,6 +711,21 @@ class _PitchPageState extends ConsumerState<PitchPage> {
       controller: _say,
       color: LifeColors.heartBgTop,
     ),
+    if (ref.watch(weekReportProvider(_key)) case final report? when report.sections.isNotEmpty) ...[
+      Text('같이 보여 줄 한 주 정리', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
+      Column(
+        children: [
+          for (final (title, text) in report.sections)
+            _tickRow(
+              on: _pitch.show.contains(title),
+              icon: ReportCard.icons[title]!,
+              label: title,
+              note: text,
+              onTap: () => setState(() => _pitch = _now.toggleShow(title)),
+            ),
+        ],
+      ),
+    ],
     if (facts.cards.isNotEmpty) ...[
       Text('같이 보여 줄 칭찬 카드', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
       Column(children: [for (final c in facts.cards) _cardRow(c)]),
@@ -867,8 +862,8 @@ class _PitchShowPageState extends ConsumerState<PitchShowPage> {
           if (top != null) '가장 많이 쓴 힘은 ‘${top.power.label}’이에요.',
         ].join(' '),
       ),
-      if (report != null)
-        (body: [ReportCard(report)], say: 'AI와 함께 쓴 한 주 보고서예요. ${report.headline}'),
+      if (report != null && report.sections.any((s) => pitch.show.contains(s.$1)))
+        (body: [ReportCard(report, only: pitch.show)], say: '이번 주에 한 일을 모아 봤어요.'),
       for (final (i, p) in picks.indexed)
         (
           body: [
@@ -1000,7 +995,7 @@ class _PitchShowPageState extends ConsumerState<PitchShowPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    isChild ? '이렇게 말해 봐' : '아이가 할 말',
+                    isChild ? '내가 할 말' : '아이가 할 말',
                     style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
                   ),
                   Text(

@@ -13,8 +13,8 @@ import 'buddy_screen.dart';
 import 'heart_widgets.dart';
 import 'week_pitch.dart';
 
-// AI 한 주 보고서. 금요일 저녁 6시부터 볼 수 있다. AI가 먼저 쓰고, 아이는 더 강조하거나 넣고 싶은 것을 말한다.
-// 마음에 들면 그 내용으로 발표 자랑과 할 말을 채운다. 고른 뒤에는 아이가 다시 고칠 수 있다.
+// AI의 한 주 정리. 금요일 저녁 6시부터 볼 수 있다. AI는 기록을 모아 정리하고 생각할 질문만 건넨다.
+// 무엇을 자랑할지 고르고 할 말을 쓰는 것은 아이가 한다. 여기서 발표 내용을 채워 주지 않는다.
 
 /// AI에게 보낼 한 주 기록. 했거나 적어 둔 것만 담는다.
 String weekRecord(WeekFacts facts, WeekFacts? before, WeekPitch pitch) {
@@ -41,7 +41,7 @@ String weekRecord(WeekFacts facts, WeekFacts? before, WeekPitch pitch) {
   ].join('\n');
 }
 
-/// 가족회의 준비 맨 위의 보고서 입구. 금요일 저녁 전에는 언제 되는지 알려 준다.
+/// 한 주 정리의 입구. 금요일 저녁 전에는 언제 되는지 알려 준다.
 class ReportEntry extends ConsumerWidget {
   const ReportEntry({super.key, required this.childId, required this.monday, required this.onOpen});
   final String childId;
@@ -65,13 +65,13 @@ class ReportEntry extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'AI가 쓰는 한 주 보고서',
+                  'AI가 정리한 이번 주',
                   style: lifeText(AppText.label, weight: FontWeight.w800, color: Colors.white),
                 ),
                 Text(
                   !open
                       ? '금요일 저녁 6시부터 볼 수 있어'
-                      : report?.headline ?? '이번 주를 어떻게 봤는지 읽어 보자',
+                      : report?.headline ?? '이번 주에 한 일을 모아서 보자',
                   style: lifeText(
                     AppText.titleLg,
                     weight: FontWeight.w800,
@@ -89,17 +89,18 @@ class ReportEntry extends ConsumerWidget {
   }
 }
 
-/// 보고서 한 장(아이 보고서 화면, 발표 화면, 부모 가족회의 화면이 같이 쓴다)
+/// 한 주 정리 한 장(정리 화면, 발표 화면, 부모 가족회의 화면이 같이 쓴다).
+/// [only]를 주면 고른 칸만 보여 준다.
 class ReportCard extends StatelessWidget {
-  const ReportCard(this.report, {super.key});
+  const ReportCard(this.report, {super.key, this.only});
   final WeekReport report;
+  final List<String>? only;
 
-  static const _icons = {
+  static const icons = {
     '꾸준히 한 일': 'day_record',
     '특별했던 일': 'praise_card',
-    '지난주보다 자란 점': 'act_made',
-    '더 들려주고 싶은 이야기': 'act_mind',
-    '다음 주에 해 볼 일': 'wish_gift',
+    '지난주보다 늘어난 일': 'act_made',
+    '내가 더 넣은 것': 'act_mind',
   };
 
   @override
@@ -109,7 +110,7 @@ class ReportCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'AI와 함께 쓴 한 주 보고서',
+          'AI가 모아 본 한 주',
           style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
         ),
         const SizedBox(height: AppGap.xs),
@@ -118,11 +119,12 @@ class ReportCard extends StatelessWidget {
           semanticsLabel: report.headline,
           style: lifeText(AppText.numSm, weight: FontWeight.w900, height: 1.4),
         ),
-        for (final (title, text) in report.sections) ...[
+        for (final (title, text) in report.sections)
+          if (only?.contains(title) ?? true) ...[
           const SizedBox(height: AppGap.lg),
           Row(
             children: [
-              PixelIcon(_icons[title]!, size: PixelSize.sm),
+              PixelIcon(icons[title]!, size: PixelSize.sm),
               const SizedBox(width: AppGap.sm),
               Expanded(
                 child: Text(title, style: lifeText(AppText.title, weight: FontWeight.w900)),
@@ -137,7 +139,34 @@ class ReportCard extends StatelessWidget {
   );
 }
 
-/// 보고서를 읽고, 바라는 것을 말해 다시 쓰게 한다. '이걸로 발표 만들기'를 누르면 true를 돌려준다.
+/// 답을 주지 않고 떠올리게 하는 질문들
+class WonderCard extends StatelessWidget {
+  const WonderCard(this.questions, {super.key});
+  final List<String> questions;
+
+  @override
+  Widget build(BuildContext context) => LifeCard(
+    color: LifeColors.heartBgTop,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppGap.sm,
+      children: [
+        Text(
+          '생각해 보기',
+          style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
+        ),
+        for (final q in questions)
+          Text(
+            keepWords(q),
+            semanticsLabel: q,
+            style: lifeText(AppText.titleLg, weight: FontWeight.w700, height: 1.4),
+          ),
+      ],
+    ),
+  );
+}
+
+/// 정리한 것을 읽고, 더 보고 싶은 것을 말한다. 고르기와 쓰기는 돌아가서 아이가 한다.
 class WeekReportPage extends ConsumerStatefulWidget {
   const WeekReportPage({super.key, required this.childId, required this.monday});
   final String childId;
@@ -193,7 +222,7 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
             now: now,
             ask: hideNames(ask, names),
           );
-      // 이름을 가려 보낸 자랑은 화면에 있는 글로 되돌린다.
+      // 이름을 가려 보낸 글은 화면에 있는 글로 되돌린다.
       final report = r.report?.renamed({
         for (final (i, p) in facts.proofs.indexed) hidden[i]: p.text,
       });
@@ -219,7 +248,7 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
     final before = WeekFacts.watch(ref, widget.childId, DateTime(m.year, m.month, m.day - 7));
     final report = ref.watch(weekReportProvider(_key));
     final use = ref.watch(buddyUseProvider);
-    // 처음 열면 아이가 말하지 않아도 AI가 먼저 쓴다.
+    // 처음 열면 아이가 말하지 않아도 AI가 먼저 정리해 둔다.
     if (!_began && facts != null && before != null) {
       _began = true;
       if (report == null) {
@@ -230,7 +259,7 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
     }
     final note = lifeText(AppText.body, height: 1.5, color: warmInk);
     return HeartSubPage(
-      title: 'AI 한 주 보고서',
+      title: '한 주 정리',
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
@@ -244,7 +273,7 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
                     if (_waiting)
                       FoxNote(
                         FoxFace.thinking,
-                        report == null ? '이번 주를 돌아보고 있어…' : '네 말을 넣어서 다시 쓰고 있어…',
+                        report == null ? '이번 주 기록을 모으고 있어…' : '네 말대로 다시 정리하고 있어…',
                         body: '조금만 기다려 줘.',
                       )
                     else if (_error != null)
@@ -264,15 +293,19 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
                       const SizedBox(height: AppGap.sm),
                       ReportCard(report),
                       const SizedBox(height: AppGap.md),
+                      if (report.wonder.isNotEmpty) ...[
+                        WonderCard(report.wonder),
+                        const SizedBox(height: AppGap.md),
+                      ],
                       PillButton(
-                        '이걸로 발표 만들기',
-                        onPressed: _waiting ? null : () => Navigator.of(context).pop(true),
+                        '이제 내가 골라 볼래',
+                        onPressed: _waiting ? null : () => Navigator.of(context).pop(),
                       ),
                     ],
                     if (!_waiting && facts != null && use.leftToday > 0) ...[
                       const SizedBox(height: AppGap.sm),
                       PillButton(
-                        report == null ? '보고서 써 줘' : '지금 기록으로 처음부터 다시 쓰기',
+                        report == null ? '이번 주 정리해 줘' : '지금 기록으로 다시 정리하기',
                         small: true,
                         dark: report == null,
                         onPressed: () => _write(facts, before, again: true),
@@ -282,7 +315,8 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
                     LifeCard(
                       color: LifeColors.warm,
                       child: Text(
-                        '이 글은 사람이 아니라 AI가 네 기록을 보고 썼어. 틀린 게 있으면 고쳐 달라고 해.\n'
+                        'AI는 네 기록을 모아 주기만 해. 무엇을 보여 주고 뭐라고 말할지는 네가 정해.\n'
+                        '틀린 게 있으면 고쳐 달라고 해. '
                         '이름, 학교, 주소, 전화번호는 쓰지 말자. 엄마 아빠도 볼 수 있어.'
                         '${kDemo || ref.watch(practiceProvider) != null ? '\n(체험이라 정해진 글만 나와.)' : ''}',
                         style: note,
@@ -296,7 +330,7 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: StarterChips(
-                      const ['이걸 더 강조해 줘: …', '이 이야기도 넣어 줘: …', '더 짧게 써 줘 …'],
+                      const ['이것만 모아서 보여 줘: …', '지난주랑 견줘 줘 …', '이런 일도 있었어: …'],
                       controller: _text,
                     ),
                   ),
@@ -304,7 +338,7 @@ class _WeekReportPageState extends ConsumerState<WeekReportPage> {
                   controller: _text,
                   waiting: _waiting,
                   onSend: () => _write(facts!, before),
-                  hint: '어떤 걸 더 넣고 싶어?',
+                  hint: '더 알고 싶은 게 있어?',
                   alone: '발표 준비는 혼자서도 할 수 있어!',
                 ),
               ] else if (use.leftToday <= 0)

@@ -11,7 +11,7 @@ import 'heart_shell.dart';
 import 'heart_widgets.dart';
 import 'week_pitch.dart';
 
-/// 아이 '내 기록': 가족회의 준비 → 그래프 → 칭찬 모음 → 이번 달 → 이번 주 점검표 → 졸업한 습관.
+/// 아이 '내 기록': 그래프 → 칭찬 모음 → 이번 달 → 이번 주 점검표 → 졸업한 습관.
 /// '가장 많이 빠진 할 일'은 여기 없다. 가족회의에서만 본다(PLAN 1-1장).
 class RecordScreen extends ConsumerWidget {
   const RecordScreen({super.key, required this.child});
@@ -34,7 +34,6 @@ class RecordScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) => HeartBody(
     children: [
       Text('내 기록', style: lifeText(AppText.numMd, weight: FontWeight.w900)),
-      PitchEntry(childId: child.id),
       ..._answer(ref),
       GrowthCard(childId: child.id),
       _PraiseBook(childId: child.id),

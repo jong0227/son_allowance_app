@@ -189,7 +189,7 @@ final buddyMakerProvider = Provider<BuddyMaker>((ref) {
         );
 });
 
-/// 가족회의 한 주 보고서를 쓰는 AI. 영어 친구와 같은 인증키·횟수·토큰을 쓴다.
+/// 가족회의 전에 한 주를 정리하고 질문하는 AI. 영어 친구와 같은 인증키·횟수·토큰을 쓴다.
 final reporterProvider = Provider<Reporter>((ref) {
   final key = ref.watch(practiceProvider) != null
       ? null
@@ -198,12 +198,11 @@ final reporterProvider = Provider<Reporter>((ref) {
   return key == null ? SampleReporter(onUse: use) : ClaudeReporter(key, onUse: use);
 });
 
-/// 오늘 화면에 가족회의 준비를 알릴지. 보고서까지 보고 자랑을 고르면 사라진다.
+/// 오늘 화면에 가족회의 준비를 알릴지. 자랑을 고르고 제 말을 한 줄이라도 쓰면 사라진다.
 final needsPitchProvider = Provider.family<bool, String>((ref, childId) {
   if (!ref.watch(meetingTimeProvider)) return false;
   final k = (childId: childId, monday: mondayOf(ref.watch(todayProvider)));
-  final picked = ref.watch(pitchProvider(k))?.picks.isNotEmpty ?? false;
-  return !picked || (ref.watch(buddyOnProvider) && ref.watch(weekReportProvider(k)) == null);
+  return !(ref.watch(pitchProvider(k))?.ready ?? false);
 });
 
 /// AI에게 보내기 전에 아이 이름을 가린다. 성을 뗀 이름도 함께.

@@ -21,7 +21,7 @@ void goChildTab(WidgetRef ref, int tab) {
   ref.read((isChild ? heartTabIndexProvider : childViewTabProvider).notifier).state = tab;
 }
 
-/// 부모의 '아이 기록': 아이 폰에 보이는 네 화면을 그대로 본다.
+/// 부모의 '아이 기록': 아이 폰에 보이는 화면을 그대로 본다(가족회의는 부모 탭에 따로 있다).
 /// 체크·이야기·신청처럼 아이가 하는 일은 [asChild]가 막고 이유를 알려 준다.
 class ChildViewScreen extends ConsumerWidget {
   const ChildViewScreen({super.key, required this.child});

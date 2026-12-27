@@ -20,7 +20,6 @@ import 'heart_shell.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
 import 'story_screen.dart';
-import 'week_pitch.dart';
 
 /// 아이 '오늘'. 일반 폰(360×740)에서 스크롤 없이 다 보여야 한다(DESIGN-BRIEF 2-1).
 class TodayScreen extends ConsumerStatefulWidget {
@@ -284,9 +283,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       return _greeting(
         FoxFace.encourage,
         '가족회의 준비할 시간이야!',
-        ref.watch(buddyOnProvider) ? 'AI가 쓴 한 주 보고서부터 보기' : '이번 주에 한 일을 돌아보자',
+        '이번 주에 뭘 했는지 돌아보자',
         small: small,
-        onTap: () => openHeartPage(context, PitchPage(childId: _id)),
+        onTap: () => goChildTab(ref, heartFamilyTab),
       );
     }
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
