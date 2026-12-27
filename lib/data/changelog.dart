@@ -29,6 +29,15 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '2.5.4',
+    date: '2026년 12월 27일',
+    headline: '분리수거와 도서관 가기',
+    changes: [
+      '일요일에는 분리수거 하기가 할 일에 나와요.',
+      '주말에는 도서관 가기가 나와요. 토요일에 다녀오면 일요일에는 안 나와요.',
+    ],
+  ),
+  ReleaseNote(
     version: '2.5.3',
     date: '2026년 12월 27일',
     headline: '친구들 대결 다듬기',
