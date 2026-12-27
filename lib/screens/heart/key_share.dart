@@ -149,7 +149,7 @@ class _SendKeyState extends ConsumerState<_SendKey> {
           const SizedBox(height: AppGap.sm),
           Text(
             '숫자가 다르면 보내지 마세요. 인증키는 잠가서 보내고 아이 폰만 풀 수 있어요.\n'
-            '아이 폰에서는 하루 ${use.dailyMax}번, 한 달 ${use.monthlyMax ~/ 10000}만 토큰까지 쓰고, 쓴 만큼 요금이 나와요.',
+            '한 번 보내면 다음부터는 묻지 않아요. 아이 폰에서는 ${use.dailyMax >= buddyFree ? '' : '하루 ${use.dailyMax}번, '}한 달 ${use.monthlyMax ~/ 10000}만 토큰까지 쓰고, 쓴 만큼 요금이 나와요.',
             style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
           ),
           const SizedBox(height: AppGap.md),

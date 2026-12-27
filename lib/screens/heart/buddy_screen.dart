@@ -64,7 +64,7 @@ class BuddyEntry extends ConsumerWidget {
                 ),
                 Text(
                   on
-                      ? '한국어로 말해도 영어로 바꿔 줘'
+                      ? '영어로 써 보면 고칠 곳을 알려 줘'
                       : asked == null
                       ? '눌러서 엄마 아빠에게 켜 달라고 하자'
                       : '엄마 아빠를 기다리는 중이야',
@@ -96,6 +96,7 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
   late final (String, String) _opening = pickOfDay(buddyOpenings, ref.read(todayProvider));
   late final _lines = <ChatLine>[ChatLine(_opening.$1, ko: _opening.$2)];
   late int _level = _guessLevel();
+  BuddyHelp _help = BuddyHelp.fix;
   Buddy? _buddy;
   String _diary = '';
   bool _done = false;
@@ -148,6 +149,7 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
           .where((b) => b.isNotEmpty)
           .take(3)
           .toList(),
+      help: _help,
     );
     setState(() {
       _lines.add(ChatLine(text, mine: true));
@@ -159,7 +161,7 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
     try {
       final r = await _buddy!.send(text);
       _lines
-        ..[_lines.length - 1] = ChatLine(text, mine: true, better: r.better, tip: r.tip)
+        ..[_lines.length - 1] = ChatLine(text, mine: true, better: r.better, tip: r.tip, more: r.more)
         ..add(ChatLine(r.say, ko: r.ko));
       _diary = r.diary;
       _done = _done || r.done;
@@ -171,12 +173,32 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
       _lines.removeLast();
       if (mounted) {
         _error = e.message;
+        // 엄마 아빠가 인증키를 바꿨으면 새로 받아 온다. 전에 허락한 폰이면 저절로 온다.
+        if (e.badKey && ref.read(settingsProvider).isChild) {
+          _buddy = null; // 다음 말은 새 인증키로 보낸다
+          _error = 'AI를 다시 연결하고 있어. 조금 뒤에 다시 보내 줘.';
+          ref
+              .read(keyShareProvider)
+              .ask(widget.childId, by: editorName(ref))
+              .catchError((Object _) {});
+        }
         _text.text = text; // 다시 쓰지 않게 돌려준다
       }
     }
     if (!mounted) return;
     setState(() => _waiting = false);
     _toEnd();
+  }
+
+  /// 문장을 시작하는 말을 넣어 준다. 끝에 붙이고, 낱말 묻기는 따옴표 사이에서 쓰게 한다.
+  void _put(String words) {
+    final old = _text.text.trimRight();
+    final text = old.isEmpty ? words : '$old ${words == 'because ' ? words : words.trimLeft()}';
+    final quote = text.lastIndexOf('""');
+    _text.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: quote < 0 ? text.length : quote + 1),
+    );
   }
 
   void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -218,7 +240,7 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
                     LifeCard(
                       color: LifeColors.warm,
                       child: Text(
-                        '나는 사람이 아니라 AI야. 틀려도 괜찮아!\n'
+                        '나는 사람이 아니라 AI야. 영어로 써 봐, 틀려도 괜찮아! 모르는 낱말만 한국어로 써도 돼.\n'
                         '이름, 학교, 주소, 전화번호는 쓰지 말자. 이 대화는 엄마 아빠도 볼 수 있어.'
                         '${kDemo || ref.watch(practiceProvider) != null ? '\n(체험이라 정해진 대답만 해.)' : ''}',
                         style: lifeText(AppText.body, height: 1.5, color: warmInk),
@@ -232,6 +254,14 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
                         labels: buddyLevels,
                         value: _level,
                         onChanged: (i) => setState(() => _level = i),
+                      ),
+                      const SizedBox(height: AppGap.md),
+                      Text('틀린 곳은 어떻게 할까?', style: lifeText(AppText.body, weight: FontWeight.w800)),
+                      const SizedBox(height: AppGap.xs),
+                      HeartTabs(
+                        labels: [for (final h in BuddyHelp.values) h.label],
+                        value: _help.index,
+                        onChanged: (i) => setState(() => _help = BuddyHelp.values[i]),
                       ),
                       const SizedBox(height: AppGap.md),
                     ],
@@ -267,11 +297,26 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
                     child: PillButton('이야기한 걸로 일기 만들기', onPressed: _finish),
                   ),
                 ),
+              if (left > 0) ...[
+                if (mostlyKorean(_text.text))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                    child: Text(
+                      '영어로 먼저 써 보자! 모르는 낱말만 한국어로 써도 돼.',
+                      style: lifeText(
+                        AppText.body,
+                        weight: FontWeight.w800,
+                        color: const Color(0xFF1F6B45),
+                      ),
+                    ),
+                  ),
+                _Starters(onTap: _put),
+              ],
               BuddyInput(
                 controller: _text,
                 waiting: _waiting,
                 onSend: _send,
-                hint: '영어나 한국어로 써 봐',
+                hint: '영어로 써 봐',
                 alone: '일기는 혼자서도 쓸 수 있어!',
               ),
             ],
@@ -280,6 +325,41 @@ class _BuddyPageState extends ConsumerState<BuddyPage> {
       ),
     );
   }
+}
+
+/// 첫 말을 꺼내기 어려울 때 누르는 말. 번역 대신 스스로 문장을 이어 쓰게 한다.
+class _Starters extends StatelessWidget {
+  const _Starters({required this.onTap});
+  final ValueChanged<String> onTap;
+
+  static const _words = [
+    ('이 낱말 영어로?', 'How do you say "" in English?'),
+    ('I went to …', 'I went to '),
+    ('I played …', 'I played '),
+    ('I ate …', 'I ate '),
+    ('I was …', 'I was '),
+    ('because …', 'because '),
+  ];
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+    child: Row(
+      children: [
+        for (final (label, words) in _words)
+          Padding(
+            padding: const EdgeInsets.only(right: AppGap.sm),
+            child: LifeCard(
+              radius: AppRadius.md,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              onTap: () => onTap(words),
+              child: Text(label, style: lifeText(AppText.body, weight: FontWeight.w800)),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// 아래의 말하는 칸. 오늘 횟수를 다 쓰면 칸 대신 안내가 나온다. 쓰는 화면이 글자마다 다시 그려 준다.
@@ -372,7 +452,7 @@ class BuddyMeter extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '오늘 ${use.leftToday}번 남았어',
+                use.free ? '오늘 ${use.today}번 이야기했어' : '오늘 ${use.leftToday}번 남았어',
                 style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
               ),
             ),
@@ -412,26 +492,34 @@ class _BuddyUseSheet extends ConsumerWidget {
             children: [
               IconButton.filledTonal(
                 tooltip: '줄이기',
-                onPressed: use.limit > max(1, use.today) ? () => set(use.limit - 1) : null,
+                onPressed: use.free
+                    ? () => set(20)
+                    : use.limit > max(1, use.today)
+                    ? () => set(use.limit - 1)
+                    : null,
                 icon: const Icon(Icons.remove),
               ),
               SizedBox(
                 width: 110,
                 child: Text(
-                  '${use.limit}번',
+                  use.free ? '마음껏' : '${use.limit}번',
                   textAlign: TextAlign.center,
                   style: lifeText(AppText.numXl, weight: FontWeight.w900),
                 ),
               ),
               IconButton.filledTonal(
                 tooltip: '늘리기',
-                onPressed: use.limit < use.dailyMax ? () => set(use.limit + 1) : null,
+                onPressed: use.limit < use.dailyMax
+                    ? () => set(use.limit >= 20 ? use.dailyMax : use.limit + 1)
+                    : null,
                 icon: const Icon(Icons.add),
               ),
             ],
           ),
           Text(
-            '오늘 ${use.today}번 했어 · 하루에 ${use.dailyMax}번까지 할 수 있어',
+            use.dailyMax >= buddyFree
+                ? '오늘 ${use.today}번 했어'
+                : '오늘 ${use.today}번 했어 · 하루에 ${use.dailyMax}번까지 할 수 있어',
             textAlign: TextAlign.center,
             style: lifeText(AppText.body, color: LifeColors.sub),
           ),
@@ -453,6 +541,13 @@ class _BuddyUseSheet extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// 고친 문장의 낱말과, 아이가 쓴 글에 없던(바뀐) 낱말인지
+List<(String, bool)> changedWords(String mine, String better) {
+  String bare(String w) => w.toLowerCase().replaceAll(RegExp("[^a-z0-9']"), '');
+  final had = [for (final w in mine.split(RegExp(r'\s+'))) bare(w)];
+  return [for (final w in better.split(RegExp(r'\s+'))) (w, !had.remove(bare(w)))];
 }
 
 /// 말풍선. 친구 말은 뜻을 가려 두고 눌러서 본다. 아이 말에는 고친 문장이 따라온다.
@@ -513,7 +608,7 @@ class _ChatBubbleState extends State<ChatBubble> {
               ),
             ),
           ),
-          if (l.better.isNotEmpty) ...[
+          if (l.better.isNotEmpty || l.tip.isNotEmpty || l.more.isNotEmpty) ...[
             const SizedBox(height: AppGap.snug),
             Padding(
               padding: const EdgeInsets.only(left: 24),
@@ -524,18 +619,43 @@ class _ChatBubbleState extends State<ChatBubble> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '이렇게 쓰면 딱이야',
+                      l.better.isNotEmpty
+                          ? '이렇게 쓰면 딱이야'
+                          : l.tip.isNotEmpty
+                          ? '힌트'
+                          : '잘 썼어!',
                       style: lifeText(
                         AppText.label,
                         weight: FontWeight.w800,
                         color: const Color(0xFF1F6B45),
                       ),
                     ),
-                    Text(
-                      l.better,
-                      style: lifeText(AppText.titleLg, weight: FontWeight.w800, height: 1.45),
-                    ),
+                    if (l.better.isNotEmpty)
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            for (final (w, changed) in changedWords(l.text, l.better))
+                              TextSpan(
+                                text: '$w ',
+                                style: changed
+                                    ? const TextStyle(
+                                        color: Color(0xFF1F6B45),
+                                        decoration: TextDecoration.underline,
+                                      )
+                                    : null,
+                              ),
+                          ],
+                        ),
+                        style: lifeText(AppText.titleLg, weight: FontWeight.w800, height: 1.45),
+                      ),
                     if (l.tip.isNotEmpty) Text(l.tip, style: lifeText(AppText.body, height: 1.5)),
+                    if (l.more.isNotEmpty) ...[
+                      const SizedBox(height: AppGap.xs),
+                      Text(
+                        '더 멋지게: ${l.more}',
+                        style: lifeText(AppText.body, weight: FontWeight.w700, height: 1.5),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -607,8 +727,9 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
                 SectionTitle(on ? '이 폰에서 켜져 있어요' : '꺼져 있어요'),
                 const SizedBox(height: AppGap.sm),
                 Text(
-                  '아이가 AI와 짧게 이야기하면서 영어 일기를 만들어요. 한국어로 써도 쉬운 영어로 바꿔 주고, '
-                  '한 번에 한 가지씩 알려 줘요. 영어 일기가 아닌 이야기에는 대답하지 않아요.',
+                  '아이가 먼저 영어로 쓰면 AI가 틀린 곳과 새로운 표현을 한 가지씩 알려 줘요. '
+                  '모르는 낱말은 한국어로 섞어 써도 되지만, 한국어로만 쓰면 번역해 주지 않고 영어로 쓸 힌트를 줘요. '
+                  '영어 일기가 아닌 이야기에는 대답하지 않아요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),
               ],
@@ -621,7 +742,7 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
                 const SectionTitle('하루에 몇 번까지'),
                 const SizedBox(height: AppGap.sm),
                 HeartTabs(
-                  labels: [for (final n in buddyDailyChoices) '$n번'],
+                  labels: [for (final n in buddyDailyChoices) n == buddyFree ? '마음껏' : '$n번'],
                   value: buddyDailyChoices.indexOf(use.dailyMax),
                   onChanged: (i) => plan.setPlan(daily: buddyDailyChoices[i]),
                 ),
@@ -675,7 +796,7 @@ class _BuddySettingsPageState extends ConsumerState<BuddySettingsPage> {
           LifeCard(
             color: LifeColors.warm,
             child: Text(
-              '· 인증키는 이 폰에 저장돼요. 아이 폰에서 영어 일기의 AI 친구를 누르면 부탁이 오고, 숫자가 같은지 보고 보내면 아이 폰에서도 켜져요.\n'
+              '· 인증키는 이 폰에 저장돼요. 아이 폰에서 영어 일기의 AI 친구를 누르면 부탁이 오고, 숫자가 같은지 보고 보내면 아이 폰에서도 켜져요. 한 번 보낸 아이 폰은 다음부터 묻지 않아요.\n'
               '· 위에서 정한 횟수와 토큰도 함께 전해져요. 나중에 바꿀 때는 아이 폰의 부모 모드에서 바꿔요.\n'
               '· 아이가 쓴 글이 AI 회사(Anthropic)로 보내져요. 이름은 보내지 않아요.\n'
               '· 쓴 만큼 요금이 나와요. Claude Console에서 한 달 한도를 꼭 정해 두세요.\n'

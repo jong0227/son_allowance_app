@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -96,19 +97,42 @@ void main() {
     dir = kidDir;
     await sync(dadDb, kidDb);
     kid.listen(keyArrivalProvider('k'), (_, _) {}); // LifeShell이 하는 일
-    for (var i = 0; i < 100 && (!kid.read(buddyOnProvider) || File('${kidDir.path}/${KeyShare.fileName}').existsSync()); i++) {
+    for (var i = 0; i < 100 && (!kid.read(buddyOnProvider) || kid.read(keyAskProvider('k')) != null); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
     expect(kid.read(buddyOnProvider), isTrue);
     expect(await kid.read(buddyKeyProvider.future), _key);
     expect(kid.read(buddyUseProvider).dailyMax, 15);
-    expect(File('${kidDir.path}/${KeyShare.fileName}').existsSync(), isFalse);
 
     await sync(kidDb, dadDb);
     for (final n in await dadDb.select(dadDb.heartNotes).get()) {
       expect((n.message, n.deletedAt != null), ('', true));
     }
-    expect(sent.join(), isNot(contains(_key)));
+
+    // 부탁하지 않았는데 온 것은 넣지 않는다.
+    final again = await KeyBox.seal(jsonEncode({'key': 'sk-ant-other'}), lock);
+    expect(await kid.read(keyShareProvider).receive('k', again), isFalse);
+
+    // 인증키가 바뀌어 다시 부탁하면, 한 번 허락한 폰이라 묻지 않고 간다.
+    const newKey = 'sk-ant-test-1111';
+    dir = dadDir;
+    await dad.read(buddyKeyProvider.notifier).save(newKey);
+    dir = kidDir;
+    final later = DateTime.now().add(const Duration(seconds: 5));
+    await kid.read(heartServiceProvider).askKey('k', lock, by: '아들', now: later);
+    await sync(kidDb, dadDb);
+    dir = dadDir;
+    expect(dad.read(keyShareProvider).knows('k', lock), isTrue);
+    expect(await dad.read(keyResendProvider('k').future), isTrue);
+    await (dadDb.update(dadDb.heartNotes)..where((n) => n.kind.equals('keymail')))
+        .write(HeartNotesCompanion(updatedAt: Value(later)));
+    dir = kidDir;
+    await sync(dadDb, kidDb);
+    for (var i = 0; i < 100 && kid.read(buddyKeyProvider).valueOrNull != newKey; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(await kid.read(buddyKeyProvider.future), newKey);
+    expect(sent.join(), allOf(isNot(contains(_key)), isNot(contains(newKey))));
     // 부모 폰에서는 열지 않는다.
     expect(await dad.read(keyArrivalProvider('k').future), isFalse);
   });

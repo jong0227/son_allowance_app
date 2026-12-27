@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.5.1+75** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.5.2+76** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
@@ -53,10 +53,12 @@
     들은 부모는 한마디(`'weekback'`)와 주말 선물(`'weekgift'`)을 정한다. 선물은 정해진 뒤에만 아이에게 보인다. 빠뜨린 일은 아이에게 보여 주지 않고, 하트나 보상을 약속하지 않는다.
   - **AI 영어 친구**(`buddy_screen.dart`, `buddy_provider.dart`, `services/english_buddy.dart`): Claude API와 이야기하며 영어 일기를 쓴다.
     인증키는 **폰의 파일(`ai_key.txt`)에만** 둔다. 코드·동기화·내보내기·안드로이드 백업(`res/xml`)에 그대로 넣지 말 것.
-    부모 폰의 키는 `KeyShare`·`KeyBox`가 아이 폰의 자물쇠로 잠가서만 건넨다(`keyask`·`keymail`, 받으면 비운다). 부모가 두 폰의 숫자를 견주고 눌러야 간다. 여는 열쇠는 아이 폰의 `ai_box.txt`. 아이가 켤 때 부모 암호는 묻지 않는다.
+    부모 폰의 키는 `KeyShare`·`KeyBox`가 아이 폰의 자물쇠로 잠가서만 건넨다(`keyask`·`keymail`, 받으면 비운다). 처음 한 번은 부모가 두 폰의 숫자를 견주고 눌러야 간다. 그 뒤 같은 폰의 부탁은 묻지 않고 보낸다(`keyResendProvider`). 아이 폰은 제가 부탁한 것만 받는다. 여는 열쇠는 아이 폰의 `ai_box.txt`. 아이가 켤 때 부모 암호는 묻지 않는다.
     이름은 보내지 않는다. 대화는 `HeartNotes` kind `'chat'`으로 남아 부모가 설정에서 본다. 시험용 앱은 정해진 대답(`SampleBuddy`). 부모가 하루 횟수·월 사용량을 정하고 아이는 그 안에서 오늘의 목표를 정한다.
     AI가 말마다 `topic`(diary/off/worry)을 고르고, diary가 아니면 **앱이 AI의 말을 버리고 정해 둔 말만** 보여 준다(`buddyOffLine`·`buddyWorryLine`).
-    한도는 부모가 정하고(하루 횟수·한 달 토큰, `BuddyUse`), 아이는 그 안에서 오늘 횟수를 정한다. 이 폰의 SharedPreferences에만 센다.
+    **번역기가 아니라 영어 선생님이다.** 아이가 먼저 영어로 쓰고 AI는 틀린 곳만 고치거나(`BuddyHelp.fix`) 힌트만 준다(`hint`). 새 표현은 `more`로 하나씩.
+    거의 한국어로 쓴 말(`mostlyKorean`)은 앱이 표시해서 보내고, AI가 번역해도 버리고 힌트만 보여 준다. 보내기를 막지는 말 것(걱정되는 말을 AI가 알아들어야 한다).
+    하루 횟수는 처음부터 '마음껏'(`buddyFree`)이고 한 달 토큰이 요금을 막는다. 한도는 부모가 정하고(하루 횟수·한 달 토큰, `BuddyUse`), 아이는 그 안에서 오늘 횟수를 정한다. 이 폰의 SharedPreferences에만 센다.
     토큰은 응답의 usage로 세며 나온 토큰은 5배로 친다. 계정에 남은 요금은 인증키로 볼 수 없다.
   - **AI 발표 도우미**(`pitch_talk.dart`, `ClaudeBuddy.pitch`): 가족회의 준비에서 AI와 이야기하며 할 말을 찾는다. 영어 친구와 같은 인증키·횟수·토큰을 쓰고,
     AI가 켜진 폰에만 단추가 나온다. 할 말은 아이가 들려준 것으로만 만들고, 보내기 전에 아이 이름을 가린다(`hideNames`). 대화는 `'chat'`으로 남는다.
