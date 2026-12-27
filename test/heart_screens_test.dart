@@ -820,6 +820,31 @@ void main() {
     });
   }
 
+  testWidgets('영어 일기를 이어 쓴 날이 불꽃으로 보인다', (tester) async {
+    final now = DateTime.now();
+    await open(
+      tester,
+      AppSettings.childRole,
+      size: const Size(360, 740),
+      seed: (s) async {
+        for (var i = 1; i <= 3; i++) {
+          await s.saveActivity('k',
+              type: 'english',
+              body: 'I am happy.',
+              now: DateTime(now.year, now.month, now.day - i, 12));
+        }
+      },
+    );
+    await tab(tester, '이야기');
+    expect(find.text('3일 연속'), findsOneWidget);
+    await shot(tester, 'streak_story');
+    await tester.tap(find.text('3일 연속'));
+    await settle(tester);
+    expect(find.text('영어 일기 3일 연속! 오늘 쓰면 4일이야'), findsOneWidget);
+    await shot(tester, 'streak_write');
+    await finish(tester);
+  });
+
   testWidgets('친구들 대결: 일주일 일기를 다 쓰면 제목이 바뀌고, 일곱 번 누르면 직접 한다', (tester) async {
     // 금요일 저녁이 지난 가장 최근의 토~금
     final now = DateTime.now();
@@ -871,6 +896,13 @@ void main() {
     await finger.moveBy(const Offset(-40, -30));
     await tester.pump(const Duration(milliseconds: 80));
     await shot(tester, 'duel_direct');
+    expect(find.bySemanticsLabel('구르기'), findsOneWidget);
+    for (var i = 0; i < 45; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.tap(find.text('구르기!')); // 끌고 있는 동안 다른 손가락으로
+    await tester.pump(const Duration(milliseconds: 60));
+    await shot(tester, 'duel_roll');
     await finger.up();
     for (var i = 0; i < 80 && find.byType(Dialog).evaluate().isEmpty; i++) {
       await settle(tester);

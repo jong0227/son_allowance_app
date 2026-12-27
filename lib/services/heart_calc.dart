@@ -35,18 +35,32 @@ class HeartRules {
   static const graduationAskAfter = Duration(days: 56);
 }
 
-/// 영어 일기를 토요일부터 금요일까지 하루도 빠짐없이 쓴 가장 최근 주의 토요일.
-/// 그 금요일 저녁 6시부터 쳐 준다. 없으면 null.
-DateTime? fullDiaryWeek(Iterable<DateTime> diaries, DateTime now) {
-  final days = {for (final d in diaries) DateTime(d.year, d.month, d.day)};
-  final weeks = [
-    for (final d in days)
-      if (d.weekday == DateTime.saturday &&
-          !now.isBefore(DateTime(d.year, d.month, d.day + 6, 18)) &&
-          [for (var i = 1; i < 7; i++) DateTime(d.year, d.month, d.day + i)].every(days.contains))
-        d,
-  ]..sort();
-  return weeks.lastOrNull;
+DateTime _dayAfter(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
+/// 영어 일기를 며칠째 이어 쓰고 있는지. 오늘 아직 안 썼으면 어제까지로 센다.
+int diaryStreak(Iterable<DateTime> diaries, DateTime now) {
+  final days = {for (final d in diaries) _dayAfter(d, 0)};
+  final today = _dayAfter(now, 0);
+  final last = days.contains(today) ? today : _dayAfter(today, -1);
+  var n = 0;
+  while (days.contains(_dayAfter(last, -n))) {
+    n++;
+  }
+  return n;
+}
+
+/// 영어 일기를 하루도 빠짐없이 이레 이어 쓴 가장 최근 묶음의 첫날. 없으면 null.
+/// 열나흘을 이어 쓰면 묶음이 둘이다. 어느 요일에 시작해도 된다.
+DateTime? fullDiaryWeek(Iterable<DateTime> diaries) {
+  final days = {for (final d in diaries) _dayAfter(d, 0)}.toList()..sort();
+  DateTime? full, start;
+  var n = 0;
+  for (final (i, d) in days.indexed) {
+    if (i == 0 || d != _dayAfter(days[i - 1], 1)) n = 0;
+    if (n % 7 == 0) start = d;
+    if (++n % 7 == 0) full = start;
+  }
+  return full;
 }
 
 /// 여섯 가지 힘. 마음 셋([byStory])은 할 일이 없으면 이야기·칭찬 개수를 보여 주고,

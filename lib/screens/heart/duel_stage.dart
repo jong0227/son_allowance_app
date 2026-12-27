@@ -100,7 +100,7 @@ class _DuelState extends GameStageState<DuelStage> {
   @override
   void didUpdateWidget(DuelStage old) {
     super.didUpdateWidget(old);
-    if (widget.direct && !old.direct) _say = _pickGift;
+    if (widget.direct && !old.direct) return _reset();
     // 스킨이나 스티커를 늦게 읽었을 때. 하는 중에는 바꾸지 않는다.
     if (!_playing &&
         _won == 0 &&
@@ -118,8 +118,13 @@ class _DuelState extends GameStageState<DuelStage> {
           orElse: () => all.first,
         );
     _mine = mine.id;
-    _cast = drawDuelCast(all, mine, widget.stickers);
-    _duel = Duel([for (final c in _cast) c.weapon]);
+    _cast = widget.direct
+        ? drawDuelCast(all, mine, widget.stickers, most: Duel.handCast)
+        : drawDuelCast(all, mine, widget.stickers);
+    _duel = Duel(
+      [for (final c in _cast) c.weapon],
+      direct: widget.direct ? _cast.indexOf(mine) : null,
+    );
     _won = 0;
     _seenOut = 0;
     _say = widget.direct ? _pickGift : '응원할 선수를 골라 줘';
@@ -187,8 +192,7 @@ class _DuelState extends GameStageState<DuelStage> {
       if (_won > 0) _reset();
       _done = done;
       _gift = widget.slots[index].title;
-      _me.direct = widget.direct;
-      _say = widget.direct ? '맵을 끌어서 움직여! 쏘는 건 알아서 해' : '시작! 누가 끝까지 남을까?';
+      _say = widget.direct ? '맵을 끌어서 움직여! 별을 주우면 세져' : '시작! 누가 끝까지 남을까?';
       _last = Duration.zero;
       // 움직임을 줄인 폰에서는 끝난 모습만 보여 준다.
       while (calm && !widget.direct && _duel.winner == null) {
@@ -239,6 +243,62 @@ class _DuelState extends GameStageState<DuelStage> {
     setState(() => _done = null);
     done?.complete(true);
   }
+
+  void _roll() {
+    if (_playing && _duel.roll(_me) && !calm) HapticFeedback.lightImpact();
+  }
+
+  /// 직접 하는 동안 선수 고르는 줄 자리에 나오는 구르기 단추. 손가락이 닿자마자 구른다.
+  Widget _rollButton() => Listener(
+    onPointerDown: (_) => _roll(),
+    child: Semantics(
+      button: true,
+      label: '구르기',
+      onTap: _roll,
+      excludeSemantics: true,
+      child: AnimatedBuilder(
+        animation: _frame,
+        builder: (_, _) {
+          final wait = _me.playing ? _me.rollWait / Duel.rollEvery : 1.0;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                const ColoredBox(color: LifeColors.fog),
+                FractionallySizedBox(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1 - wait,
+                  child: ColoredBox(color: wait > 0 ? const Color(0xFFD9D0F2) : _mineColor),
+                ),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '구르기!',
+                      style: lifeText(
+                        AppText.numSm,
+                        weight: FontWeight.w900,
+                        color: wait > 0 ? LifeColors.sub : Colors.white,
+                      ),
+                    ),
+                    Text(
+                      '구르는 동안은 안 맞아',
+                      style: lifeText(
+                        AppText.label,
+                        weight: FontWeight.w700,
+                        color: wait > 0 ? LifeColors.sub : Colors.white,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    ),
+  );
 
   /// 손가락을 처음 댄 곳에서 끈 쪽으로 간다.
   void _steer(Offset? from, Offset? to) {
@@ -366,7 +426,7 @@ class _DuelState extends GameStageState<DuelStage> {
       const SizedBox(height: AppGap.sm),
       SizedBox(
         height: widget.direct ? 104 : 88,
-        child: ListView.separated(
+        child: widget.direct && _playing ? _rollButton() : ListView.separated(
           scrollDirection: Axis.horizontal,
           itemCount: widget.characters.length,
           separatorBuilder: (_, _) => const SizedBox(width: AppGap.sm),
@@ -534,6 +594,17 @@ class _DuelPainter extends CustomPainter {
     for (final (tile, image) in [(DuelTile.wall, s._tiles.wall), (DuelTile.crate, s._tiles.crate)]) {
       _eachTile(tile, (x, y) => _image(canvas, image, _Tiles.box.translate(x, y)));
     }
+    for (final (i, star) in duel.stars.indexed) {
+      final up = s.calm ? 0.0 : sin(t * 5 + i) * 4;
+      canvas
+        ..drawCircle(Offset(star.x, star.y), 30, _fill(const Color(0x66FFF3B0)))
+        ..save()
+        ..translate(star.x, star.y - up)
+        ..rotate(-pi / 2)
+        ..drawPath(_star(0, 0, 5, 23, 11), _fill(const Color(0xFFFFD33D)))
+        ..drawPath(_star(0, 0, 5, 23, 11), _line(_ink, 4))
+        ..restore();
+    }
     for (final p in [...duel.fighters]..sort((a, b) => a.y.compareTo(b.y))) {
       if (!(_cheering && p == duel.winner)) _fighter(canvas, p, t);
     }
@@ -551,6 +622,19 @@ class _DuelPainter extends CustomPainter {
     if (duel.winner == null) _fog(canvas);
     for (final p in duel.fighters) {
       if (p.playing && !(_cheering && p == duel.winner)) _bar(canvas, p);
+    }
+    if (duel.byHand && s._playing && duel.winner == null) {
+      final ready = Duel.readyTime - t;
+      if (ready > 0) {
+        s
+            .label('${(ready / Duel.readyTime * 3).ceil()}', 130, Colors.white)
+            .paint(canvas, Duel.centerX, Duel.centerY + 60);
+      } else if (me.playing && me.lurk > Duel.lurkMax - 1.5) {
+        // 너무 오래 숨으면 들킨다고 미리 알려 준다.
+        s
+            .label(me.lurk < Duel.lurkMax ? '바스락…' : '들켰다!', 30, const Color(0xFFFFD33D))
+            .paint(canvas, me.x, me.y - 96);
+      }
     }
     if (_cheering) _cheer(canvas, duel.winner!);
     if (s._from case final from? when s._to != null) {
@@ -671,6 +755,9 @@ class _DuelPainter extends CustomPainter {
     _portrait(c, p, 80);
     c.restore();
     if (p.playing) _weapon(c, p, t);
+    if (p.safe > 0 && p.playing) {
+      c.drawCircle(Offset.zero, 46, _line(const Color(0xCCFFFFFF), 6));
+    }
     if (p.slow > 0 && p.playing) c.drawCircle(Offset.zero, 40, _fill(const Color(0x55BDE8FF)));
     if (alpha < 1) c.restore();
     c.restore();
