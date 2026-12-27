@@ -41,6 +41,18 @@ class TodayNotifier extends Notifier<DateTime> {
 
 final todayProvider = NotifierProvider<TodayNotifier, DateTime>(TodayNotifier.new);
 
+/// 이번 주 가족회의를 준비할 때인지(금요일 저녁 6시부터 일요일까지). 앱을 켜 둔 채로도 바뀐다.
+class MeetingTimeNotifier extends Notifier<bool> {
+  @override
+  bool build() {
+    final timer = Timer.periodic(const Duration(minutes: 1), (_) => state = isMeetingTime(DateTime.now()));
+    ref.onDispose(timer.cancel);
+    return isMeetingTime(DateTime.now());
+  }
+}
+
+final meetingTimeProvider = NotifierProvider<MeetingTimeNotifier, bool>(MeetingTimeNotifier.new);
+
 /// 이 아이의 하트 잔액(원장 합계). 하트 표가 바뀌면 다시 센다.
 final heartBalanceProvider = StreamProvider.family<int, String>((ref, childId) {
   final db = ref.watch(databaseProvider);
@@ -72,7 +84,7 @@ final heartTasksProvider = StreamProvider.family<List<HeartTask>, String>((ref, 
   final db = ref.watch(databaseProvider);
   return (db.select(db.heartTasks)
         ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull())
-        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.startedAt)]))
+        ..orderBy([(t) => OrderingTerm.asc(t.sortOrder), (t) => OrderingTerm.asc(t.id)]))
       .watch();
 });
 
@@ -134,8 +146,13 @@ final heartElsewhereProvider = StreamProvider.family<Set<String>, ChildDay>((ref
 
 /// 화면에 그릴 하루: 할 일 목록 + 체크한 것 + 쉼
 class DayView {
-  const DayView(this.tasks, this.done, this.rest);
+  DayView(List<DayTask> all, this.done, this.rest)
+      : tasks = [for (final t in all) if (!isNone(t, done)) t],
+        none = [for (final t in all) if (isNone(t, done)) t];
   final List<DayTask> tasks;
+
+  /// 그날은 없었다고 한 일(숙제가 없었어요). 세지 않는다.
+  final List<DayTask> none;
   final Set<String> done;
   final bool rest;
 
@@ -270,6 +287,16 @@ final pitchProvider =
 });
 
 /// 가족회의에서 부모가 남긴 한마디(그 주). 빈 글은 뺀다.
+/// AI가 쓴 한 주 보고서. 아직 없으면 null.
+final weekReportProvider =
+    Provider.family<WeekReport?, ({String childId, DateTime monday})>((ref, k) {
+  final id = HeartService.reportId(k.childId, k.monday);
+  final row = (ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const <HeartNote>[])
+      .where((n) => n.id == id)
+      .firstOrNull;
+  return row == null ? null : WeekReport.decode(row.message);
+});
+
 final feedbackProvider =
     Provider.family<List<HeartNote>, ({String childId, DateTime monday})>((ref, k) => [
           for (final n in ref.watch(heartNotesProvider(k.childId)).valueOrNull ?? const <HeartNote>[])

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
 import '../../data/dday.dart';
 import '../../data/heart_prompts.dart';
+import '../../providers/buddy_provider.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -19,6 +20,7 @@ import 'heart_shell.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
 import 'story_screen.dart';
+import 'week_pitch.dart';
 
 /// 아이 '오늘'. 일반 폰(360×740)에서 스크롤 없이 다 보여야 한다(DESIGN-BRIEF 2-1).
 class TodayScreen extends ConsumerStatefulWidget {
@@ -54,8 +56,8 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   /// 본문 높이가 이만큼 되면 더 자세히 보여 준다.
   static const _storyRoom = 676.0;
   static const _powersRoom = 730.0;
-  static const _moreRoom = 676.0;
-  static const _taskRow = 62.0;
+  static const _lowRow = 40.0; // 낮은 칸 하나와 틈
+  static const _twoRows = 122.0; // 보통 칸 두 줄
 
   String get _id => widget.child.id;
 
@@ -79,9 +81,11 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     return LayoutBuilder(
       builder: (context, box) {
         final tight = box.maxHeight < 600;
-        // 기본 할 일이 다섯 개부터는 한 줄을 더 쓴다. 그만큼 다른 칸은 더 긴 폰에서만 펼친다.
-        final more = (day?.basics.length ?? 0) > 4 && box.maxHeight >= _moreRoom;
-        final height = box.maxHeight - (more ? _taskRow : 0);
+        // 기본 할 일은 더 누르지 않아도 모두 보인다. 다섯 개부터는 칸을 낮추고,
+        // 그래도 더 쓰는 높이만큼 다른 칸은 더 긴 폰에서만 펼친다.
+        final rows = ((day?.basics.length ?? 0) + 1) ~/ 2;
+        final more = rows > 2;
+        final height = box.maxHeight - (more ? rows * _lowRow - _twoRows : 0);
         final powers = height >= _powersRoom;
         // 할 일이 세 줄이고 여섯 힘도 펼쳤으면, 이야기 카드는 자리가 더 남을 때만 펼친다.
         final story = height >= (more && powers ? _powersRoom + 50 : _storyRoom);
@@ -92,9 +96,9 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             _header(date, date == today),
             _week(today, date),
             _praise(small: tight),
-            _story(today, roomy: story),
-            if (day != null) _basics(day, date, date == today, small: tight, most: more ? 6 : 4),
-            if (date == today) _challenge(today),
+            _story(today, roomy: story, thin: tight && more),
+            if (day != null) _basics(day, date, date == today, small: tight, low: more),
+            if (date == today) _challenge(today, thin: tight && more),
             if (day != null) _powers(day, date, roomy: powers) else const SizedBox.shrink(),
           ],
         );
@@ -275,6 +279,16 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       }
     }
     final fresh = _isChild ? ref.watch(newCardsProvider(_id)) : const <HeartNote>[];
+    // 금요일 저녁부터는 가족회의 준비를 알린다. 새 칭찬 카드만 먼저 읽게 한다.
+    if (_isChild && fresh.isEmpty && ref.watch(needsPitchProvider(_id))) {
+      return _greeting(
+        FoxFace.encourage,
+        '가족회의 준비할 시간이야!',
+        ref.watch(buddyOnProvider) ? 'AI가 쓴 한 주 보고서부터 보기' : '이번 주에 한 일을 돌아보자',
+        small: small,
+        onTap: () => openHeartPage(context, PitchPage(childId: _id)),
+      );
+    }
     final latest = fresh.firstOrNull ?? ref.watch(praiseCardsProvider(_id)).firstOrNull;
     // 기다리던 날이 오면 읽은 카드 대신 축하한다. 새 칭찬 카드가 있으면 그것이 먼저다.
     final today = ref.watch(todayProvider);
@@ -371,14 +385,10 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     DateTime date,
     bool isToday, {
     required bool small,
-    required int most,
+    required bool low,
   }) {
     final list = day.basics;
     final done = day.doneIn(list);
-    // 네 칸(긴 폰은 여섯 칸)만 보인다. 점검표에서 누르고 온 할 일이 뒤에 있으면 마지막 칸에 보여 준다.
-    final shown = list.take(most).toList();
-    final focus = list.indexWhere((t) => t.id == _focusId);
-    if (focus >= most) shown[most - 1] = list[focus];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -413,15 +423,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             _ => _note('이날은 할 일이 없어요.'),
           }
         else
-          for (var i = 0; i < shown.length; i += 2) ...[
-            if (i > 0) const SizedBox(height: AppGap.sm),
+          for (var i = 0; i < list.length; i += 2) ...[
+            if (i > 0) SizedBox(height: low ? AppGap.xs : AppGap.sm),
             Row(
               children: [
-                Expanded(child: _task(shown[i], day, date, small)),
+                Expanded(child: _task(list[i], day, date, small, low)),
                 const SizedBox(width: AppGap.sm),
                 Expanded(
-                  child: i + 1 < shown.length
-                      ? _task(shown[i + 1], day, date, small)
+                  child: i + 1 < list.length
+                      ? _task(list[i + 1], day, date, small, low)
                       : const SizedBox.shrink(),
                 ),
               ],
@@ -463,7 +473,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     ),
   );
 
-  Widget _task(DayTask t, DayView day, DateTime date, bool small) {
+  Widget _task(DayTask t, DayView day, DateTime date, bool small, bool low) {
     final done = day.done.contains(t.id);
     final time = (ref.watch(heartTasksProvider(_id)).valueOrNull ?? const <HeartTask>[])
         .where((x) => x.id == t.id)
@@ -474,17 +484,20 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
       checked: done,
       child: LifeCard(
         color: focused ? LifeColors.warm : Colors.white,
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 8, vertical: low ? 2 : 4),
         radius: AppRadius.md,
         onTap: () {
           if (focused) setState(() => _focusId = null);
           asChild(context, ref, () => toggleTask(context, ref, _id, date, t, day))();
         },
         child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: small ? 40 : 46),
+          constraints: BoxConstraints(minHeight: low ? 32 : small ? 40 : 46),
           child: Row(
             children: [
-              PixelIcon(taskIcon(t.title, power: t.power), size: PixelSize.md),
+              PixelIcon(
+                taskIcon(t.title, power: t.power),
+                size: low ? PixelSize.sm : PixelSize.md,
+              ),
               const SizedBox(width: AppGap.snug),
               Expanded(
                 child: Column(
@@ -497,7 +510,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                       t.title,
                       maxLines: time == null ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
-                      style: lifeText(AppText.body, weight: FontWeight.w700, height: 1.3),
+                      style: lifeText(AppText.body, weight: FontWeight.w700, height: low ? 1.2 : 1.3),
                     ),
                   ],
                 ),
@@ -522,7 +535,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   /// 오늘의 도전 하나. 해 봤으면 체크하고, 어땠는지는 쓰고 싶을 때만 쓴다.
-  Widget _challenge(DateTime today) {
+  Widget _challenge(DateTime today, {required bool thin}) {
     final (power, text) = pickOfDay(dailyChallenges, today);
     final (tint, ink) = powerColors(power);
     final told = ref
@@ -536,7 +549,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
 
     return LifeCard(
       color: tint,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: thin ? 6 : 10),
       onTap: told ? _goStory : asChild(context, ref, tick),
       child: Row(
         children: [
@@ -568,7 +581,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
   }
 
   /// 오늘의 이야기. 아이가 직접 하는 일 가운데 가장 중요해서 할 일보다 위에, 가장 진하게 둔다.
-  Widget _story(DateTime today, {required bool roomy}) {
+  Widget _story(DateTime today, {required bool roomy, required bool thin}) {
     final stories = ref.watch(storiesProvider(_id));
     final wrote = stories.where((s) => dayOf(s.date) == today).length;
     final question = pickOfDay(dailyQuestions, today);
@@ -581,6 +594,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     )();
     return LifeCard(
       color: LifeColors.lav,
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: thin ? 6 : 12),
       onTap: answered ? _goStory : () => write(StoryKind.mind, question: question),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -899,7 +913,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
     final again = canAdd
         ? recent.where((n) => !did.contains(n.message)).take(2).toList()
         : const <HeartNote>[];
-    if (day.rest || (tasks.isEmpty && !canAdd && today.isEmpty)) {
+    if (day.rest || (tasks.isEmpty && day.none.isEmpty && !canAdd && today.isEmpty)) {
       final add = !day.rest && !_isChild;
       return InkWell(
         borderRadius: BorderRadius.circular(AppRadius.md),
@@ -928,6 +942,22 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
                 t.title,
                 TickMark(day.done.contains(t.id)),
                 asChild(context, ref, () => toggleTask(context, ref, _id, date, t, day)),
+              ),
+            ),
+          for (final t in tasks)
+            if (canAdd && canBeNone(t.title) && !day.done.contains(t.id))
+              _powerTile(
+                '숙제가 없었어',
+                const TickMark(false),
+                () => toggleNone(context, ref, _id, date, t, true),
+              ),
+          for (final t in day.none.where((t) => t.power == p.no))
+            Semantics(
+              checked: true,
+              child: _powerTile(
+                '숙제가 없었어',
+                const TickMark(true),
+                canAdd ? () => toggleNone(context, ref, _id, date, t, false) : null,
               ),
             ),
           if (canAdd)

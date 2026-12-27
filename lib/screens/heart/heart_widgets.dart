@@ -1382,6 +1382,14 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               ),
             ),
         ],
+        for (final (t, off) in [
+          for (final t in day.none) (t, true),
+          if (editable)
+            for (final t in day.tasks)
+              if (canBeNone(t.title) && !day.done.contains(t.id)) (t, false),
+        ])
+          if (only == null || only.no == t.power)
+            NoneLine(off, onTap: editable ? () => toggleNone(context, ref, childId, date, t, !off) : null),
         if (dids.isNotEmpty) ...[
           const SizedBox(height: AppGap.md),
           SectionTitle('또 한 일', trailing: Text('${dids.length}', style: sub)),
@@ -1417,6 +1425,53 @@ class _DaySheetState extends ConsumerState<DaySheet> {
 }
 
 /// 체크/해제. 기본을 다 했을 때 그 주 첫날만 크게 축하하고 평소에는 짧게.
+Future<void> toggleNone(
+  BuildContext context,
+  WidgetRef ref,
+  String childId,
+  DateTime date,
+  DayTask task,
+  bool on,
+) => heartTry(
+  context,
+  () => ref
+      .read(heartServiceProvider)
+      .setNone(
+        childId,
+        date,
+        task.id,
+        on,
+        by: editorName(ref),
+        isParent: !ref.read(settingsProvider).isChild,
+      ),
+);
+
+/// '숙제가 없었어요' 한 줄
+class NoneLine extends StatelessWidget {
+  const NoneLine(this.on, {super.key, this.onTap});
+  final bool on;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    checked: on,
+    child: InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            const Icon(Icons.event_available, size: PixelSize.sm, color: LifeColors.sub),
+            const SizedBox(width: AppGap.cozy),
+            Expanded(child: Text('숙제가 없었어요', style: lifeText(AppText.title))),
+            TickMark(on),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Future<void> toggleTask(
   BuildContext context,
   WidgetRef ref,

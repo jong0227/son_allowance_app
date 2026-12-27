@@ -51,7 +51,10 @@ class HeartService {
     final day = dayOf(date);
     final rows = await (db.select(db.heartTasks)
           ..where((t) => t.childId.equals(childId) & t.deletedAt.isNull())
-          ..orderBy([(t) => OrderingTerm(expression: t.sortOrder)]))
+          ..orderBy([
+            (t) => OrderingTerm(expression: t.sortOrder),
+            (t) => OrderingTerm(expression: t.id),
+          ]))
         .get();
     return rows.where((t) => activeOn(t, day)).toList();
   }
@@ -97,9 +100,9 @@ class HeartService {
   /// 처음 쓰는 가족에게 넣어 주는 할 일(PLAN 1장). 부모가 고치고 지울 수 있다.
   static const starters = <(String, int?, String?)>[
     ('밥 잘 먹기', null, null),
-    ('가방 정리하기', null, null),
+    (_bag, null, null),
     ('방 정리하기', null, '20:30'),
-    ('양치하고 샤워하고 자기', null, null),
+    (_brush, null, null),
     ('밥 스스로 먹기', 1, null),
     ('양치 스스로 하기', 1, null),
     ('샤워 스스로 하기', 1, null),
@@ -112,16 +115,25 @@ class HeartService {
     (_schoolMeal, 4, null),
     (_recycle, 2, null),
     (_library, 5, null),
+    (_shower, null, null),
+    (_mondayBag, null, null),
   ];
   static const _schoolMeal = '학교에서 잡곡밥 잘 먹기';
   static const _recycle = '분리수거 하기';
   static const _library = '도서관 가기';
+  static const _bag = '가방 정리하기';
+  static const _mondayBag = '월요일 가방 정리하기';
+  static const _brush = '양치하고 자기';
+  static const _shower = '샤워하고 자기';
+  static const _brushAndShower = '양치하고 샤워하고 자기'; // v2.5.4까지는 하나였다
 
   /// 매일이 아닌 기본 할 일의 요일
   static const _starterDays = {
     _schoolMeal: 31, // 급식은 월~금
     _recycle: 64, // 일요일
     _library: 96 | onceAWeek, // 토·일 중 하루
+    _bag: 31, // 다음 날 학교에 안 가는 토요일은 빼고, 일요일은 월요일 가방으로
+    _mondayBag: 64,
   };
 
   /// 쓰던 가족에게도 묻지 않고 넣는 기본 할 일
@@ -152,7 +164,8 @@ class HeartService {
       title: title,
       timeLabel: Value(time),
       weekdays: Value(_starterDays[title] ?? 127),
-      sortOrder: Value(i),
+      // 나눈 할 일은 원래 자리 옆에 둔다.
+      sortOrder: Value(switch (title) { _shower => 3, _mondayBag => 1, _ => i }),
       startedAt: Value(dayOf(at)),
       graduatedAt: const Value(null),
       editedBy: Value(by),
@@ -185,6 +198,25 @@ class HeartService {
           power: Value(power),
           // 1초만 뒤로 적어, 다른 폰에서 그 뒤에 고친 것이 이긴다.
           updatedAt: Value(t.updatedAt.add(const Duration(seconds: 1)))));
+    }
+    // 하나였던 것을 나눈다. 부모가 이름이나 요일을 바꿔 둔 것은 그대로 둔다.
+    for (final (old, days, title, more) in const [
+      (_brushAndShower, null, _brush, _shower),
+      (_bag, 127, _bag, _mondayBag),
+    ]) {
+      final t = rows
+          .where((t) =>
+              t.deletedAt == null && t.title == old && (days == null || t.weekdays == days))
+          .firstOrNull;
+      if (t == null) continue;
+      await (db.update(db.heartTasks)..where((x) => x.id.equals(t.id))).write(HeartTasksCompanion(
+          title: Value(title),
+          weekdays: Value(days == null ? t.weekdays : _starterDays[title]!),
+          updatedAt: Value(t.updatedAt.add(const Duration(seconds: 1)))));
+      final i = starters.indexWhere((s) => s.$1 == more);
+      if (rows.any((x) => x.id == starterId(childId, i) || x.title == more)) continue;
+      await db.into(db.heartTasks).insert(_starter(childId, i, '', at, updatedAt: DateTime(2020))
+          .copyWith(taskGroup: Value(t.taskGroup), power: Value(t.power)));
     }
     final usesStarters = rows.any(
         (t) => t.deletedAt == null && t.id.startsWith('ht_${childId}_s'));
@@ -393,6 +425,14 @@ class HeartService {
         .write(HeartNotesCompanion(deletedAt: Value(at), updatedAt: Value(at)));
   }
 
+  /// '숙제가 없었어요'. 그날은 안 한 것도 한 것도 아니다.
+  Future<void> setNone(String childId, DateTime date, String taskId, bool on,
+      {String by = '', bool isParent = false, DateTime? now}) async {
+    if (!on) return uncheck(childId, date, noneOf(taskId), by: by, isParent: isParent, now: now);
+    await uncheck(childId, date, taskId, by: by, isParent: isParent, now: now);
+    await check(childId, date, noneOf(taskId), by: by, isParent: isParent, now: now);
+  }
+
   /// '쉼'(아픈 날·여행). 부모가 정한다.
   Future<void> setRest(String childId, DateTime date, bool rest, {required String by}) async {
     await ensureDay(childId, date, by: by);
@@ -421,7 +461,9 @@ class HeartService {
     };
     return markDay(
       tasks: settleOnce(DayTask.decodeList(day.tasksSnapshot),
-          date: date, today: now ?? DateTime.now(), done: done, elsewhere: elsewhere),
+              date: date, today: now ?? DateTime.now(), done: done, elsewhere: elsewhere)
+          .where((t) => !isNone(t, done))
+          .toList(),
       doneTaskIds: done,
       rest: day.rest,
     );
@@ -531,6 +573,13 @@ class HeartService {
   Future<void> savePitch(String childId, DateTime monday, WeekPitch pitch,
           {required String by, DateTime? now}) =>
       _putNote(pitchId(childId, monday), childId, 'week', pitch.encode(), monday, by, now);
+
+  static String reportId(String childId, DateTime monday) => 'hr_${childId}_${ymd(monday)}';
+
+  /// AI가 쓴 한 주 보고서. 고쳐 쓸 때마다 덮어쓴다.
+  Future<void> saveReport(String childId, DateTime monday, WeekReport report,
+          {required String by, DateTime? now}) =>
+      _putNote(reportId(childId, monday), childId, 'report', report.encode(), monday, by, now);
 
   static String friendsId(String childId) => 'hf_$childId';
 

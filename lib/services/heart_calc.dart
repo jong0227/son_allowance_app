@@ -108,6 +108,125 @@ HeartPower? guessPower(String text) {
   return null;
 }
 
+/// 금요일 저녁 6시부터 일요일까지는 가족회의를 준비하는 때다.
+bool isMeetingTime(DateTime now) => now.weekday > 5 || (now.weekday == 5 && now.hour >= 18);
+
+/// 'O번 중 O번'을 읽는다. 없으면 null.
+({int total, int done})? timesOf(String proof) {
+  final m = RegExp(r' (\d+)번 중 (\d+)번$').firstMatch(proof);
+  return m == null ? null : (total: int.parse(m[1]!), done: int.parse(m[2]!));
+}
+
+/// AI가 한 주 기록을 돌아보고 쓴 보고서. HeartNotes kind 'report'에 JSON으로 남긴다.
+class WeekReport {
+  const WeekReport({
+    required this.headline,
+    this.steady = '',
+    this.special = '',
+    this.grown = '',
+    this.next = '',
+    this.extra = '',
+    this.say = '',
+    this.picks = const [],
+    this.asks = const [],
+  });
+
+  /// 한 줄로 말한 이번 주
+  final String headline;
+  final String steady, special, grown, next;
+
+  /// 아이가 더 넣어 달라고 한 이야기
+  final String extra;
+
+  /// 발표 끝에 할 말
+  final String say;
+
+  /// AI가 권하는 자랑과, 발표할 때 덧붙일 한 줄
+  final List<({String text, String why})> picks;
+
+  /// 아이가 고쳐 달라고 한 말들. 다시 쓸 때도 지킨다.
+  final List<String> asks;
+
+  /// 제목과 글. 빈 칸은 뺀다.
+  List<(String, String)> get sections => [
+        for (final (t, s) in [
+          ('꾸준히 한 일', steady),
+          ('특별했던 일', special),
+          ('지난주보다 자란 점', grown),
+          ('더 들려주고 싶은 이야기', extra),
+          ('다음 주에 해 볼 일', next),
+        ])
+          if (s.isNotEmpty) (t, s),
+      ];
+
+  WeekReport asked(List<String> asks) => WeekReport(
+      headline: headline,
+      steady: steady,
+      special: special,
+      grown: grown,
+      next: next,
+      extra: extra,
+      say: say,
+      picks: picks,
+      asks: asks);
+
+  /// 자랑 글을 바꿔 적는다([names]는 지금 글 → 바꿀 글).
+  WeekReport renamed(Map<String, String> names) => WeekReport.decode(jsonEncode({
+        ...toJson(),
+        'picks': [for (final p in picks) {'text': names[p.text] ?? p.text, 'why': p.why}],
+      }))!;
+
+  /// 권한 자랑을 발표에 넣는다. 아이가 이미 고르고 쓴 것은 그대로 둔다.
+  WeekPitch into(WeekPitch pitch, Map<String, int?> powers) {
+    var out = pitch;
+    for (final p in picks) {
+      if (!out.picks.contains(p.text)) out = out.toggle(p.text, powers[p.text]) ?? out;
+      if (out.picks.contains(p.text) && !out.why.containsKey(p.text)) {
+        out = out.explain(p.text, p.why);
+      }
+    }
+    return out.say.isEmpty ? out.copyWith(say: say) : out;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'headline': headline,
+        'steady': steady,
+        'special': special,
+        'grown': grown,
+        'next': next,
+        'extra': extra,
+        'say': say,
+        'picks': [for (final p in picks) {'text': p.text, 'why': p.why}],
+        'asks': asks,
+      };
+
+  String encode() => jsonEncode(toJson());
+
+  static WeekReport? decode(String raw) {
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      String s(String k) => (j[k] as String? ?? '').trim();
+      if (s('headline').isEmpty) return null;
+      return WeekReport(
+        headline: s('headline'),
+        steady: s('steady'),
+        special: s('special'),
+        grown: s('grown'),
+        next: s('next'),
+        extra: s('extra'),
+        say: s('say'),
+        picks: [
+          for (final p in (j['picks'] as List? ?? const []).whereType<Map>())
+            (text: '${p['text']}', why: '${p['why'] ?? ''}'),
+        ],
+        asks: (j['asks'] as List? ?? const []).whereType<String>().toList(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
 /// 가족회의 발표: 고른 자랑(글)과 하고 싶은 말. HeartNotes kind 'week'에 JSON으로 남긴다.
 class WeekPitch {
   const WeekPitch(
@@ -176,6 +295,20 @@ class WeekPitch {
 
   WeekPitch explain(String pick, String text) =>
       copyWith(why: {...why}..remove(pick)..addAll({if (text.isNotEmpty) pick: text}));
+
+  /// '밥 잘 먹기 6번 중 5번'은 날이 지나면 숫자가 바뀐다. 고른 것과 쓴 말은 두고 숫자만 지금 것으로.
+  /// [now]는 할 일 이름 → 지금 글.
+  WeekPitch renew(Map<String, String> now) {
+    String fresh(String p) => now[p.replaceFirst(_times, '')] ?? p;
+    if (picks.every((p) => fresh(p) == p)) return this;
+    return copyWith(
+      picks: {for (final p in picks) fresh(p)}.toList(),
+      powers: {for (final e in powers.entries) fresh(e.key): e.value},
+      why: {for (final e in why.entries) fresh(e.key): e.value},
+    );
+  }
+
+  static final _times = RegExp(r' \d+번( 중 \d+번)?$');
 
   /// 예전에는 칭찬 카드의 글이 자랑에 섞여 아빠 말이 아이 말처럼 나왔다. 카드로 옮긴다.
   /// [messages]는 카드 글 → 카드 id.
@@ -447,6 +580,14 @@ List<DayTask> settleOnce(List<DayTask> tasks,
         t,
   ];
 }
+
+/// '숙제가 없었어요' 표시. 할 일 id 뒤에 붙인 체크로 남긴다(새 표 없음). 그날 목록과 비율에서 빠진다.
+String noneOf(String taskId) => '$taskId~none';
+
+/// 없는 날이 있는 할 일인지
+bool canBeNone(String title) => title.contains('숙제');
+
+bool isNone(DayTask t, Set<String> done) => done.contains(noneOf(t.id)) && !done.contains(t.id);
 
 /// 요일 비트(0=월 … 6=일)에 그 날짜가 들어 있는지.
 bool runsOn(int weekdays, DateTime date) => (weekdays >> (date.weekday - 1)) & 1 == 1;

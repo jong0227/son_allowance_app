@@ -164,6 +164,7 @@ class HeartNotes extends Table {
   /// | 'did'(정해 둔 할 일 말고 그날 특별히 한 일. 이야기·스티커로 세지 않는다)
   /// | 'game'(한 게임) | 'direct'(직접 조종을 쓴 주)
   /// | 'week'(가족회의 발표. id = hw_{아이}_{월요일}) | 'chat'(AI와 나눈 영어 대화. id = hb_{아이}_{시각})
+  /// | 'report'(AI가 쓴 한 주 보고서. WeekReport JSON. id = hr_{아이}_{월요일})
   /// | 'friends'(추가로 나올 동물 친구. 부모 설정. id = hf_{아이})
   /// | 'duel'(친구들 대결 난이도. 부모 설정. id = hu_{아이}, message = DuelLevel 이름)
   /// | 'dday'(기다리는 날. DDay 한 개. id = hy_{아이}_{key})

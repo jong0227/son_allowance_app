@@ -11,6 +11,7 @@ import '../services/english_buddy.dart';
 import '../services/heart_calc.dart';
 import '../services/heart_service.dart';
 import '../services/key_box.dart';
+import '../services/week_reporter.dart';
 import 'heart_provider.dart';
 import 'settings_provider.dart';
 
@@ -188,19 +189,21 @@ final buddyMakerProvider = Provider<BuddyMaker>((ref) {
         );
 });
 
-typedef PitchMaker =
-    Buddy Function({required String about, required String opening, required String draft});
-
-/// 가족회의 발표를 도와주는 AI. 영어 친구와 같은 인증키·횟수·토큰을 쓴다.
-final pitchMakerProvider = Provider<PitchMaker>((ref) {
+/// 가족회의 한 주 보고서를 쓰는 AI. 영어 친구와 같은 인증키·횟수·토큰을 쓴다.
+final reporterProvider = Provider<Reporter>((ref) {
   final key = ref.watch(practiceProvider) != null
       ? null
       : ref.watch(buddyKeyProvider).valueOrNull;
-  // 이야기하는 동안 인증키가 바뀌면 이 ref는 못 쓰게 되므로 미리 꺼내 둔다.
   final use = ref.read(buddyUseProvider.notifier).add;
-  return ({required about, required opening, required draft}) => key == null
-      ? SampleBuddy.pitch(onUse: use)
-      : ClaudeBuddy.pitch(key, about: about, opening: opening, draft: draft, onUse: use);
+  return key == null ? SampleReporter(onUse: use) : ClaudeReporter(key, onUse: use);
+});
+
+/// 오늘 화면에 가족회의 준비를 알릴지. 보고서까지 보고 자랑을 고르면 사라진다.
+final needsPitchProvider = Provider.family<bool, String>((ref, childId) {
+  if (!ref.watch(meetingTimeProvider)) return false;
+  final k = (childId: childId, monday: mondayOf(ref.watch(todayProvider)));
+  final picked = ref.watch(pitchProvider(k))?.picks.isNotEmpty ?? false;
+  return !picked || (ref.watch(buddyOnProvider) && ref.watch(weekReportProvider(k)) == null);
 });
 
 /// AI에게 보내기 전에 아이 이름을 가린다. 성을 뗀 이름도 함께.
