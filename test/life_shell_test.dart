@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
@@ -17,6 +18,8 @@ import 'package:son_allowance_app/widgets/responsive_scaffold.dart';
 
 /// 하트 모드 껍데기를 일반 폰 크기(360×740)에서 그려 본다.
 void main() {
+  // 월요일에는 '이번 주 용돈' 카드가 날짜를 한국어로 적는다.
+  setUpAll(() => initializeDateFormatting('ko_KR'));
   Future<AppDatabase> pumpHeart(WidgetTester tester, String owner, {bool dark = false}) async {
     tester.view.physicalSize = const ui.Size(360, 740);
     tester.view.devicePixelRatio = 1;

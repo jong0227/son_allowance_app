@@ -16,7 +16,7 @@ const skinPoses = [
   'normal', 'hello', 'cheer', 'think', 'point', 'save', 'bill', 'study', 'oops', 'sleep', //
 ];
 
-/// 저축 등급 id → 스킨 tiers 폴더의 그림 이름. 스킨에 없는 등급은 이모지로 나온다.
+/// 저축 등급 id → 스킨 tiers 폴더의 그림 이름. 스킨에 없는 등급은 직접 넣은 그림이나 이모지로 나온다.
 const tierSkinNames = {
   'sav_01': 'dirt',
   'sav_02': 'wood',
@@ -46,6 +46,9 @@ const tierSkinNames = {
   'sav_26': 'herobrine',
   'sav_27': 'mojang',
   'sav_28': 'torch',
+  'sav_29': 'sweden',
+  'sav_30': 'great_richest',
+  'sav_31': 'how_did_we_get_here',
 };
 
 typedef SkinFriend = ({String key, String name});

@@ -38,7 +38,7 @@ void main() {
                   const SizedBox(width: 36, height: 36),
                   const SizedBox(width: 8),
                   const Flexible(
-                    child: Text('이서원의 용돈', overflow: TextOverflow.ellipsis),
+                    child: Text('첫째의 용돈', overflow: TextOverflow.ellipsis),
                   ),
                   const SizedBox(width: 6),
                   TierBadge(tier: a),

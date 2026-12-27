@@ -242,7 +242,7 @@ class _TierBurstState extends State<_TierBurst> with SingleTickerProviderStateMi
   }
 }
 
-/// 티어 아이콘. 우선순위: 내가 넣은 이미지 → 스킨 그림 → 이모지.
+/// 티어 아이콘. 우선순위: 스킨 그림 → 내가 넣은 이미지 → 이모지.
 class TierIcon extends ConsumerWidget {
   final Tier tier;
   final double size;
@@ -255,25 +255,18 @@ class TierIcon extends ConsumerWidget {
     final skin = ref.watch(activeSkinProvider);
     final path = skin?.info.tierFile(tier.id);
     Widget emoji() => Text(tier.icon, style: TextStyle(fontSize: size));
-    Widget skinned() {
-      if (path == null) return emoji();
-      return Image.file(skin!.file(path),
-          width: dim,
-          height: dim,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.medium,
-          errorBuilder: (_, __, ___) => emoji());
-    }
-
-    if (custom != null && custom.isNotEmpty) {
-      return Image.file(File(custom),
-          width: dim,
-          height: dim,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.none,
-          errorBuilder: (_, __, ___) => skinned());
-    }
-    return skinned();
+    Widget image(File file, FilterQuality quality, Widget Function() orElse) => Image.file(
+      file,
+      width: dim,
+      height: dim,
+      fit: BoxFit.contain,
+      filterQuality: quality,
+      errorBuilder: (_, __, ___) => orElse(),
+    );
+    Widget own() => custom == null || custom.isEmpty
+        ? emoji()
+        : image(File(custom), FilterQuality.none, emoji);
+    return path == null ? own() : image(skin!.file(path), FilterQuality.medium, own);
   }
 }
 

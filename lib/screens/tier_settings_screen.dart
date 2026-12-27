@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import '../data/app_database.dart';
 import '../providers/database_provider.dart';
+import '../providers/skin_provider.dart';
 import '../providers/tier_provider.dart';
 import '../theme/app_theme.dart';
 import '../utils/formatters.dart';
@@ -172,7 +173,9 @@ class TierSettingsScreen extends ConsumerWidget {
                   ],
                 ),
                 Text(
-                  '내 이미지는 이 기기에만 저장돼요(동기화 안 됨).',
+                  ref.read(activeSkinProvider)?.info.tierFile(t.id) == null
+                      ? '내 이미지는 이 기기에만 저장돼요(동기화 안 됨).'
+                      : '지금은 스킨에 든 그림이 먼저 나와요. 내 이미지는 스킨을 끄면 보여요.',
                   style: TextStyle(
                     fontSize: AppText.caption,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,

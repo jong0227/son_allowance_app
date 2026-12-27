@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:son_allowance_app/classic/widgets/tier_widgets.dart' as classic;
+import 'package:son_allowance_app/data/app_database.dart' show Tier;
 import 'package:son_allowance_app/providers/heart_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
 import 'package:son_allowance_app/providers/skin_provider.dart';
@@ -16,6 +18,7 @@ import 'package:son_allowance_app/screens/skin_screen.dart';
 import 'package:son_allowance_app/services/skin_package.dart';
 import 'package:son_allowance_app/widgets/life_art.dart';
 import 'package:son_allowance_app/widgets/money_mascot.dart';
+import 'package:son_allowance_app/widgets/tier_widgets.dart';
 
 /// 한 가지 색으로 채운 PNG
 Uint8List _png([int size = 32, int color = 0x40C080]) {
@@ -140,6 +143,60 @@ void main() {
     expect(money.friends, isEmpty);
     expect((money.replace, money.tierFile('sav_01')), (false, null));
     expect(SkinPackage.read(_zip(paths: ['tiers/dirt.png'])).info.moneyFile('hello'), null);
+  });
+
+  test('저축 등급 31개의 그림을 모두 스킨에 넣을 수 있다', () {
+    expect(tierSkinNames.keys, [for (var i = 1; i <= 31; i++) 'sav_${'$i'.padLeft(2, '0')}']);
+    final paths = [for (final n in tierSkinNames.values) 'tiers/$n.png'];
+    expect(SkinPackage.read(_zip(paths: paths)).info.tierCount, 31);
+  });
+
+  testWidgets('저축 등급은 스킨 그림이 먼저, 스킨에 없으면 직접 넣은 그림, 그것도 없으면 이모지', (tester) async {
+    final own = '${tmp.path}/own.png';
+    await prefs.setString('tierIconPaths', jsonEncode({'sav_01': own, 'sav_02': own}));
+    final c = open();
+    await tester.runAsync(() async {
+      await File(own).writeAsBytes(_png());
+      await c.read(skinProvider.future);
+    });
+    Tier tier(String id) => Tier(
+      id: id,
+      kind: 'savings',
+      sortOrder: 1,
+      threshold: 0,
+      title: id,
+      icon: '🟫',
+      updatedAt: DateTime(2026),
+    );
+    Future<List<String?>> shown() async {
+      final all = <String?>[];
+      for (final id in ['sav_01', 'sav_02', 'sav_03']) {
+        for (final icon in [TierIcon(tier: tier(id)), classic.TierIcon(tier: tier(id))]) {
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: c,
+              child: MaterialApp(home: icon),
+            ),
+          );
+          final image = find.byType(Image).evaluate();
+          all.add(
+            image.isEmpty
+                ? null
+                : ((image.single.widget as Image).image as FileImage).file.path
+                      .replaceAll(r'\', '/')
+                      .split('/')
+                      .last,
+          );
+        }
+      }
+      return all;
+    }
+
+    expect(await shown(), ['own.png', 'own.png', 'own.png', 'own.png', null, null]);
+    await tester.runAsync(() => c.read(skinProvider.notifier).apply(SkinPackage.read(_zip())));
+    expect(await shown(), ['dirt.png', 'dirt.png', 'own.png', 'own.png', null, null]);
+    await tester.runAsync(() => c.read(skinProvider.notifier).clear());
+    expect((await shown()).first, 'own.png');
   });
 
   test('잘못된 파일은 까닭을 알리고 거절한다', () {

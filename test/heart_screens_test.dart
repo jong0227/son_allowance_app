@@ -687,7 +687,7 @@ void main() {
   });
 
   testWidgets('스티커: 열두 장을 채우면 판을 축하하고, 다 채우면 금빛이 시작된다', (tester) async {
-    for (final before in [11, 40]) {
+    for (final before in [11, 36, stickerCountOnce]) {
       await open(
         tester,
         AppSettings.childRole,
@@ -706,13 +706,37 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('남기기'));
       await settle(tester);
-      expect(find.text(before == 11 ? '숲속 친구들 다 모았어!' : '금빛 스티커가 왔어!'), findsOneWidget);
+      expect(
+        find.text(switch (before) {
+          11 => '숲속 친구들 다 모았어!',
+          36 => '새 스티커가 왔어!',
+          _ => '금빛 스티커가 왔어!',
+        }),
+        findsOneWidget,
+      );
       await shot(tester, 'k_cheer$before');
       await tester.tap(find.text('좋아!'));
       await settle(tester);
       await tester.tap(find.text('스티커 도감'));
       await settle(tester);
       await shot(tester, 'k_album$before');
+      if (before == stickerCountOnce) {
+        for (final name in ['블랙홀', '뫼비우스 띠', '칼슘', '호루스의 눈', '물고기']) {
+          await tester.scrollUntilVisible(find.text(name).last, 300);
+          await tester.ensureVisible(find.text(name).last);
+          await settle(tester);
+          await shot(tester, 'k_book_$name');
+          await tester.tap(find.text(name).last);
+          await settle(tester);
+          final id = [for (final p in stickerPages.skip(3)) ...p.stickers]
+              .firstWhere((s) => s.name == name)
+              .id;
+          expect(find.text(stickerFacts[id]!), findsOneWidget);
+          await shot(tester, 'k_big_$name');
+          await tester.tap(find.text('닫기'));
+          await settle(tester);
+        }
+      }
       await finish(tester);
     }
   });
@@ -2795,6 +2819,7 @@ void main() {
     final all = [for (final p in stickerPages) ...p.stickers];
     expect(stickerPages.every((p) => p.stickers.length == 12), isTrue);
     expect({for (final s in all) s.id}, hasLength(stickerCountOnce));
+    expect(stickerFacts.keys, all.skip(36).map((s) => s.id)); // 새 세트에는 모두 한 줄이 있다
     for (final s in all) {
       expect(File('assets/heart/stickers/${s.id}.svg').existsSync(), isTrue, reason: s.id);
     }
