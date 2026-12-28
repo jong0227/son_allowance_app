@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 2.8.0+81
+version: 2.9.0+82
 
 environment:
   sdk: ^3.9.2
@@ -83,6 +83,7 @@ dependencies:
   forge2d: ">=0.14.0 <0.15.0"
   webview_flutter: ^4.14.1
   cryptography: ^2.9.0 # AI 인증키를 잠가서 아이 폰에 건네기(KeyBox)
+  workmanager: ^0.10.11
 
 dev_dependencies:
   # 지도 화면 테스트에서 웹 화면을 흉내 낸다.

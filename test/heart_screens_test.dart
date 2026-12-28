@@ -17,7 +17,9 @@ import 'package:son_allowance_app/demo.dart';
 import 'package:son_allowance_app/providers/buddy_provider.dart';
 import 'package:son_allowance_app/providers/database_provider.dart';
 import 'package:son_allowance_app/providers/heart_provider.dart';
+import 'package:son_allowance_app/providers/news_provider.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
+import 'package:son_allowance_app/services/family_news.dart';
 import 'package:son_allowance_app/widgets/life_art.dart' show PixelIcon;
 import 'package:son_allowance_app/screens/heart/story_book.dart';
 import 'package:son_allowance_app/screens/heart/ask_screen.dart';
@@ -414,6 +416,35 @@ void main() {
     await tester.tap(find.textContaining('정해 둔 할 일이 없어요'));
     await settle(tester);
     expect(find.text('기본 할 일을 넣고 시작할까요?'), findsOneWidget);
+    await finish(tester);
+  });
+
+  testWidgets('가족 소식 알림: 종류를 끄고 조용한 시간을 바꾼다', (tester) async {
+    await open(tester, '아빠', size: const Size(411, 1500));
+    final nav = tester.state<NavigatorState>(find.byType(Navigator).first);
+    final c = ProviderScope.containerOf(nav.context);
+    final child = (await c.read(databaseProvider).allChildrenRaw()).single;
+    nav.push(MaterialPageRoute<void>(
+      builder: (_) => SettingsPage(child: child, group: SettingsGroup.display),
+    ));
+    await settle(tester);
+    expect(find.text('밤 9시 30분'), findsOneWidget);
+    expect(find.text('아침 7시 30분'), findsOneWidget);
+    expect(find.text('칭찬 카드와 하트'), findsNothing); // 아이 폰에만
+    await shot(tester, 'news_parent');
+    await tester.tap(find.text('새 이야기'));
+    await settle(tester);
+    expect(c.read(newsSettingsProvider).off, {NewsKind.story});
+    await tester.tap(find.text('끄는 시각'));
+    await settle(tester);
+    await shot(tester, 'news_time');
+    await tester.tap(find.text('확인'));
+    await settle(tester);
+    expect(c.read(newsSettingsProvider).quietFrom, 21 * 60 + 30);
+    await tester.tap(find.text('밤에는 알리지 않기'));
+    await settle(tester);
+    expect(find.text('끄는 시각'), findsNothing);
+    expect(NewsSettings.load(c.read(sharedPreferencesProvider)).quiet, isFalse);
     await finish(tester);
   });
 

@@ -10,7 +10,8 @@ class NotificationService {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
-  Future<void> init() async {
+  /// [ask]가 거짓이면 권한을 묻지 않는다(앱을 닫아 둔 채 뒤에서 부를 때는 물을 화면이 없다).
+  Future<void> init({bool ask = true}) async {
     if (_initialized) return;
     tz_data.initializeTimeZones();
     try {
@@ -23,10 +24,12 @@ class NotificationService {
     const initSettings = InitializationSettings(android: androidInit);
     await _plugin.initialize(initSettings);
 
-    final androidImpl =
-        _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
-    await androidImpl?.requestNotificationsPermission();
-    await androidImpl?.requestExactAlarmsPermission();
+    if (ask) {
+      final androidImpl =
+          _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await androidImpl?.requestNotificationsPermission();
+      await androidImpl?.requestExactAlarmsPermission();
+    }
 
     _initialized = true;
   }
@@ -133,6 +136,26 @@ class NotificationService {
           channelDescription: '아이가 놀이터의 놀이를 끝내면 알림',
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
+          styleInformation: BigTextStyleInformation(''),
+        ),
+      ),
+    );
+  }
+
+  /// 가족 소식(news_watch.dart). 앱을 닫아 둔 채 뒤에서 부른다.
+  Future<void> showNews({required int id, required String title, required String body}) async {
+    await init(ask: false);
+    await _plugin.show(
+      id,
+      title,
+      body,
+      const NotificationDetails(
+        android: AndroidNotificationDetails(
+          'family_news',
+          '가족 소식',
+          channelDescription: '할 일, 이야기, 칭찬 카드 같은 새 소식',
+          importance: Importance.high,
+          priority: Priority.high,
           styleInformation: BigTextStyleInformation(''),
         ),
       ),

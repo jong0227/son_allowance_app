@@ -42,6 +42,7 @@ import '../providers/buddy_provider.dart';
 import 'heart/ask_screen.dart' show IdeaPage;
 import 'heart/buddy_screen.dart';
 import 'heart/friends_page.dart';
+import 'news_settings.dart';
 
 const _exportImportService = ExportImportService();
 
@@ -606,7 +607,8 @@ class SettingsScreen extends ConsumerWidget {
     WidgetRef ref,
     AppSettings settings,
   ) => [
-    const SectionHeader('알림'),
+    if (child.heartEnabled || settings.isChild) const NewsSettingsSection(),
+    const SectionHeader('용돈 알림'),
     Card(
       child: Column(
         children: [

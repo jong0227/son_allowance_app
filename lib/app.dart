@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'providers/database_provider.dart';
 import 'data/app_database.dart';
 import 'demo.dart';
+import 'providers/news_provider.dart';
 import 'providers/settings_provider.dart';
 import 'screens/lock_screen.dart';
 import 'screens/life_shell.dart';
@@ -65,7 +66,7 @@ class _RootGate extends ConsumerWidget {
           final owned = children.where((c) => c.id == mine).toList();
           if (owned.isNotEmpty) {
             return SkinInbox(
-              child: UpdateGate(child: LifeShell(child: owned.first)),
+              child: UpdateGate(child: NewsGate(child: LifeShell(child: owned.first))),
             );
           }
           if (children.length == 1) {
@@ -74,7 +75,7 @@ class _RootGate extends ConsumerWidget {
               ref.read(settingsProvider.notifier).setDeviceChildId(children.first.id);
             });
             return SkinInbox(
-              child: UpdateGate(child: LifeShell(child: children.first)),
+              child: UpdateGate(child: NewsGate(child: LifeShell(child: children.first))),
             );
           }
           return _PickDeviceChild(children: children);
@@ -89,7 +90,7 @@ class _RootGate extends ConsumerWidget {
         }
 
         return SkinInbox(
-          child: UpdateGate(child: LifeShell(child: child)),
+          child: UpdateGate(child: NewsGate(child: LifeShell(child: child))),
         );
       },
     );
