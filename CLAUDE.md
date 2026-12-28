@@ -5,7 +5,7 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.8.0+81** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.9.0+82** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
@@ -70,6 +70,10 @@
   - **소원 물어보기·앱에 바라는 점**(`ask_screen.dart`, `Ask`): `HeartNotes` kind `'ask'`·`'idea'`, id `hq_{uuid}`. 소원은 부모가 하트 수를 정해 가게에 넣거나 말로 답한다.
     바라는 점은 맨 위 Lifecraft 글씨를 **두 번 누르거나** 설정에서 누구나 적고, 부모가 한꺼번에 복사한다. 상태는 올렸어요(`wait`)·해결 중(`later`)·해결했어요(`yes`)이고 부모만 바꾼다.
     댓글은 이야기 댓글과 같은 kind `'comment'`(storyId 자리에 바라는 점 id)와 `StoryTalk`·`CommentBar`를 쓴다. 새 소식(`ideaNewsProvider`)은 Lifecraft 글씨의 빨간 점.
+  - **가족 소식 알림**(`services/family_news.dart` 규칙, `services/news_watch.dart` 확인, `providers/news_provider.dart`의 `NewsGate`, `screens/news_settings.dart`):
+    서버 없이 WorkManager가 15~17분마다(매번 무작위) Firestore의 이번 달·지난달 하트 문서를 읽어, 이 폰이 본 적 없는 소식만 알린다. 뒤에서는 **폰 DB를 열지 않는다**(읽기만).
+    앱을 내려놓을 때 폰에 있는 소식을 본 것으로 적는다(`newsSeen`). 이야기·댓글 내용은 잠금 화면에 뜨므로 알림에 넣지 않는다. 종류 이름(`NewsKind`)은 저장값이다.
+    조용한 시간 기본은 21:30~07:30이고 그동안은 확인도 쉬었다가 아침에 모아 알린다. 설정은 폰마다 따로다. 부모에게 알릴 새 기능을 만들면 `newsIn`에 더할 것.
   - **하트 친구들**(`data/friends.dart`, `widgets/life_art.dart`): `Fox`의 기본은 여우이고, 켜 둔 동물 친구(`assets/heart/friends/*.svg`)가 40% 확률로 나온다.
     영어 일기에는 동물 친구가 끼어들지 않는다. 부모가 설정에서 고르고 `HeartNotes` kind `'friends'`, id `hf_{아이}`로 동기화한다.
     enum 이름은 파일 이름이자 저장값이라 바꾸지 말 것. 용돈 마스코트(`widgets/money_mascot.dart`)는 블록 탐험가 SVG 10장(`assets/mascot/`).

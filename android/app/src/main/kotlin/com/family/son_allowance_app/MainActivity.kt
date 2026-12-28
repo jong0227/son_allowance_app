@@ -9,6 +9,7 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         AppUpdater.attach(this, flutterEngine.dartExecutor.binaryMessenger)
+        Battery.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         Gallery.attach(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 }

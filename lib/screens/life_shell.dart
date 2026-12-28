@@ -8,6 +8,7 @@ import '../practice.dart';
 import '../providers/buddy_provider.dart';
 import '../providers/database_provider.dart';
 import '../providers/heart_provider.dart';
+import '../providers/news_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/notification_service.dart';
 import '../theme/app_theme.dart';
@@ -91,6 +92,8 @@ class _LifeShellState extends ConsumerState<LifeShell> {
   /// 아이가 놀이를 끝낸 기록이 오면 부모 폰에 한 번 알린다. 새 놀이를 언제 넣을지 알 수 있게 남은 수도 적는다.
   void _tellPlay(Child child, List<(PlaySubject, PlayGame)> news) {
     if (news.isEmpty || !ref.read(settingsProvider).notificationsEnabled) return;
+    // 조용한 시간에는 미뤄 둔다. 다음에 앱을 켜면 알린다.
+    if (ref.read(newsSettingsProvider).isQuiet(DateTime.now())) return;
     ref.read(openedCardsProvider.notifier).openAll([for (final (_, g) in news) g.mark]);
     final all = ref.read(playStatusProvider(child.id));
     for (final (s, g) in news) {
