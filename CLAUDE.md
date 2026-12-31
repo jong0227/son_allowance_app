@@ -87,6 +87,8 @@
     ⚠️ **저장소와 APK에는 우리가 그린 SVG만 둔다**(`life_art_test`가 막는다). 주인 그림 원본은 이 PC의 `C:\dev\lifecraft-skins`(공개 금지).
   - **기다리는 날**(`data/dday.dart`, `dday_screen.dart`): 디데이. `HeartNotes` kind `'dday'`, id `hy_{아이}_{key}`. 크리스마스·어린이날·새해·어버이날·핼러윈은 코드에 있고
     나머지는 아이와 부모가 넣는다. 태어난 해는 받지 않는다. '오늘'에 보여 줄 날은 `ddayPinProvider`가 이 폰에만 기억한다(동기화 안 함). 음력은 지원하지 않는다. 지우면 줄을 지우지 않고 숨김으로 덮어쓴다.
+  - **가족 일정**(`data/family_schedule.dart`, `schedule_provider.dart`, `schedule_screen.dart`): 가족 시간표 앱(family_timetable)의 `timetable_families/{코드}`를 **읽기만** 한다. 고치는 코드를 넣지 말 것.
+    그 앱의 가족 코드는 폰마다 한 번 넣고 이 폰에만 둔다(동기화 안 함). 이어 두면 '오늘'의 날짜가 단추가 된다. '그날 쓰는 시간표' 규칙은 그 앱의 `effectiveVersion`과 같아야 한다. 체험·시험용 앱은 예시만.
   - **기본 할 일**: 할 일이 한 번도 없던 아이에게 저절로 들어간다(`seedStarters`, `LifeShell`). `updatedAt`이 2020년이라 다른 폰에서 고치거나 지운 것이 늘 이긴다.
   - **주말 중 하루**: `HeartTasks.weekdays`에 128(`onceAWeek`)을 더하면 고른 요일 중 하루만 하면 된다. 다른 날에 했으면
     `settleOnce`가 그날 목록에서 뺀다. 둘 다 안 했으면 마지막 요일에만 빠진 것으로 센다. 옛 버전 폰은 고른 날마다 보여 준다.

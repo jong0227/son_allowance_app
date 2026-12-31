@@ -18,6 +18,7 @@ import '../providers/heart_provider.dart' show friendsOfProvider, ideasProvider;
 import '../services/heart_calc.dart' show AskStatus;
 import '../providers/quiz_provider.dart';
 import '../providers/rates_provider.dart';
+import '../providers/schedule_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/skin_provider.dart';
 import '../providers/sync_provider.dart';
@@ -42,6 +43,7 @@ import '../providers/buddy_provider.dart';
 import 'heart/ask_screen.dart' show IdeaPage;
 import 'heart/buddy_screen.dart';
 import 'heart/friends_page.dart';
+import 'heart/schedule_screen.dart';
 import 'news_settings.dart';
 
 const _exportImportService = ExportImportService();
@@ -181,6 +183,17 @@ class SettingsScreen extends ConsumerWidget {
           ).push(MaterialPageRoute(builder: (_) => FriendsPage(child: child))),
         ),
       ],
+      ListTile(
+        leading: const Icon(Icons.calendar_month_outlined),
+        title: const Text('가족 일정'),
+        subtitle: Text(
+          ref.watch(scheduleOnProvider)
+              ? (parent ? '가족 시간표 앱의 일정 보기' : '오늘과 이번 주 일정 보기')
+              : (parent ? '가족 시간표 앱을 이어서 여기서도 봐요' : '엄마 아빠와 같이 이어 봐'),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _open(context, SchedulePage(childName: child.name)),
+      ),
       ListTile(
         leading: const Icon(Icons.palette_outlined),
         title: const Text('스킨'),
