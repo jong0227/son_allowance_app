@@ -6,6 +6,7 @@ import '../../data/heart_prompts.dart';
 import '../../providers/buddy_provider.dart';
 import '../../providers/database_provider.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/schedule_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../services/heart_service.dart';
@@ -120,11 +121,7 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '${date.month}월 ${date.day}일',
-                maxLines: 1,
-                style: lifeText(AppText.body, color: LifeColors.sub),
-              ),
+              _date(date),
               _dday(),
             ],
           ),
@@ -166,6 +163,29 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  /// 날짜. 가족 시간표를 이어 두었으면 누를 때 Time이 열린다.
+  Widget _date(DateTime date) {
+    final text = '${date.month}월 ${date.day}일';
+    if (!ref.watch(scheduleOnProvider)) {
+      return Text(text, maxLines: 1, style: lifeText(AppText.body, color: LifeColors.sub));
+    }
+    return Semantics(
+      button: true,
+      label: '$text, 가족 시간표 보기',
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppRadius.sm),
+        onTap: () => ref.read(appModeProvider.notifier).state = AppMode.time,
+        child: Text(
+          '📅 $text ›',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: lifeText(AppText.body, weight: FontWeight.w800),
+        ),
+      ),
     );
   }
 

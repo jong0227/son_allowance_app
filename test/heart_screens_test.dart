@@ -1363,6 +1363,43 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('이미 칭찬한 이야기: 누가 칭찬했는지 보이고, 나도 칭찬할 수 있다', (tester) async {
+    final s = await open(
+      tester,
+      '아빠',
+      seed: (s) async {
+        await s.saveActivity('k', type: 'mind', body: '친구가 연필을 빌려줘서 고마웠다');
+        final story = (await s.db.select(s.db.heartActivities).get()).single;
+        await s.praise('k', message: '고마움을 알아챘구나', replyTo: story.id, by: '엄마');
+      },
+    );
+    await tester.tap(find.text('이야기'));
+    await settle(tester);
+    openHeartPage(
+      tester.element(find.byType(HeartShell)),
+      StoryReadPage(
+        childId: 'k',
+        ids: [(await s.db.select(s.db.heartActivities).get()).single.id],
+      ),
+    );
+    await settle(tester);
+    expect(find.text('엄마가 이미 칭찬했어요'), findsOneWidget);
+    expect(find.widgetWithText(PillButton, '칭찬하기'), findsNothing);
+    await shot(tester, 'praised_already');
+    await tester.tap(find.text('나도 칭찬하기'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), '연필 이야기를 들려줘서 좋았어');
+    await settle(tester);
+    await tester.tap(find.text('카드 보내기'));
+    await settle(tester);
+    final notes = await s.db.select(s.db.heartNotes).get();
+    expect(notes.where((n) => n.kind == 'praise').map((n) => n.author).toSet(), {'엄마', '아빠'});
+    // 엄마의 답은 그대로 남는다.
+    final seen = notes.singleWhere((n) => n.kind == 'seen');
+    expect((seen.author, seen.message), ('엄마', '고마움을 알아챘구나'));
+    await finish(tester);
+  });
+
   testWidgets('놀이터 현황: 부모가 과목마다 얼마나 했는지 본다', (tester) async {
     final now = DateTime.now();
     await open(

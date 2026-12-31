@@ -4,6 +4,7 @@ import '../../data/app_database.dart';
 import '../../data/heart_prompts.dart';
 import '../../data/stickers.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/character_pop.dart';
@@ -359,7 +360,9 @@ class StoryLine extends ConsumerWidget {
                     ? '댓글 $talks'
                     : s.seen!.message.isEmpty
                     ? '봤어요'
-                    : '답장 왔어',
+                    : ref.watch(settingsProvider.select((x) => x.isChild))
+                    ? '답장 왔어'
+                    : '${s.seen!.author}가 답함',
                 style: lifeText(AppText.label, weight: FontWeight.w800, color: LifeColors.lav),
               ),
             ],

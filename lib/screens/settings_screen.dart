@@ -18,6 +18,7 @@ import '../providers/heart_provider.dart' show friendsOfProvider, ideasProvider;
 import '../services/heart_calc.dart' show AskStatus;
 import '../providers/quiz_provider.dart';
 import '../providers/rates_provider.dart';
+import '../providers/schedule_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/skin_provider.dart';
 import '../providers/sync_provider.dart';
@@ -42,6 +43,7 @@ import '../providers/buddy_provider.dart';
 import 'heart/ask_screen.dart' show IdeaPage;
 import 'heart/buddy_screen.dart';
 import 'heart/friends_page.dart';
+import 'time_screen.dart';
 import 'news_settings.dart';
 
 const _exportImportService = ExportImportService();
@@ -181,6 +183,17 @@ class SettingsScreen extends ConsumerWidget {
           ).push(MaterialPageRoute(builder: (_) => FriendsPage(child: child))),
         ),
       ],
+      ListTile(
+        leading: const Icon(Icons.calendar_month_outlined),
+        title: const Text('가족 시간표'),
+        subtitle: Text(
+          ref.watch(scheduleOnProvider)
+              ? (parent ? '맨 위 단추의 Time에서 봐요 · 연결됨' : '맨 위 단추의 Time에서 봐')
+              : (parent ? '가족 코드를 넣으면 Time에 시간표가 나와요' : '엄마 아빠와 같이 이어 봐'),
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => _open(context, const TimeLinkPage()),
+      ),
       ListTile(
         leading: const Icon(Icons.palette_outlined),
         title: const Text('스킨'),
@@ -532,7 +545,7 @@ class SettingsScreen extends ConsumerWidget {
       child: SwitchListTile(
         secondary: const Icon(Icons.favorite_border),
         title: Text('${child.name}에게 하트 모드 켜기'),
-        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science 단추가 생겨요. 아이 폰에서는 늘 켜져 있어요.'),
+        subtitle: const Text('켜면 맨 위에 Heart·Money·Math·Science·Time 단추가 생겨요. 아이 폰에서는 늘 켜져 있어요.'),
         value: child.heartEnabled,
         onChanged: (v) => ref
             .read(databaseProvider)

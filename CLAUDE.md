@@ -5,15 +5,20 @@
 대상 기기: 갤럭시 Z 폴드7 / 플립5 (안드로이드 전용).
 
 ## 📍 현재 진행 상황 / 다음 할 일 (이어받기용)
-현재 버전: **v2.9.0+82** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
+현재 버전: **v2.10.0+83** (앱 표시명 "Lifecraft"). 배포 이력은 `gh release list`로 확인.
 
 - **설정**(`settings_screen.dart`): 첫 화면은 자주 쓰는 것과 묶음 목록(`SettingsGroup`)뿐이다. 새 설정은 알맞은 묶음 안에 넣을 것.
   Heart에서는 톱니바퀴가 `SettingsPage`를 연다.
-- **맨 위 줄**(`LifeTopBar`): 왼쪽 Lifecraft 글씨, **정가운데** 지금 모드 단추(누르면 Heart·Money / Math·Science가 2×2로 펼쳐짐), 오른쪽 얼굴과 톱니바퀴. 폰 카메라에 가리지 않게 단추를 키우지 말 것. 네 모드에서 자리가 같다(테스트 있음).
+- **맨 위 줄**(`LifeTopBar`): 왼쪽 Lifecraft 글씨, **정가운데** 지금 모드 단추(누르면 Heart·Money / Math·Science / Time이 펼쳐짐), 오른쪽 얼굴과 톱니바퀴. 폰 카메라에 가리지 않게 단추를 키우지 말 것. 다섯 모드에서 자리가 같다(테스트 있음).
 - **아이 고르기**(`children_screen.dart`): 부모 폰에 아이가 둘 이상이면 설정 맨 위 '아이 바꾸기'에서 고르고 빈 프로필을 치운다. 고른 아이는 `selectedChildId`로 이 폰에만 기억한다.
   가족에 연결할 때는 가족이 쓰던 아이를 먼저 보여 준다(`reconcileToSingleChild(family:)`). 이름이 다른 프로필은 저절로 지우지 않는다. 저절로 들어간 기본 할 일은 기록으로 세지 않는다.
 - **수학·과학 지도**(`map_screen.dart`, `assets/maps/`): 웹 화면으로 띄우는 HTML 한 파일. 소스는 저장소 밖 `C:\dev\lifecraft-maps`. 약속과 '놀이터'는 `docs/MAPS.md`.
   유튜브 영상은 앱 안의 `video_screen.dart`에서 그 영상 하나만 연다(아이 폰은 유튜브가 막혀 있다).
+- **시간표 모드 Time**(`time_screen.dart`, `lib/timetable/`): 가족 시간표 앱(family_timetable) 0.1.21의 '오늘'·'시간표'·일정 자세히 화면을 **그대로 옮긴 것**. 고치는 단추만 뺐다.
+  그 앱의 화면이나 '오늘 쓰는 시간표' 규칙이 바뀌면 여기에도 옮길 것(`time_logic_test`는 그 앱의 테스트). 색과 글씨는 `lib/timetable/core/design`이고 Lifecraft 토큰과 섞지 않는다.
+  Firestore `timetable_families/{코드}`를 읽는다(`schedule_provider.dart`). 쓰는 것은 부모의 **시간표 붙여넣기** 하나뿐이다. 그 앱의 가족 코드는 폰마다 한 번 넣고 이 폰에만 둔다. 체험·시험용 앱은 `schedule_sample.dart`의 예시만.
+  붙여넣기(`paste_screen.dart`, `timetable_text.dart`)는 클로드가 짠 `[가족시간표]` 글을 읽어 바뀌는 곳을 보여 준 뒤 넣는다. 형식은 가족 시간표 앱의 같은 파일, 스킬(`skill/family-timetable-paste`)과 **셋을 같이** 고칠 것.
+  저장은 그 앱과 같은 문서를 같은 차례로 쓰고(`paste_writer.dart`, 수정 기록 포함) 그 앱에서 되돌린다. 아이 폰과 체험에서는 단추가 없다.
 - **구버전 용돈 디자인**(`lib/classic/`, `classic_provider.dart`): v1.33.1 화면을 옮겨 둔 것. 용돈 홈 맨 위 단추나 설정에서 오가고 이 폰에만 기억한다.
   용돈 화면에 새 기능을 넣으면 **구버전에도 같이** 넣을 것. 계산과 저장은 두 디자인이 같은 코드를 쓴다.
 - **앱 안 업데이트**(`update_service.dart`, `widgets/update_dialog.dart`, `AppUpdater.kt`): 하루 한 번 앱을 열 때 `releases/latest`를 보고,

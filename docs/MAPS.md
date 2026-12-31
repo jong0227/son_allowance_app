@@ -1,6 +1,6 @@
 # 수학·과학 지도 (Mathcraft / Sciencecraft)
 
-맨 위 2×2 단추의 아래 줄. 앱에 든 HTML 한 파일(`assets/maps/math.html`, `science.html`)을 웹 화면에 띄운다. 인터넷이 없어도 열린다.
+맨 위 모드 단추의 Math와 Science. 앱에 든 HTML 한 파일(`assets/maps/math.html`, `science.html`)을 웹 화면에 띄운다. 인터넷이 없어도 열린다.
 지도 소스와 만드는 도구는 이 저장소 밖 `C:\dev\lifecraft-maps`에 있다(지도는 GPT가 만들고 Claude가 검토해 넣는다).
 고칠 때는 그 폴더에서 고치고 `node build.cjs` → `node check-app.cjs`를 지난 뒤 `dist/`의 파일을 복사한다. 여기 있는 HTML을 직접 고치지 말 것.
 
