@@ -20,13 +20,15 @@ import 'heart/heart_widgets.dart' show openHeartPage;
 import 'heart/play_status.dart';
 import 'main_shell.dart';
 import 'map_screen.dart';
+import 'time_screen.dart';
 
-/// 네 모드. 맨 위 단추를 누르면 2×2로 이 순서대로 놓인다.
+/// 다섯 모드. 맨 위 단추를 누르면 두 칸씩 이 순서대로 놓이고, Time은 맨 아래 한 줄이다.
 enum AppMode {
   heart('Heart', 'heart_full', LifeColors.heart),
   money('Money', 'bill', LifeColors.money),
   math('Math', 'mode_math', LifeColors.over),
-  science('Science', 'mode_science', LifeColors.lav);
+  science('Science', 'mode_science', LifeColors.lav),
+  time('Time', 'mode_time', LifeColors.time);
 
   const AppMode(this.label, this.icon, this.color);
   final String label, icon;
@@ -36,7 +38,7 @@ enum AppMode {
 /// 지금 보고 있는 모드. 앱을 열면 하트 모드가 먼저 나온다(하트가 켜진 아이만).
 final appModeProvider = StateProvider<AppMode>((ref) => AppMode.heart);
 
-/// 맨 위 단추로 네 모드를 오간다. 지도(Math·Science)는 처음 누를 때 만든다.
+/// 맨 위 단추로 다섯 모드를 오간다. 지도(Math·Science)와 시간표(Time)는 처음 누를 때 만든다.
 ///
 /// 아이 폰에서는 하트가 늘 켜져 있다. 부모 폰에서 하트가 꺼진 아이를 보면 용돈 화면만 나온다.
 /// 용돈 화면(MainShell)은 하트 모드에서도 뒤에 살려 둔다 — 앱 시작 때 동기화 재연결·
@@ -50,7 +52,7 @@ class LifeShell extends ConsumerStatefulWidget {
 }
 
 class _LifeShellState extends ConsumerState<LifeShell> {
-  /// 한 번이라도 연 지도. 다른 모드로 가도 보던 자리를 지키려고 살려 둔다.
+  /// 한 번이라도 연 모드. 다른 모드로 가도 보던 자리를 지키려고 살려 둔다.
   final _opened = <AppMode>{};
 
   @override
@@ -130,12 +132,15 @@ class _LifeShellState extends ConsumerState<LifeShell> {
           _opened.contains(m)
               ? MapScreen(key: ValueKey((child.id, m)), child: child, mode: m, active: mode == m)
               : const SizedBox.shrink(),
+        _opened.contains(AppMode.time)
+            ? TimeScreen(child: child, active: mode == AppMode.time)
+            : const SizedBox.shrink(),
       ],
     );
   }
 }
 
-/// 네 모드가 똑같이 쓰는 맨 위 줄: Lifecraft · 지금 모드 단추(정가운데) · 얼굴 · 톱니바퀴.
+/// 다섯 모드가 똑같이 쓰는 맨 위 줄: Lifecraft · 지금 모드 단추(정가운데) · 얼굴 · 톱니바퀴.
 /// 모드를 바꿔도 자리가 움직이지 않는다.
 class LifeTopBar extends StatelessWidget implements PreferredSizeWidget {
   const LifeTopBar({super.key, required this.child, required this.onSettings});
@@ -269,7 +274,7 @@ class LifeWordmark extends StatelessWidget {
   }
 }
 
-/// 지금 모드만 보이는 작은 단추. 누르면 바로 아래에 네 모드가 2×2로 펼쳐진다.
+/// 지금 모드만 보이는 작은 단추. 누르면 바로 아래에 다섯 모드가 펼쳐진다.
 /// 폰 카메라가 화면 맨 위 가운데에 있어, 위쪽을 비우고 누를 자리만 크게 둔다.
 class ModeSwitch extends ConsumerWidget {
   const ModeSwitch({super.key});
@@ -366,7 +371,7 @@ TextStyle _label(AppMode m, bool dark, double size) => TextStyle(
   color: dark ? Colors.white : m.color,
 );
 
-/// 펼친 네 모드. 위는 Heart·Money, 아래는 Math·Science.
+/// 펼친 다섯 모드. Heart·Money, Math·Science, 맨 아래에 Time.
 class _ModeMenu extends StatelessWidget {
   const _ModeMenu({required this.now});
   final AppMode now;
@@ -430,6 +435,8 @@ class _ModeMenu extends StatelessWidget {
                 cell(AppMode.science),
               ],
             ),
+            const SizedBox(height: AppGap.sm),
+            Row(children: [cell(AppMode.time)]),
           ],
         ),
       ),

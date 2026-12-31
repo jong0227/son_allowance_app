@@ -272,6 +272,9 @@ class LifeColors {
   // 용돈 모드
   static const money = Color(0xFF4675CC); // 대표 파랑
 
+  // 시간표 모드
+  static const time = Color(0xFF1B7A5B); // 짙은 초록
+
   /// 하트 모드 화면 바탕(연보라 → 하늘빛).
   static const heartBackground = LinearGradient(
     begin: Alignment.topCenter,

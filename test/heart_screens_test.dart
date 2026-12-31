@@ -9,10 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:son_allowance_app/data/family_schedule.dart';
 import 'package:son_allowance_app/data/playgrounds.dart';
-import 'package:son_allowance_app/providers/schedule_provider.dart';
-import 'package:son_allowance_app/screens/heart/schedule_screen.dart';
 import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/data/heart_prompts.dart';
 import 'package:son_allowance_app/data/stickers.dart';
@@ -117,7 +114,6 @@ void main() {
     DateTime? today,
     bool buddy = false,
     bool meeting = false,
-    List<Override> extra = const [],
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -142,7 +138,6 @@ void main() {
           sharedPreferencesProvider.overrideWithValue(prefs),
           databaseProvider.overrideWithValue(db),
           if (buddy) buddyOnProvider.overrideWithValue(true),
-          ...extra,
           meetingTimeProvider.overrideWith(() => _FixedMeeting(meeting)),
           if (today != null) todayProvider.overrideWith(() => _FixedToday(today)),
         ],
@@ -1368,65 +1363,40 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('가족 일정: 아이가 오늘 화면에서 열어 이번 주를 본다', (tester) async {
-    await open(
-      tester,
-      AppSettings.childRole,
-      seed: full,
-      today: DateTime(2026, 9, 9), // 수요일
-      extra: [
-        scheduleOnProvider.overrideWithValue(true),
-        scheduleProvider.overrideWith((_) => Stream.value(sampleSchedule)),
-        minuteProvider.overrideWith((_) => Stream.value(870)), // 2시 30분
-      ],
-    );
-    await shot(tester, 'sc_today');
-    await tester.tap(find.text('📅 9월 9일 ›'));
-    await settle(tester);
-    expect(find.text('학교 5교시'), findsOneWidget);
-    expect(find.text('국어 · 수학 · 과학 · 체육 · 음악'), findsOneWidget);
-    expect(find.text('다음'), findsOneWidget); // 피아노
-    await shot(tester, 'sc_day');
-    await tester.tap(find.text('10'));
-    await settle(tester);
-    expect(find.text('축구'), findsOneWidget);
-    expect(find.text('다음'), findsNothing); // 다른 날에는 '지금·다음'이 없다
-    await tester.tap(find.text('둘째'));
-    await settle(tester);
-    expect(find.text('어린이집'), findsOneWidget);
-    expect(find.text('이 폰에서 연결 끊기'), findsNothing);
-    await finish(tester);
-  });
-
-  testWidgets('가족 일정 잇기: 없는 코드는 알려 주고, 맞는 코드면 바로 보인다', (tester) async {
-    await open(
+  testWidgets('이미 칭찬한 이야기: 누가 칭찬했는지 보이고, 나도 칭찬할 수 있다', (tester) async {
+    final s = await open(
       tester,
       '아빠',
-      extra: [
-        scheduleLookupProvider.overrideWithValue((c) async => c == 'ABC234'),
-        scheduleProvider.overrideWith((_) => Stream.value(sampleSchedule)),
-      ],
+      seed: (s) async {
+        await s.saveActivity('k', type: 'mind', body: '친구가 연필을 빌려줘서 고마웠다');
+        final story = (await s.db.select(s.db.heartActivities).get()).single;
+        await s.praise('k', message: '고마움을 알아챘구나', replyTo: story.id, by: '엄마');
+      },
     );
-    final context = tester.element(find.byType(HeartShell));
-    openHeartPage(context, const SchedulePage(childName: '둘째'));
+    await tester.tap(find.text('이야기'));
     await settle(tester);
-    await tester.enterText(find.byType(TextField), 'zzzzzz');
+    openHeartPage(
+      tester.element(find.byType(HeartShell)),
+      StoryReadPage(
+        childId: 'k',
+        ids: [(await s.db.select(s.db.heartActivities).get()).single.id],
+      ),
+    );
     await settle(tester);
-    await tester.tap(find.text('연결하기'));
+    expect(find.text('엄마가 이미 칭찬했어요'), findsOneWidget);
+    expect(find.widgetWithText(PillButton, '칭찬하기'), findsNothing);
+    await shot(tester, 'praised_already');
+    await tester.tap(find.text('나도 칭찬하기'));
     await settle(tester);
-    expect(find.textContaining('그런 가족 코드가 없어요'), findsOneWidget);
-    await shot(tester, 'sc_connect');
-    await tester.enterText(find.byType(TextField), 'abc234');
+    await tester.enterText(find.byType(TextField), '연필 이야기를 들려줘서 좋았어');
     await settle(tester);
-    await tester.tap(find.text('연결하기'));
+    await tester.tap(find.text('카드 보내기'));
     await settle(tester);
-    expect(find.text('이 폰에서 연결 끊기'), findsOneWidget);
-    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '둘째')).selected, isTrue);
-    await tester.tap(find.text('이 폰에서 연결 끊기'));
-    await settle(tester);
-    await tester.tap(find.text('끊기'));
-    await settle(tester);
-    expect(find.text('연결하기'), findsOneWidget);
+    final notes = await s.db.select(s.db.heartNotes).get();
+    expect(notes.where((n) => n.kind == 'praise').map((n) => n.author).toSet(), {'엄마', '아빠'});
+    // 엄마의 답은 그대로 남는다.
+    final seen = notes.singleWhere((n) => n.kind == 'seen');
+    expect((seen.author, seen.message), ('엄마', '고마움을 알아챘구나'));
     await finish(tester);
   });
 

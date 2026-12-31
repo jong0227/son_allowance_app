@@ -639,7 +639,9 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
           small: true,
           dark: false,
           onPressed: () => openHeartPage(context, PraisePage.of(widget.childId, s)),
-        ),
+        )
+      else if (!isChild && s.kind != StoryKind.suggest)
+        PraisedAlready(childId: widget.childId, story: s),
       StoryTalk(
         childId: widget.childId,
         storyId: s.id,

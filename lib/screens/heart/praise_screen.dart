@@ -337,7 +337,7 @@ class _DayRecord extends ConsumerWidget {
                 Expanded(child: Text('누르면 그 일로 칭찬 카드를 써요', style: sub)),
                 if (seen != null)
                   Text(
-                    '${seen.author}가 봤어요',
+                    '${seen.author}가 ${seen.message.isEmpty ? '봤어요' : '칭찬했어요'}',
                     style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
                   )
                 else
@@ -493,6 +493,41 @@ class StoryReply extends ConsumerWidget {
   }
 }
 
+/// 이미 칭찬한 이야기: 단추가 왜 없는지 궁금하지 않게 누가 칭찬했는지 적는다.
+class PraisedAlready extends ConsumerWidget {
+  const PraisedAlready({super.key, required this.childId, required this.story});
+  final String childId;
+  final Story story;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final seen = story.seen!;
+    final mine = seen.author == editorName(ref);
+    // 옛 버전에서는 칭찬 카드가 아닌 답장도 남길 수 있었다.
+    final card = ref.watch(praiseCardsProvider(childId)).any((c) => c.message == seen.message);
+    return LifeCard(
+      color: LifeColors.warm,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              '${mine ? '내가' : '${seen.author}가'} 이미 ${card ? '칭찬했어요' : '답장했어요'}',
+              style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+            ),
+          ),
+          PillButton(
+            mine ? '한 장 더 쓰기' : '나도 칭찬하기',
+            small: true,
+            dark: false,
+            onPressed: () => openHeartPage(context, PraisePage.also(childId, story)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 칭찬 카드 쓰기. 글이 먼저, 하트는 맨 마지막.
 class PraisePage extends ConsumerStatefulWidget {
   const PraisePage({
@@ -513,6 +548,16 @@ class PraisePage extends ConsumerStatefulWidget {
         power: s.power,
         replyTo: s.id,
         // 자랑에 하트를 붙이면 하트를 받으려고 자랑하게 된다(PLAN 1-1장).
+        hearts: s.kind != StoryKind.brag,
+      );
+
+  /// 다른 부모가 이미 답한 이야기에 카드를 한 장 더. 먼저 보낸 답을 덮지 않게 잇지 않는다.
+  PraisePage.also(String childId, Story s, {Key? key})
+    : this(
+        key: key,
+        childId: childId,
+        about: '${s.kind.label} · ${s.text}',
+        power: s.power,
         hearts: s.kind != StoryKind.brag,
       );
   final String childId;
