@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:son_allowance_app/data/playgrounds.dart';
 import 'package:son_allowance_app/data/app_database.dart';
 import 'package:son_allowance_app/data/heart_prompts.dart';
 import 'package:son_allowance_app/data/stickers.dart';
@@ -1375,12 +1376,13 @@ void main() {
         by: '아들',
       ),
     );
-    expect(find.text('수학 0/5 · 과학 1/4 · 경제 0/6'), findsOneWidget);
+    final [math, science, economy] = [for (final s in PlaySubject.values) s.games.length];
+    expect(find.text('수학 0/$math · 과학 1/$science · 경제 0/$economy'), findsOneWidget);
     final ref = ProviderScope.containerOf(tester.element(find.byType(HeartShell)));
     expect(ref.read(newlyPlayedProvider('k')).single.$2.title, 'AI는 어떻게 다음 말을 맞힐까?');
     await tester.tap(find.text('놀이터'));
     await settle(tester);
-    expect(find.text('남은 놀이 3개'), findsOneWidget);
+    expect(find.text('남은 놀이 ${science - 1}개'), findsOneWidget);
     expect(find.text('장면 7개 중 2개를 해 봤어요'), findsOneWidget);
     await shot(tester, 'g_status');
     await finish(tester);
@@ -1466,7 +1468,9 @@ void main() {
     await shot(tester, 'guide_open');
     await tester.tap(find.text('놀이터'));
     await settle(tester);
-    expect(find.text('새 놀이 4개'), findsOneWidget);
+    for (final s in PlaySubject.values) {
+      expect(find.text('새 놀이 ${s.games.length}개'), findsAtLeastNWidgets(1));
+    }
     await shot(tester, 'guide_where');
     await tester.tapAt(const Offset(200, 60));
     await settle(tester);
