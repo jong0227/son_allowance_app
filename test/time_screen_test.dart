@@ -301,6 +301,21 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('Time: 평일에 주말 일정이 숨으면 알려 주고, 누르면 보인다', (tester) async {
+    await open(tester);
+    await toTime(tester);
+    await tester.tap(find.byIcon(Icons.calendar_view_week_rounded));
+    await settle(tester);
+    expect(find.text('도서관'), findsNothing);
+    expect(find.text('토 10:00 도서관'), findsOneWidget);
+    await shot(tester, 'weekend_notice');
+    await tester.tap(find.text('주말 일정 1개가 숨어 있어요'));
+    await settle(tester);
+    expect(find.text('도서관'), findsOneWidget);
+    await shot(tester, 'weekend_open');
+    await finish(tester);
+  });
+
   test('붙여넣기: 새 시간표를 만들고, 그 앱이 더 새 형식이면 쓰지 않는다', () async {
     final store = _Memory();
     final kid = tt.Child.fromJson(sampleSchedule['children']!.first);
