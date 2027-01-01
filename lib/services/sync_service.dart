@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../data/app_database.dart';
 import 'export_import_service.dart';
 import 'heart_sync.dart';
+import 'photo_store.dart';
 import '../providers/settings_provider.dart' show AppSettings;
 
 enum SyncStatus { idle, syncing, error }
@@ -18,7 +20,7 @@ enum SyncStatus { idle, syncing, error }
 /// - 원격 변경: Firestore 문서 snapshots()를 구독해 자동으로 병합.
 /// - 내용이 바뀌지 않았으면 업로드/병합을 생략해 자기 자신이 올린 변경을 다시
 ///   받아 무한 반복하는 것을 막는다(신호값 비교).
-class FamilySyncService {
+class FamilySyncService implements PhotoCloud {
   final AppDatabase db;
   final ExportImportService _io = const ExportImportService();
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
@@ -44,6 +46,9 @@ class FamilySyncService {
   /// 하트 동기화 범위. 부모 폰은 (false, null) = 모든 아이.
   /// 아이 폰은 (true, 자기 아이 id). 아직 아이를 안 골랐으면 (true, null) = 하트 동기화 안 함.
   ({bool isChild, String? childId}) Function()? readHeartScope;
+
+  /// 하트가 이어졌을 때(못 보낸 사진을 마저 보낸다)
+  void Function()? onHeartReady;
 
   // ----- 하트(아이별·월별 문서) -----
   StreamSubscription? _heartSub;
@@ -229,11 +234,13 @@ class FamilySyncService {
     _stopHeart();
     final scope = _heartScope;
     if (scope.isChild && scope.childId == null) return;
-    Query<Map<String, dynamic>> q =
-        _firestore.collection('families').doc(_familyCode).collection('heart');
+    Query<Map<String, dynamic>> q = _heartDocs();
     if (scope.isChild) {
       // 아이 폰은 자기 문서와 가족 공통(소원 목록)만 받는다. 형제 기록은 내려오지 않는다.
       q = q.where('childId', whereIn: [scope.childId, HeartSync.familyScope]);
+    } else {
+      // 사진 문서는 볼 때 한 장씩 받는다([getPhoto]).
+      q = q.where('month', isNotEqualTo: _photo);
     }
     final gen = _heartGen;
     // 메타데이터 변화도 받는다: 캐시 내용이 서버와 같으면 '서버 확인됨'은 메타데이터로만 온다.
@@ -263,6 +270,7 @@ class FamilySyncService {
       // 폰에 저장된 옛 내용(캐시)만 보고 올리면 그 사이 다른 폰이 올린 줄을 덮어쓴다.
       // 서버 내용을 한 번 받은 뒤부터 올린다.
       if (snap.metadata.isFromCache && !_heartReady) return;
+      if (!_heartReady) onHeartReady?.call();
       _heartReady = true;
       // 받은 문서에 이 폰의 줄이 빠져 있으면(두 폰이 같은 달을 동시에 올린 경우) 다시 올린다.
       // 합칠 것이 없으면 DB가 안 바뀌어 저절로는 올라가지 않으므로 여기서 꼭 확인한다.
@@ -300,6 +308,33 @@ class FamilySyncService {
     }
     if (tooBig) throw StateError('하트 문서가 너무 커요');
   }
+
+  // ----- 붙인 사진: 한 장에 문서 하나(heart/ph_{이름}) -----
+  // childId와 month가 'photo'라 기록을 받는 구독에는 걸리지 않고, 'data' 칸이 없어 옛 앱은 건너뛴다.
+  static const _photo = 'photo';
+
+  CollectionReference<Map<String, dynamic>> _heartDocs() =>
+      _firestore.collection('families').doc(_familyCode).collection('heart');
+
+  Future<DocumentReference<Map<String, dynamic>>> _photoDoc(String key) async {
+    await _ensureSignedIn();
+    if (_familyCode == null) throw StateError('아직 이어지지 않았어요');
+    return _heartDocs().doc('ph_$key');
+  }
+
+  @override
+  Future<void> sendPhoto(String key, Uint8List jpg) async => (await _photoDoc(
+    key,
+  )).set({'childId': _photo, 'month': _photo, 'jpg': Blob(jpg)});
+
+  @override
+  Future<Uint8List?> getPhoto(String key) async {
+    final jpg = (await (await _photoDoc(key)).get()).data()?['jpg'];
+    return jpg is Blob ? jpg.bytes : null;
+  }
+
+  @override
+  Future<void> dropPhoto(String key) async => (await _photoDoc(key)).delete();
 
   void _schedulePush() {
     _pushDebounce?.cancel();

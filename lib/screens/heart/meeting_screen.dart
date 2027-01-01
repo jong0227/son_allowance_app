@@ -5,6 +5,7 @@ import '../../providers/heart_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import '../../widgets/photos.dart';
 import 'heart_widgets.dart';
 import 'praise_screen.dart';
 import 'record_screen.dart';
@@ -168,6 +169,7 @@ class _MeetingScreenState extends ConsumerState<MeetingScreen> {
                       ),
                       const SizedBox(height: AppGap.md),
                       StoryText(s),
+                      PhotoRow(childId: _id, targetId: s.id),
                     ],
                   ),
                 ),
@@ -475,6 +477,7 @@ class _DecideIdea extends ConsumerWidget {
       Text('왜 해 보고 싶은지 먼저 들어 보세요', style: lifeText(AppText.titleLg, weight: FontWeight.w800)),
       const SizedBox(height: AppGap.md),
       StoryText(story),
+      PhotoRow(childId: childId, targetId: story.id),
       const SizedBox(height: AppGap.lg),
       Row(
         children: [

@@ -9,8 +9,10 @@ import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/character_pop.dart';
 import '../../widgets/life_art.dart';
+import '../../widgets/photos.dart';
 import 'buddy_screen.dart';
 import 'heart_widgets.dart';
+import 'sticker_pick.dart';
 import 'sticker_screen.dart';
 import 'story_book.dart';
 
@@ -427,6 +429,9 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   late final _title = TextEditingController(text: _book.book);
   late final _body = TextEditingController(text: widget.draft ?? _old.text);
   late int? _power = widget.editing?.power ?? widget.power;
+  late final _photos = PhotoDraft(
+    keys: ref.read(photosProvider(widget.childId))[widget.editing?.id] ?? const [],
+  );
   bool _busy = false;
 
   // 고칠 때는 제목·글에 함께 남긴 기분, 질문, 별점, 도전을 다시 나눠 채운다.
@@ -461,6 +466,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     _titleAtStart = _titleNow;
     _title.addListener(_changed);
     _body.addListener(_changed);
+    _photos.addListener(_changed);
   }
 
   void _changed() => setState(() {});
@@ -469,6 +475,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
   void dispose() {
     _title.dispose();
     _body.dispose();
+    _photos.dispose();
     super.dispose();
   }
 
@@ -488,17 +495,18 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     return !text.contains(RegExp('[A-Za-z가-힣0-9]'));
   }
 
-  bool get _dirty => _body.text.trim() != _old.text || _titleNow != _titleAtStart;
+  bool get _dirty => _body.text.trim() != _old.text || _titleNow != _titleAtStart || _photos.dirty;
 
   Future<void> _save() async {
     setState(() => _busy = true);
     final service = ref.read(heartServiceProvider);
-    // 저장하면 목록이 바뀌므로 스티커는 저장 전에 세어 둔다.
     final stories = ref.read(storiesProvider(widget.childId));
     final dates = [for (final s in stories) s.date];
-    final ok = await heartTry(
-      context,
-      () => widget.kind.isNote
+    // 지금까지 차례대로 모은 스티커를 적어 둔다. 이 이야기부터는 세트를 고른다.
+    await service.startStickers(widget.childId, stickerCount(dates), by: editorName(ref));
+    if (!mounted) return;
+    final ok = await heartTry(context, () async {
+      final id = await (widget.kind.isNote
           ? service.saveNote(
               widget.childId,
               id: widget.editing?.id,
@@ -513,8 +521,9 @@ class _StoryPageState extends ConsumerState<StoryPage> {
               type: widget.kind.name,
               title: _titleNow,
               body: _bodyNow,
-            ),
-    );
+            ));
+      if (mounted) await _photos.save(ref, widget.childId, id);
+    });
     if (!mounted) return;
     if (!ok) return setState(() => _busy = false);
     final count = stickerCount([...dates, DateTime.now()]);
@@ -535,7 +544,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     final nav = Navigator.of(context);
     // pop()은 '나갈까요?'를 묻지 않는다(뒤로 가기에만 묻는다).
     nav.pop();
-    if (fresh) await showNewSticker(nav.context, count);
+    if (fresh) await showStickerPick(nav.context, widget.childId);
   }
 
   @override
@@ -543,7 +552,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
     title: widget.kind.label,
     action: widget.editing == null ? '남기기' : '고치기',
     dirty: _dirty,
-    onAction: _busy || _bodyNow.isEmpty || _onlyButtons ? null : _save,
+    onAction: _busy || _photos.busy || _bodyNow.isEmpty || _onlyButtons ? null : _save,
     children: [
       if (_question ?? _challenge case final prompt?)
         LifeCard(
@@ -601,6 +610,7 @@ class _StoryPageState extends ConsumerState<StoryPage> {
         maxLines: 12,
         maxLength: 1000,
         textCapitalization: TextCapitalization.sentences,
+        contentInsertionConfiguration: pastePhotos(context, ref, _photos),
         style: lifeText(AppText.titleLg, height: 1.6),
         decoration: InputDecoration(
           hintText: _challenge != null
@@ -609,8 +619,10 @@ class _StoryPageState extends ConsumerState<StoryPage> {
               ? '한 줄만 써도 좋아'
               : widget.kind.hint,
           counterText: '',
+          suffixIcon: PhotoAddButton(_photos),
         ),
       ),
+      if (_photos.keys.isNotEmpty || _photos.busy) PhotoEditRow(_photos, adder: false),
       if (_onlyButtons)
         Text(
           '버튼으로 넣은 말 뒤에 내 이야기를 이어 써 봐!',

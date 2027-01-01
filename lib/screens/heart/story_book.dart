@@ -6,6 +6,7 @@ import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import '../../widgets/photos.dart';
 import 'heart_widgets.dart';
 import 'praise_screen.dart';
 import 'story_screen.dart';
@@ -560,6 +561,7 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
       '지우기',
     );
     if (!yes || !mounted) return;
+    await dropPhotos(ref, widget.childId, s.id);
     await ref.read(heartServiceProvider).deleteStory(s.id);
     if (!mounted) return;
     heartToast(context, isChild ? '이야기를 지웠어' : '이야기를 지웠어요');
@@ -623,6 +625,7 @@ class _StoryReadPageState extends ConsumerState<StoryReadPage> {
                 const SizedBox(height: AppGap.sm),
               ],
               SelectableText(text, style: lifeText(AppText.heading, height: 1.8)),
+              PhotoRow(childId: widget.childId, targetId: s.id),
               if (challenge != null) ...[
                 const SizedBox(height: AppGap.md),
                 Text('해 본 일: $challenge', style: lifeText(AppText.body, color: LifeColors.sub)),

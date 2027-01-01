@@ -138,6 +138,7 @@ class WishOrders extends Table {
   /// 'requested' | 'done'(들어줌) | 'cancelled'(아이가 취소) | 'rejected'(부모가 거절)
   /// 게임에서 나온 것(wishId가 spin_으로 시작): 'requested'(쿠폰함에 있음) → 'asked'(아이가 쓰고 싶다고 부탁)
   /// → 'done'. 할인권은 'coupon' → 'used'.
+  /// 두 장을 합치면 쓴 두 장은 'merged'(새 쿠폰 id = cm_{uuid}).
   TextColumn get status => text().withDefault(const Constant('requested'))();
   DateTimeColumn get requestedAt => dateTime().withDefault(currentDateAndTime)();
   TextColumn get decidedBy => text().nullable()();
@@ -177,6 +178,8 @@ class HeartNotes extends Table {
   /// | 'keyask'(아이 폰의 자물쇠. id = ak_{아이}) | 'keymail'(그 자물쇠로 잠근 AI 인증키. id = ax_{아이}). KeyBox
   /// | 'weekback'(가족회의 부모 한마디. id = hwf_{아이}_{월요일}_{누가})
   /// | 'weekgift'(가족회의 주말 선물 목록 JSON. id = hwg_{아이}_{월요일})
+  /// | 'sticker'(세트를 골라 연 스티커. id = hz_{아이}_{스티커}) | 'stickerbase'(그 전까지 모은 수. id = hzb_{아이})
+  /// | 'photo'(붙인 사진 이름들. id = hj_{대상}. 그림은 PhotoStore)
   TextColumn get kind => text()();
   IntColumn get power => integer().nullable()();
   TextColumn get message => text()();

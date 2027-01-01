@@ -7,66 +7,14 @@ import '../../data/app_database.dart';
 import '../../data/stickers.dart';
 import '../../practice.dart';
 import '../../providers/heart_provider.dart';
+import '../../providers/settings_provider.dart';
 import '../../services/gallery.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/formatters.dart';
 import '../../widgets/life_art.dart';
 import '../../widgets/tier_widgets.dart';
 import 'heart_widgets.dart';
-
-/// 금테 스티커의 바탕(두 번째 바퀴)
-const _gold = Color(0xFFFFE9A8);
-
-/// 이야기를 남긴 순간: 새 스티커 [count]번째를 크게 보여 준다.
-Future<void> showNewSticker(BuildContext context, int count) {
-  final (page, index, gold) = stickerAt(count - 1);
-  final sticker = page.stickers[index];
-  final done = index == page.stickers.length - 1;
-  HapticFeedback.mediumImpact();
-  return showCheer(
-    context,
-    picture: Container(
-      padding: const EdgeInsets.all(AppGap.md),
-      decoration: BoxDecoration(
-        color: gold ? _gold : LifeColors.heartBgTop,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      child: StickerArt(sticker.id, size: 112),
-    ),
-    small: done
-        ? '${page.title} 다 모았어!'
-        : gold
-        ? '금빛 스티커가 왔어!'
-        : '새 스티커가 왔어!',
-    big: sticker.name,
-    extra: Column(
-      children: [
-        if (stickerFacts[sticker.id] case final fact?) ...[
-          Text(
-            fact,
-            textAlign: TextAlign.center,
-            style: lifeText(AppText.body, height: 1.5),
-          ),
-          const SizedBox(height: AppGap.sm),
-        ],
-        Wrap(
-          alignment: WrapAlignment.center,
-          spacing: AppGap.xs,
-          runSpacing: AppGap.xs,
-          children: [
-            for (final (i, s) in page.stickers.indexed)
-              StickerArt(s.id, size: PixelSize.lg, locked: i > index && !gold),
-          ],
-        ),
-        const SizedBox(height: AppGap.sm),
-        Text(
-          '${page.title} ${index + 1} / ${page.stickers.length}',
-          style: lifeText(AppText.body, weight: FontWeight.w800, color: LifeColors.lav),
-        ),
-      ],
-    ),
-  );
-}
+import 'sticker_pick.dart';
 
 /// 용돈 모드의 저축 등급 그림. [locked]면 그림자만 보인다.
 class TierArt extends StatelessWidget {
@@ -129,8 +77,15 @@ class StickerCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final count = ref.watch(stickerCountProvider(childId));
-    final from = count > 4 ? count - 4 : 0;
+    final book = ref.watch(stickerBookProvider(childId));
+    final count = book.count;
+    // 최근에 모은 네 장과 다음에 올 자리
+    final show = [
+      for (final id in book.latest(4)) StickerArt(id, size: 40),
+      if (count < stickerMax)
+        const Icon(Icons.question_mark_rounded, size: 32, color: Color(0xFFCFD1DE)),
+    ];
+    final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
     final tiers = ref.watch(tierStickersProvider(childId));
     final int fresh = tiers == null ? 0 : tiers.have - ref.watch(cheeredTiersProvider(childId));
     return LifeCard(
@@ -153,20 +108,23 @@ class StickerCard extends ConsumerWidget {
           const SizedBox(height: AppGap.sm),
           Row(
             children: [
-              for (var i = from; i < from + 5; i++)
-                Expanded(
-                  child: i <= count && i < stickerMax
-                      ? Center(child: StickerArt(stickerIdAt(i), size: 40, locked: i == count))
-                      : const SizedBox.shrink(),
-                ),
+              for (var i = 0; i < 5; i++)
+                Expanded(child: i < show.length ? Center(child: show[i]) : const SizedBox.shrink()),
             ],
           ),
           const SizedBox(height: AppGap.sm),
-          Text(
-            count >= stickerMax ? '도감을 모두 채웠어. 정말 대단해!' : '이야기를 남기면 다음 스티커가 열려',
-            textAlign: TextAlign.center,
-            style: lifeText(AppText.label, color: LifeColors.sub),
-          ),
+          if (book.waiting > 0 && isChild)
+            PillButton(
+              '스티커 받기 (${book.waiting}장)',
+              small: true,
+              onPressed: () => showStickerPick(context, childId),
+            )
+          else
+            Text(
+              count >= stickerMax ? '도감을 모두 채웠어. 정말 대단해!' : '이야기를 남기면 세트를 골라 스티커를 받아',
+              textAlign: TextAlign.center,
+              style: lifeText(AppText.label, color: LifeColors.sub),
+            ),
           if (tiers != null && tiers.have > 0) ...[
             const Divider(height: 20, color: LifeColors.line),
             Row(
@@ -230,7 +188,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
   Widget build(BuildContext context) {
     final childId = widget.childId;
     final tiers = ref.watch(tierStickersProvider(childId));
-    final count = ref.watch(stickerCountProvider(childId));
+    final book = ref.watch(stickerBookProvider(childId));
     final left = ref.watch(stickersLeftTodayProvider(childId));
     return Theme(
       data: heartTheme,
@@ -254,9 +212,9 @@ class _StickerPageState extends ConsumerState<StickerPage> {
                   '모은 스티커를 누르면 크게 보고 사진으로 저장할 수 있어.',
                   style: lifeText(AppText.body, color: LifeColors.sub),
                 ),
-                for (final (p, page) in stickerPages.indexed) _page(page, count, p * 12),
+                for (final page in stickerPages) _page(page, book),
                 Text(
-                  count < stickerCountOnce ? '도감을 다 채우면 금빛 스티커가 시작돼.' : '이제 금빛 스티커를 모으는 중이야.',
+                  !book.gold ? '도감을 다 채우면 금빛 스티커가 시작돼.' : '이제 금빛 스티커를 모으는 중이야.',
                   textAlign: TextAlign.center,
                   style: lifeText(AppText.body, color: LifeColors.sub),
                 ),
@@ -269,9 +227,9 @@ class _StickerPageState extends ConsumerState<StickerPage> {
     );
   }
 
-  Widget _page(StickerSet page, int count, int first) {
+  Widget _page(StickerSet page, StickerBook book) {
     final n = page.stickers.length;
-    final have = (count - first).clamp(0, n);
+    final have = page.stickers.where((s) => book.has(s.id)).length;
     return LifeCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -292,10 +250,14 @@ class _StickerPageState extends ConsumerState<StickerPage> {
                   if (i > r) const SizedBox(width: AppGap.sm),
                   Expanded(
                     child: _cell(
-                      StickerArt(page.stickers[i].id, size: 48, locked: i >= have),
+                      StickerArt(
+                        page.stickers[i].id,
+                        size: 48,
+                        locked: !book.has(page.stickers[i].id),
+                      ),
                       page.stickers[i].name,
-                      open: i < have,
-                      gold: first + i < count - stickerCountOnce,
+                      open: book.has(page.stickers[i].id),
+                      gold: book.has(page.stickers[i].id, gold: true),
                       big: StickerArt(page.stickers[i].id, size: 200),
                       fact: stickerFacts[page.stickers[i].id],
                     ),
@@ -380,7 +342,7 @@ class _StickerPageState extends ConsumerState<StickerPage> {
         padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
         decoration: BoxDecoration(
           color: gold
-              ? _gold
+              ? stickerGold
               : open
               ? LifeColors.heartBgTop
               : LifeColors.fog,
@@ -414,11 +376,10 @@ Future<void> showStickerBig(
   String name, {
   bool gold = false,
   String? fact,
-}) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => Theme(data: heartTheme, child: _StickerBig(art, name, gold, fact)),
-    );
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => Theme(data: heartTheme, child: _StickerBig(art, name, gold, fact)),
+);
 
 /// 가로 1024픽셀 PNG로 찍는다. 테스트에서는 진짜로 그릴 수 없어 바꿔 끼운다.
 @visibleForTesting
@@ -485,7 +446,7 @@ class _StickerBigState extends ConsumerState<_StickerBig> {
               child: Container(
                 padding: const EdgeInsets.all(AppGap.lg),
                 decoration: BoxDecoration(
-                  color: widget.gold ? _gold : LifeColors.heartBgTop,
+                  color: widget.gold ? stickerGold : LifeColors.heartBgTop,
                   borderRadius: BorderRadius.circular(AppRadius.xl),
                 ),
                 child: widget.art,
@@ -500,11 +461,7 @@ class _StickerBigState extends ConsumerState<_StickerBig> {
           ),
           if (widget.fact case final fact?) ...[
             const SizedBox(height: AppGap.xs),
-            Text(
-              fact,
-              textAlign: TextAlign.center,
-              style: lifeText(AppText.bodyLg, height: 1.5),
-            ),
+            Text(fact, textAlign: TextAlign.center, style: lifeText(AppText.bodyLg, height: 1.5)),
           ],
           if (_say != null) ...[
             const SizedBox(height: AppGap.xs),
