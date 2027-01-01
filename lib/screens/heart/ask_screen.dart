@@ -6,6 +6,7 @@ import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import '../../widgets/photos.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
 import 'story_talk.dart';
@@ -40,10 +41,7 @@ class WishAskEntry extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '원하는 소원 물어보기',
-                  style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
-                ),
+                Text('원하는 소원 물어보기', style: lifeText(AppText.bodyLg, weight: FontWeight.w800)),
                 Text(
                   fresh > 0
                       ? '답이 왔어! 눌러서 봐'
@@ -86,9 +84,9 @@ class _WishAskPageState extends ConsumerState<WishAskPage> {
     _text.addListener(() => setState(() {}));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      ref
-          .read(openedCardsProvider.notifier)
-          .openAll([for (final a in ref.read(newAnswersProvider(widget.childId))) a.mark]);
+      ref.read(openedCardsProvider.notifier).openAll([
+        for (final a in ref.read(newAnswersProvider(widget.childId))) a.mark,
+      ]);
     });
   }
 
@@ -129,10 +127,7 @@ class _WishAskPageState extends ConsumerState<WishAskPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  '어떤 소원이 있으면 좋겠어?',
-                  style: lifeText(AppText.titleLg, weight: FontWeight.w900),
-                ),
+                Text('어떤 소원이 있으면 좋겠어?', style: lifeText(AppText.titleLg, weight: FontWeight.w900)),
                 const SizedBox(height: AppGap.sm),
                 TextField(
                   key: const Key('askText'),
@@ -224,9 +219,7 @@ class WishAskCard extends ConsumerWidget {
       context,
     ).push<bool>(MaterialPageRoute(builder: (_) => WishPage(title: ask.text)));
     if (added != true || !context.mounted) return;
-    await ref
-        .read(heartServiceProvider)
-        .answerAsk(ask.id, AskStatus.yes, by: editorName(ref));
+    await ref.read(heartServiceProvider).answerAsk(ask.id, AskStatus.yes, by: editorName(ref));
     if (context.mounted) heartToast(context, '가게에 넣었어요. 아이에게도 알려 줘요.');
   }
 
@@ -268,9 +261,7 @@ class WishAskCard extends ConsumerWidget {
               ),
             ),
             const SizedBox(width: AppGap.sm),
-            Expanded(
-              child: PillButton('가게에 넣기', small: true, onPressed: () => _add(context, ref)),
-            ),
+            Expanded(child: PillButton('가게에 넣기', small: true, onPressed: () => _add(context, ref))),
           ],
         ),
       ],
@@ -365,6 +356,7 @@ class IdeaPage extends ConsumerStatefulWidget {
 
 class _IdeaPageState extends ConsumerState<IdeaPage> {
   final _text = TextEditingController();
+  final _photos = PhotoDraft();
   String _area = _areas.first;
   bool _busy = false;
 
@@ -372,26 +364,29 @@ class _IdeaPageState extends ConsumerState<IdeaPage> {
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
+    _photos.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _text.dispose();
+    _photos.dispose();
     super.dispose();
   }
 
   Future<void> _send(bool isChild) async {
     setState(() => _busy = true);
-    final ok = await heartTry(
-      context,
-      () => ref
+    final ok = await heartTry(context, () async {
+      final id = await ref
           .read(heartServiceProvider)
-          .saveAsk(widget.childId, AskKind.idea, _text.text, area: _area, by: editorName(ref)),
-    );
+          .saveAsk(widget.childId, AskKind.idea, _text.text, area: _area, by: editorName(ref));
+      if (mounted) await _photos.save(ref, widget.childId, id);
+    });
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
     _text.clear();
+    _photos.clear();
     FocusScope.of(context).unfocus();
     heartToast(context, isChild ? '적어 뒀어. 고마워!' : '적어 뒀어요. 가족 폰에서 같이 보여요.');
   }
@@ -444,6 +439,7 @@ class _IdeaPageState extends ConsumerState<IdeaPage> {
                   minLines: 3,
                   maxLines: 6,
                   maxLength: 300,
+                  contentInsertionConfiguration: pastePhotos(context, ref, _photos),
                   style: lifeText(AppText.title, height: 1.5),
                   decoration: InputDecoration(
                     hintText: _area == '다른 앱'
@@ -453,9 +449,13 @@ class _IdeaPageState extends ConsumerState<IdeaPage> {
                   ),
                 ),
                 const SizedBox(height: AppGap.sm),
+                PhotoEditRow(_photos),
+                const SizedBox(height: AppGap.sm),
                 PillButton(
                   '보내기',
-                  onPressed: _busy || _text.text.trim().isEmpty ? null : () => _send(isChild),
+                  onPressed: _busy || _photos.busy || _text.text.trim().isEmpty
+                      ? null
+                      : () => _send(isChild),
                 ),
               ],
             ),
@@ -470,7 +470,9 @@ class _IdeaPageState extends ConsumerState<IdeaPage> {
                       small: true,
                       dark: false,
                       onPressed: () {
-                        Clipboard.setData(ClipboardData(text: ideasText([for (final i in open) i.ask])));
+                        Clipboard.setData(
+                          ClipboardData(text: ideasText([for (final i in open) i.ask])),
+                        );
                         heartToast(context, '복사했어요. 원하는 곳에 붙여 넣으세요.');
                       },
                     ),
@@ -548,6 +550,7 @@ class _IdeaRow extends ConsumerWidget {
             overflow: TextOverflow.ellipsis,
             style: lifeText(AppText.title, height: 1.5),
           ),
+          PhotoRow(childId: idea.childId, targetId: a.id),
           const SizedBox(height: AppGap.xs),
           Row(
             children: [
@@ -589,13 +592,9 @@ class _IdeaTalkPageState extends ConsumerState<IdeaTalkPage> {
   }
 
   Future<void> _delete(Ask a, bool isChild) async {
-    final yes = await heartConfirm(
-      context,
-      isChild ? '이 글을 지울까?' : '이 요청을 지울까요?',
-      a.text,
-      '지우기',
-    );
+    final yes = await heartConfirm(context, isChild ? '이 글을 지울까?' : '이 요청을 지울까요?', a.text, '지우기');
     if (!yes || !mounted) return;
+    await dropPhotos(ref, widget.childId, a.id);
     await ref.read(heartServiceProvider).deleteNote(a.id);
     if (mounted) Navigator.pop(context);
   }
@@ -642,6 +641,7 @@ class _IdeaTalkPageState extends ConsumerState<IdeaTalkPage> {
                       ),
                       const SizedBox(height: AppGap.xs),
                       Text(a.text, style: lifeText(AppText.titleLg, height: 1.5)),
+                      PhotoRow(childId: widget.childId, targetId: a.id),
                       const SizedBox(height: AppGap.md),
                       if (isChild)
                         Align(alignment: Alignment.centerLeft, child: _IdeaStatus(a))
@@ -706,6 +706,5 @@ class _IdeaTalkPageState extends ConsumerState<IdeaTalkPage> {
 }
 
 /// 붙여 넣기 좋은 글. 이름 대신 역할만 적는다.
-String ideasText(List<Ask> ideas) => [
-  for (final a in ideas) '- [${a.area}] ${a.text} (${a.author}, ${_day(a.date)})',
-].join('\n');
+String ideasText(List<Ask> ideas) =>
+    [for (final a in ideas) '- [${a.area}] ${a.text} (${a.author}, ${_day(a.date)})'].join('\n');

@@ -12,6 +12,7 @@ import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/heart_calc.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/photos.dart';
 import '../avatar_crop_screen.dart';
 import 'heart_widgets.dart';
 
@@ -216,6 +217,7 @@ class StoryTalk extends ConsumerWidget {
       to == null ? c.text : '@${_nameOf(ref, childId, to)} ${c.text}',
       c.date,
       small: c.replyTo != null,
+      photos: PhotoRow(childId: childId, targetId: c.id),
       like: _Like(childId: childId, target: c.id),
       actions: [
         if (liked.isNotEmpty)
@@ -232,7 +234,9 @@ class StoryTalk extends ConsumerWidget {
               c.text,
               '지우기',
             );
-            if (yes) await ref.read(heartServiceProvider).deleteNote(c.id);
+            if (!yes || !context.mounted) return;
+            await dropPhotos(ref, childId, c.id);
+            await ref.read(heartServiceProvider).deleteNote(c.id);
           }),
       ],
     );
@@ -256,6 +260,7 @@ class StoryTalk extends ConsumerWidget {
     String text,
     DateTime date, {
     bool small = false,
+    Widget? photos,
     Widget? like,
     List<Widget> actions = const [],
   }) {
@@ -293,6 +298,7 @@ class StoryTalk extends ConsumerWidget {
                   ),
                 ),
                 Text(text, style: lifeText(AppText.title, height: 1.45)),
+                ?photos,
                 if (actions.isNotEmpty) Wrap(spacing: AppGap.lg, children: actions),
               ],
             ),
@@ -332,40 +338,48 @@ class CommentBar extends ConsumerStatefulWidget {
 
 class _CommentBarState extends ConsumerState<CommentBar> {
   final _text = TextEditingController();
+  final _photos = PhotoDraft(max: 1);
   bool _busy = false;
+
+  /// 사진만 보내도 된다.
+  String get _say =>
+      _text.text.trim().isEmpty && _photos.keys.isNotEmpty ? '사진' : _text.text.trim();
 
   @override
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
+    _photos.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _text.dispose();
+    _photos.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    if (_busy || _text.text.trim().isEmpty) return;
+    if (_busy || _photos.busy || _say.isEmpty) return;
     setState(() => _busy = true);
-    final ok = await heartTry(
-      context,
-      () => ref
+    final ok = await heartTry(context, () async {
+      final id = await ref
           .read(heartServiceProvider)
           .addComment(
             widget.childId,
             widget.storyId,
-            _text.text,
+            _say,
             replyTo: widget.replyTo?.id,
             by: editorName(ref),
             isParent: widget.markSeen && !ref.read(settingsProvider).isChild,
-          ),
-    );
+          );
+      if (mounted) await _photos.save(ref, widget.childId, id);
+    });
     if (!mounted) return;
     setState(() => _busy = false);
     if (!ok) return;
     _text.clear();
+    _photos.clear();
     widget.focus.unfocus();
     widget.onDone();
   }
@@ -398,15 +412,29 @@ class _CommentBarState extends ConsumerState<CommentBar> {
                 ),
               ],
             ),
+          if (_photos.keys.isNotEmpty || _photos.busy)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppGap.snug),
+              child: PhotoEditRow(_photos),
+            ),
           Row(
             children: [
               TalkFace(childId: widget.childId, who: editorName(ref), size: 32),
-              const SizedBox(width: AppGap.sm),
+              IconButton(
+                tooltip: '사진 넣기',
+                visualDensity: VisualDensity.compact,
+                color: LifeColors.lav,
+                onPressed: _photos.full || _photos.busy
+                    ? null
+                    : () => pickPhoto(context, ref, _photos),
+                icon: const Icon(Icons.add_photo_alternate_outlined),
+              ),
               Expanded(
                 child: TextField(
                   key: const Key('comment'),
                   controller: _text,
                   focusNode: widget.focus,
+                  contentInsertionConfiguration: pastePhotos(context, ref, _photos),
                   minLines: 1,
                   maxLines: 4,
                   maxLength: 300,
@@ -421,7 +449,7 @@ class _CommentBarState extends ConsumerState<CommentBar> {
               IconButton(
                 tooltip: '댓글 보내기',
                 color: LifeColors.lav,
-                onPressed: _busy || _text.text.trim().isEmpty ? null : _send,
+                onPressed: _busy || _photos.busy || _say.isEmpty ? null : _send,
                 icon: const Icon(Icons.send_rounded),
               ),
             ],

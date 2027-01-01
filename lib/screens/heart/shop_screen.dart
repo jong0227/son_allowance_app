@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/coupon_levels.dart';
 import '../../data/wish_ideas.dart';
 import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -316,14 +317,29 @@ class OrderText extends StatelessWidget {
   const OrderText(this.order, {super.key});
   final WishOrder order;
 
+  static String _whole(String s) => s.replaceAll(RegExp(r'(?<=\S)(?=\S)'), '\u2060');
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(order.titleAtOrder, style: lifeText(AppText.title, weight: FontWeight.w800)),
+      if (order.detail case final detail?) ...[
+        // '1회권'처럼 숫자가 든 말도 가운데서 끊지 않는다.
+        Text(
+          _whole(order.titleAtOrder),
+          semanticsLabel: order.titleAtOrder,
+          style: lifeText(AppText.title, weight: FontWeight.w800),
+        ),
+        Text(_whole(detail), semanticsLabel: detail, style: lifeText(AppText.body)),
+      ] else
+        Text(order.titleAtOrder, style: lifeText(AppText.title, weight: FontWeight.w800)),
       Text(
         '${order.requestedAt.month}월 ${order.requestedAt.day}일 '
-        '${order.wishId == HeartService.spinGift ? '게임에서 나옴' : '신청 · 하트 ${order.priceAtOrder}개'}',
+        '${order.id.startsWith('cm_')
+            ? '합쳐서 만듦'
+            : order.wishId == HeartService.spinGift
+            ? '게임에서 나옴'
+            : '신청 · 하트 ${order.priceAtOrder}개'}',
         style: lifeText(AppText.label, color: LifeColors.sub),
       ),
     ],

@@ -1,7 +1,8 @@
-/// 스티커 도감. 이야기를 남길 때마다 순서대로 하나씩 열린다.
+/// 스티커 도감. 이야기를 남길 때마다 하나씩 받는다. 어느 세트에서 받을지는 아이가 고르고,
+/// 그 안에서 아직 없는 것 가운데 하나가 무작위로 나온다(같은 것이 또 나오지 않는다).
 ///
-/// - 뽑기가 아니다. 순서가 정해져 있어 같은 것이 또 나오지 않는다.
-/// - 저장하지 않는다. 남긴 이야기에서 센다 → 두 폰에서 늘 같고, 예전 이야기도 쳐 준다.
+/// - 받을 수 있는 수는 남긴 이야기에서 센다. 고르기 전의 스티커는 차례대로 열린 것으로 본다([StickerBook.base]).
+/// - 고른 뒤의 스티커는 한 장에 한 줄씩 저장한다(HeartNotes kind 'sticker').
 /// - 하루 [stickersPerDay]개까지. 스티커만 받으려고 아무 글이나 여러 번 쓰지 않게.
 /// - 하루 빠져도 잃는 것이 없다('연속 ○일'을 세지 않는다. 이어 쓴 날은 영어 일기에서만 보여 준다).
 library;
@@ -200,15 +201,66 @@ const stickerFacts = {
   'st_stars': '나바호 사람들이 만든 밤하늘 별이야.',
 };
 
-/// 0부터 센 [i]번째 스티커의 판, 판 안의 자리, 금빛인지
-(StickerSet, int, bool) stickerAt(int i) {
-  final once = i % stickerCountOnce;
-  return (stickerPages[once ~/ 12], once % 12, i >= stickerCountOnce);
+/// 새로 연 스티커
+typedef StickerPick = ({Sticker sticker, bool gold});
+
+/// 모은 스티커. [earned]는 이야기에서 센 수, [picks]는 세트를 골라 연 것(오래된 것부터, 금빛은 뒤에 '*').
+class StickerBook {
+  StickerBook({required int earned, int? base, List<String> picks = const []})
+    : base = (base ?? earned).clamp(0, stickerMax),
+      waiting = base == null
+          ? 0
+          : (earned - base - picks.length).clamp(0, stickerMax - base - picks.length) {
+    for (var i = 0; i < this.base; i++) {
+      _have.add('${stickerIdAt(i)}${i >= stickerCountOnce ? '*' : ''}');
+    }
+    _have.addAll(picks);
+  }
+
+  /// 차례대로 모은 수
+  final int base;
+
+  /// 받았지만 아직 세트를 안 고른 수
+  final int waiting;
+
+  /// 모은 차례대로. 금빛은 뒤에 '*'
+  final _have = <String>{};
+
+  int get count => _have.length;
+  bool has(String id, {bool gold = false}) => _have.contains(gold ? '$id*' : id);
+
+  /// 도감을 다 채워 금빛을 모으는 중인지
+  late final bool gold = stickerPages.every((p) => p.stickers.every((s) => has(s.id)));
+
+  /// 이 세트에서 아직 없는 스티커(금빛을 모을 때는 금빛이 없는 것)
+  List<Sticker> left(StickerSet set) => [
+    for (final s in set.stickers)
+      if (!has(s.id, gold: gold)) s,
+  ];
+
+  int haveOf(StickerSet set) => set.stickers.length - left(set).length;
+
+  /// 최근에 모은 스티커 [n]장의 id
+  List<String> latest(int n) => [
+    for (final id in _have.skip(count > n ? count - n : 0)) id.replaceAll('*', ''),
+  ];
+
+  /// 마지막으로 스티커를 받은, 아직 안 끝난 세트
+  StickerSet? get current {
+    if (_have.isEmpty) return null;
+    final id = latest(1).single;
+    final set = stickerPages.firstWhere(
+      (p) => p.stickers.any((s) => s.id == id),
+      orElse: () => stickerPages.first,
+    );
+    return left(set).isEmpty ? null : set;
+  }
 }
 
+/// 세트를 고르기 전, 차례대로 [i]번째(0부터)에 열리던 스티커
 String stickerIdAt(int i) {
-  final (page, index, _) = stickerAt(i);
-  return page.stickers[index].id;
+  final once = i % stickerCountOnce;
+  return stickerPages[once ~/ 12].stickers[once % 12].id;
 }
 
 /// 이야기를 남긴 때를 모두 받아 스티커가 몇 개인지 센다.

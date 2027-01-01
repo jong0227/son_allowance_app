@@ -12,6 +12,7 @@ import '../data/changelog.dart';
 import '../practice.dart';
 import '../providers/classic_provider.dart';
 import '../providers/database_provider.dart';
+import '../providers/photo_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sync_provider.dart';
 import '../services/backup_service.dart';
@@ -133,7 +134,9 @@ class _MainShellState extends ConsumerState<MainShell> {
       final code = ref.read(settingsProvider).familyCode;
       if (code != null) {
         try {
-          await ref.read(familySyncServiceProvider).resume(code, owner);
+          final sync = ref.read(familySyncServiceProvider);
+          sync.onHeartReady = () => ref.read(photoStoreProvider).sendWaiting().ignore();
+          await sync.resume(code, owner);
         } catch (_) {
           // 실패해도 앱 사용에는 지장 없음. 재시도는 동기화 서비스가 한다.
         }

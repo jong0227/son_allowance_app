@@ -3,6 +3,8 @@ import 'dart:math' show Random, min;
 import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 import '../data/app_database.dart';
+import '../data/coupon_levels.dart';
+import '../data/stickers.dart';
 import '../data/dday.dart';
 import '../data/friends.dart';
 import '../data/wish_ideas.dart';
@@ -755,6 +757,50 @@ class HeartService {
         await _putNote(id, childId, 'like', targetId, old?.date ?? at, by, at);
       });
 
+  // ---------------- 스티커 ----------------
+
+  static String stickerBaseId(String childId) => 'hzb_$childId';
+  static String stickerId(String childId, String id, {bool gold = false}) =>
+      'hz_${childId}_$id${gold ? '_gold' : ''}';
+
+  /// 세트를 고를 수 있기 전에 차례대로 모은 [count]장. 처음 한 번만 적는다.
+  /// 시각을 2020년의 [count]초로 적어, 새로 깐 폰이 적은 작은 수가 원래 수를 덮어쓰지 못한다.
+  Future<void> startStickers(String childId, int count, {required String by}) async {
+    final id = stickerBaseId(childId);
+    final old =
+        await (db.select(db.heartNotes)..where((n) => n.id.equals(id))).getSingleOrNull();
+    if (old != null) return;
+    await _putNote(id, childId, 'stickerbase', '$count', DateTime(2026), by,
+        DateTime(2020).add(Duration(seconds: count)));
+  }
+
+  /// 고른 세트의 아직 없는 스티커 가운데 하나를 무작위로 연다. 먼저 저장하고 화면은 그 결과에서 멈춘다.
+  Future<StickerPick> openSticker(String childId, StickerSet set, StickerBook book,
+      {required String by, Random? random, DateTime? now}) async {
+    final rest = book.left(set);
+    if (book.waiting == 0 || rest.isEmpty) throw HeartRefused('지금은 받을 스티커가 없어요.');
+    final s = rest[(random ?? Random()).nextInt(rest.length)];
+    final at = now ?? DateTime.now();
+    await _putNote(stickerId(childId, s.id, gold: book.gold), childId, 'sticker',
+        '${s.id}${book.gold ? '*' : ''}', at, by, at);
+    return (sticker: s, gold: book.gold);
+  }
+
+  // ---------------- 사진 ----------------
+
+  static String photosId(String targetId) => 'hj_$targetId';
+
+  /// 이야기·댓글·바라는 점([targetId])에 붙인 사진들의 이름. 그림은 PhotoStore에 있다.
+  Future<void> savePhotos(String childId, String targetId, List<String> keys,
+      {required String by, DateTime? now}) async {
+    final at = now ?? DateTime.now();
+    final id = photosId(targetId);
+    final old =
+        await (db.select(db.heartNotes)..where((n) => n.id.equals(id))).getSingleOrNull();
+    if (keys.isEmpty) return old == null ? null : deleteNote(id, now: at);
+    await _putNote(id, childId, 'photo', keys.join(','), old?.date ?? at, by, at);
+  }
+
   static String faceId(String childId, String who) => 'hv_${childId}_$who';
 
   /// 댓글 옆에 나올 엄마·아빠 얼굴([png64]는 작게 줄인 그림). 빈 글이면 사진을 뺀다.
@@ -1382,6 +1428,40 @@ class HeartService {
   /// 부탁을 물리거나 부모가 '다음에'를 누르면 쿠폰함으로 돌아간다. 선물은 없어지지 않는다.
   Future<void> keepGift(String orderId, {required String by, DateTime? now}) =>
       _moveGift(orderId, 'asked', 'requested', by, now);
+
+  /// 똑같은 쿠폰 두 장을 한 단계 위의 한 장으로 합친다. 쓴 두 장은 'merged'로 남는다.
+  /// 반환: 새 쿠폰 id
+  Future<String> mergeCouponPair(String childId, String idA, String idB,
+          {required String by, DateTime? now}) =>
+      db.transaction(() async {
+        final at = now ?? DateTime.now();
+        final two = (await (db.select(db.wishOrders)
+                  ..where((t) =>
+                      t.id.isIn([idA, idB]) & t.childId.equals(childId) & t.deletedAt.isNull()))
+                .get())
+            .where((o) => o.wishId == spinCoupon ? o.status == 'coupon' : o.status == 'requested')
+            .toList();
+        final pair = couponPairs(two).firstOrNull;
+        if (pair == null || !two.every((o) => const {spinGift, spinCoupon}.contains(o.wishId))) {
+          throw HeartRefused('지금은 합칠 수 없는 쿠폰이에요.');
+        }
+        for (final o in two) {
+          await _setCoupon(o.id, 'merged', by, at);
+        }
+        final id = 'cm_${const Uuid().v4()}';
+        await db.into(db.wishOrders).insert(WishOrdersCompanion.insert(
+              id: id,
+              childId: childId,
+              wishId: pair.discount > 0 ? spinCoupon : spinGift,
+              titleAtOrder: pair.title,
+              priceAtOrder: pair.discount,
+              status: Value(pair.discount > 0 ? 'coupon' : 'requested'),
+              requestedAt: Value(at),
+              editedBy: Value(by),
+              updatedAt: Value(at),
+            ));
+        return id;
+      });
 
   Future<void> _moveGift(String orderId, String from, String to, String by, DateTime? now) async {
     final at = now ?? DateTime.now();

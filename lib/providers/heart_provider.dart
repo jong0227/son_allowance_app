@@ -609,9 +609,31 @@ PowerTally tallyPowers(Map<DateTime, DayView> days, Iterable<HeartNote> notes) {
   return out;
 }
 
-/// 도감에 모은 스티커 수(이야기에서 센다)
+/// 도감에 모은 스티커들과 아직 안 고른 스티커 수
+final stickerBookProvider = Provider.family<StickerBook, String>((ref, childId) {
+  int? base;
+  final picks = <HeartNote>[];
+  for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[]) {
+    if (n.kind == 'stickerbase') base = int.tryParse(n.message);
+    if (n.kind == 'sticker') picks.add(n);
+  }
+  picks.sort((a, b) => a.date.compareTo(b.date));
+  return StickerBook(
+    earned: stickerCount(ref.watch(storiesProvider(childId)).map((s) => s.date)),
+    base: base,
+    picks: [for (final n in picks) n.message],
+  );
+});
+
 final stickerCountProvider = Provider.family<int, String>(
-    (ref, childId) => stickerCount(ref.watch(storiesProvider(childId)).map((s) => s.date)));
+    (ref, childId) => ref.watch(stickerBookProvider(childId)).count);
+
+/// 이야기·댓글·바라는 점의 id → 붙인 사진 이름들
+final photosProvider = Provider.family<Map<String, List<String>>, String>((ref, childId) => {
+      for (final n in ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[])
+        if (n.kind == 'photo' && n.message.isNotEmpty)
+          n.id.substring(HeartService.photosId('').length): n.message.split(','),
+    });
 
 final stickersLeftTodayProvider = Provider.family<int, String>((ref, childId) {
   final today = ref.watch(todayProvider);

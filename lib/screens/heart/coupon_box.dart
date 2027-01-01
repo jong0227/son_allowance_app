@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/coupon_levels.dart';
 import '../../providers/heart_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
+import 'coupon_merge.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
 
@@ -115,6 +117,7 @@ class _CouponBoxPageState extends ConsumerState<CouponBoxPage> {
                   : '아이가 부탁하면 칭찬하기 맨 위에도 나와요. 부탁이 없어도 여기서 바로 들어줄 수 있어요.',
               style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
             ),
+          if (isChild) CouponMergeCard(childId: widget.childId),
           for (final o in list)
             GiftCard(order: o, isChild: isChild, fresh: isChild && _fresh.contains(o.id)),
         ],
@@ -164,7 +167,9 @@ class GiftCard extends ConsumerWidget {
         ? await heartConfirm(
             context,
             '이 선물을 뺄까요?',
-            '이 선물은 사라지고, 나온 주 안이면 아이가 게임을 한 번 더 할 수 있어요. 왜 어려운지 직접 이야기해 주세요.',
+            order.level > 1
+                ? '아이가 합쳐서 만든 쿠폰이에요. 빼면 사라지고 되돌릴 수 없어요. 왜 어려운지 직접 이야기해 주세요.'
+                : '이 선물은 사라지고, 나온 주 안이면 아이가 게임을 한 번 더 할 수 있어요. 왜 어려운지 직접 이야기해 주세요.',
             '선물 빼기',
           )
         : await heartConfirm(
@@ -182,9 +187,9 @@ class GiftCard extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => LifeCard(
+  Widget build(BuildContext context, WidgetRef ref) => CouponFrame(
+    level: _game || _coupon ? order.level : 1,
     color: _asked ? LifeColors.warm : Colors.white,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
