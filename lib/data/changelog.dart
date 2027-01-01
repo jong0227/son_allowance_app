@@ -29,6 +29,17 @@ class ReleaseNote {
 /// 최신 버전이 맨 위.
 const List<ReleaseNote> kReleaseNotes = [
   ReleaseNote(
+    version: '2.11.0',
+    date: '2027년 1월 1일',
+    headline: '쿠폰을 합치고, 스티커 세트를 골라요',
+    changes: [
+      '똑같은 쿠폰 두 장을 합치면 더 센 쿠폰이 돼요. 5단계까지 합치면 반짝이는 히든 쿠폰이 나타나요!',
+      '스티커를 받을 때 어느 세트에서 받을지 고를 수 있어요. 무엇이 나올지는 두구두구, 나와 봐야 알아요.',
+      '이야기, 댓글, 앱에 바라는 점에 사진을 넣을 수 있어요.',
+      'Time에서 주말이 숨어 있을 때 주말 일정이 있으면 알려 줘요.',
+    ],
+  ),
+  ReleaseNote(
     version: '2.10.0',
     date: '2027년 1월 1일',
     headline: 'Time에서 시간표를 봐요',

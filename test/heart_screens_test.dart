@@ -865,7 +865,7 @@ void main() {
     await shot(tester, 'cm_hidden');
     await tester.tap(find.text('좋아!'));
     await settle(tester);
-    expect(find.bySemanticsLabel(RegExp('히든 아빠 코스터 5단계 1회권')), findsWidgets);
+    expect(find.bySemanticsLabel(RegExp('히든 아빠 코스터 집 전체 놀이공원 모드')), findsWidgets);
     await shot(tester, 'cm_after');
     final rows = await s.db.select(s.db.wishOrders).get();
     expect(rows.where((o) => o.status == 'merged').map((o) => o.id), ['a', 'b']);
@@ -876,8 +876,8 @@ void main() {
       '아빠',
       seed: (s) async {
         await full(s);
-        await gift(s, 'a', '히든 아빠 코스터 5단계 1회권');
-        await gift(s, 'b', '아빠 코스터 3단계 1회권');
+        await gift(s, 'a', '히든 아빠 코스터 집 전체 놀이공원 모드');
+        await gift(s, 'b', '모험 놀이 아빠 바닷속 보물 왕국 탐험권');
         await gift(s, 'c', '간식 하나 고르기');
         await gift(s, 'd', '간식 하나 고르기');
       },

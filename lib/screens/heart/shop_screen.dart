@@ -323,14 +323,15 @@ class OrderText extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (order.detail case final detail?) ...[
+      if (order.level > 1) ...[
         // '1회권'처럼 숫자가 든 말도 가운데서 끊지 않는다.
         Text(
           _whole(order.titleAtOrder),
           semanticsLabel: order.titleAtOrder,
           style: lifeText(AppText.title, weight: FontWeight.w800),
         ),
-        Text(_whole(detail), semanticsLabel: detail, style: lifeText(AppText.body)),
+        if (order.detail case final detail?)
+          Text(_whole(detail), semanticsLabel: detail, style: lifeText(AppText.body)),
       ] else
         Text(order.titleAtOrder, style: lifeText(AppText.title, weight: FontWeight.w800)),
       Text(

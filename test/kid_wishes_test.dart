@@ -98,7 +98,7 @@ void main() {
     final left = await box();
     expect(couponPairs(left), isEmpty);
     expect(left.map((o) => (o.titleAtOrder, o.level)).toSet(), {
-      ('히든 아빠 코스터 5단계 1회권', 5),
+      ('히든 아빠 코스터 집 전체 놀이공원 모드', 5),
       ('히든 하트 48개 할인권', 5),
     });
     expect(left.singleWhere((o) => o.isDiscount).priceAtOrder, 48);

@@ -210,7 +210,8 @@ class CouponMergeCard extends ConsumerWidget {
                         style: lifeText(AppText.body, color: LifeColors.sub),
                       ),
                       Text(
-                        '→ ${p.title}',
+                        keepWords('→ ${p.title}'),
+                        semanticsLabel: p.title,
                         style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
                       ),
                     ],
@@ -367,7 +368,8 @@ class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMi
                 PillButton('좋아!', onPressed: () => Navigator.pop(context))
               else ...[
                 Text(
-                  '→ ${p.title}',
+                  keepWords('→ ${p.title}'),
+                  semanticsLabel: p.title,
                   textAlign: TextAlign.center,
                   style: lifeText(AppText.titleLg, weight: FontWeight.w800, height: 1.4),
                 ),
