@@ -183,6 +183,26 @@ void main() {
     await expectLater(mix(a, ok), refused, reason: '이미 섞은 쿠폰');
   });
 
+  test('하트로 뽑기권을 산다: 정한 값만큼 빠지고, 한도에 안 들고, 모자라면 못 산다', () async {
+    Future<void> buy(int n, [int i = 0]) => s.buyTickets('k', n, by: '아들', now: day(i));
+    await s.praise('k', message: '잘했어', hearts: 155, by: '엄마');
+    await expectLater(buy(1), refused, reason: '게임이 꺼져 있다');
+    await s.addSpinStarters(by: '엄마');
+    var have = 155, tickets = 0;
+    for (final (n, price) in [(1, 20), (2, 30), (3, 40), (5, 50)]) {
+      await buy(n);
+      expect(await s.balance('k'), have -= price);
+      expect(await left(), hasLength(tickets += n));
+    }
+    await expectLater(buy(1), refused);
+    expect((await s.balance('k'), (await left()).length), (15, 11), reason: '못 사면 그대로다');
+    expect(await earn('a', 0), TicketGain.got, reason: '스스로 받는 한도는 그대로');
+    for (var i = 0; i < 2 + 12; i++) {
+      await spin(0);
+    }
+    await expectLater(spin(0), refused);
+  });
+
   test('새 게임이 생기기 전에 돈 바퀴는 그대로 인정한다', () async {
     HeartNote n(String g, DateTime at) => HeartNote(
       id: '$g$at',

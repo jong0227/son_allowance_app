@@ -23,6 +23,9 @@ class HeartRules {
   static const ticketsPerWeek = 3;
   static const spinCoupons = [3, 5];
 
+  /// 하트 가게에서 파는 뽑기권: 장수 → 하트
+  static const ticketPrices = {1: 20, 2: 30, 3: 40, 5: 50};
+
   /// 부모가 넣은 선물이 이만큼은 있어야 룰렛이 열린다.
   static const spinMinGifts = 2;
   static const spinMaxGifts = 8;

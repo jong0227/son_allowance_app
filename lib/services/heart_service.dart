@@ -1199,7 +1199,7 @@ class HeartService {
   /// 부모가 준 특별 뽑기권인가. 하루·일주일 한도에 넣지 않는다.
   static bool isGiftTicket(HeartNote t) => t.message.startsWith('gift.');
 
-  /// 한도에 넣지 않는 뽑기권: 부모가 준 것과 합친 초기화 쿠폰에서 나온 것
+  /// 한도에 넣지 않는 뽑기권: 부모가 준 것, 합친 초기화 쿠폰에서 나온 것, 하트로 산 것
   static bool isExtraTicket(HeartNote t) => isGiftTicket(t) || t.message.startsWith('bonus.');
 
   /// 특별 뽑기권에 부모가 적은 말
@@ -1222,6 +1222,36 @@ class HeartService {
               '$bundle.$i', childId, 'ticket', 'gift.${words.trim()}', dayOf(at), by, at);
         }
       });
+
+  /// 아이가 하트로 뽑기권을 산다([HeartRules.ticketPrices]). 바로 쓸 수 있고 받는 한도에 넣지 않는다.
+  Future<void> buyTickets(String childId, int count, {required String by, DateTime? now}) {
+    final price = HeartRules.ticketPrices[count]!;
+    // 잔액 확인과 차감을 한 트랜잭션에. 버튼을 연달아 눌러도 잔액보다 많이 쓰지 못한다.
+    return db.transaction(() async {
+      if ((await _spinGifts()).length < HeartRules.spinMinGifts) {
+        throw HeartRefused('지금은 하트 게임이 닫혀 있어요.');
+      }
+      final have = await balance(childId);
+      if (have < price) throw HeartRefused('하트가 ${price - have}개 더 필요해요.');
+      final at = now ?? DateTime.now();
+      final id = const Uuid().v4();
+      await db.into(db.heartLedger).insert(HeartLedgerCompanion.insert(
+            id: 'ht_$id',
+            childId: childId,
+            date: at,
+            kind: 'spend',
+            source: 'ticket',
+            amount: -price,
+            reason: Value('뽑기권 $count장'),
+            editedBy: Value(by),
+            updatedAt: Value(at),
+          ));
+      for (var i = 0; i < count; i++) {
+        await _putNote(ticketId(childId, 'bonus.buy.$id.$i'), childId, 'ticket', 'bonus.buy',
+            dayOf(at), by, at);
+      }
+    });
+  }
 
   Future<List<HeartNote>> _ticketNotes(String childId) => (db.select(db.heartNotes)
         ..where((n) => n.childId.equals(childId) & n.kind.equals('ticket') & n.deletedAt.isNull())
