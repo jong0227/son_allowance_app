@@ -38,7 +38,7 @@
     순서를 바꾸면 이미 모은 스티커가 바뀌므로 **새 그림은 뒤에만** 붙일 것(8판 96장, 새 판은 금빛 바퀴 앞에 끼므로 누가 96장을 넘긴 뒤에는 순서를 다시 생각할 것). 뒤의 다섯 판은 `C:\dev\lifecraft-maps\stickers`의 도구로 만들고 `stickerFacts`에 한 줄 사실이 있다. 모은 스티커는 눌러서 갤러리에 저장한다(`Gallery.kt`, 체험에서는 막음).
     맨 아래 '저축 등급' 판은 용돈 모드 등급(Tiers 'savings')이다. 역대 최고 저축 점수(`TierScoreBreakdown.peakScore`)로 열려
     돈을 써도 사라지지 않는다. 주간 저축률 등급은 월요일마다 100%로 시작해 스티커로 쓰지 않는다.
-  - **하트 게임 6가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
+  - **하트 게임 7가지**(`games_screen.dart`, `game_stages.dart`, `marble_stage.dart`, `roulette_screen.dart`): 구슬·사다리·낚시·상자·룰렛.
     모두 `HeartService.spin` 하나를 쓴다. 결과를 **먼저 저장**하고 화면은 그 결과에서 끝난다. 선물·확률·횟수를 게임마다 다르게 하지 말 것.
     구슬은 `marble_race.dart`가 Forge2D(순수 다트인 **0.14 고정**, 0.15부터 C 컴파일 필요)로 승자를 정하고, 뽑힌 선물을 이긴 구슬에 넣는다.
     lazygyu/roulette(MIT)의 카메라·슬로모션 생각을 참고했고 코드·지도는 새로 만들었다. '마블 룰렛'은 상표라 이름으로 쓰지 않는다.
@@ -53,7 +53,15 @@
     **돌아가며 하기**: 한 게임은 모든 게임을 한 번씩 할 때까지 잠긴다(`playedGames`, `HeartNotes` kind `'game'`, id `hg_{뽑기 줄 id}`). 체험에서는 잠기지 않는다.
     부모가 켜야 나온다. 꽝 없음·같은 확률·무료는 일주일 2번. 새 표 없이 `Wishes`(꺼짐+가격 0 = 선물)와
     `WishOrders`(`spin_gift` / `spin_coupon`)를 쓴다. 할인권 줄의 `priceAtOrder`는 **할인 하트 수**다.
+  - **보물 광산**(`mine_stage.dart`, 규칙 `services/mine.dart`): 블록을 두드리고 문질러 깬다. 나올 선물은 먼저 저장돼 있고 잘하고 못하는 것은 선물을 바꾸지 않는다.
+    가만히 있어도 꼭 끝난다(테스트 있음). 폭탄 비율을 올리면 저절로 끝없이 터지니 주의할 것.
+  - **뽑기 초기화 쿠폰**(`resetCoupon`, `useReset`): 모든 게임의 선물에 늘 하나 들어 있고 아이가 부탁 없이 바로 쓴다. `HeartNotes` kind `'game'`에 `reset`을 남겨 바퀴를 새로 시작한다.
+    합치면 뽑기권(`bonus.`, 한도에 안 셈)이 한 장씩 더 붙고, 히든은 `free`를 남겨 그 주 일요일까지 잠그지 않는다.
+    게임을 새로 더하면 `_gameSince`에 날짜를 적는다(적지 않으면 지난 바퀴가 다시 계산돼 모두 잠긴다).
+  - **저축 등급 보상 쿠폰**(`giveTierCoupons`, id `tc_{아이}_{등급}`): 용돈 등급에 닿으면 `LifeShell`이 쿠폰함에 넣는다. 등급마다 한 번뿐이고 합치거나 섞을 수 없다.
+    이미 현실에서 준 보상은 부모가 '이미 줬어요'로 치운다.
   - **쿠폰 합치기**(`data/coupon_levels.dart`, `coupon_merge.dart`): 똑같은 쿠폰 두 장이 다음 단계 한 장이 된다(1~5단계, 5단계는 '히든'). 아이만 합치고 되돌리지 못한다.
+    이름이 다른 같은 단계 두 장은 **섞기**(`mixCoupons`)로 같은 단계의 다른 쿠폰 한 장이 된다. 나올 것은 `mixPool`이 정하고 모두 같은 확률이다.
     단계는 **이름에서 읽는다**(새 칸 없음). 사다리 이름을 바꾸면 이미 가진 쿠폰의 단계가 사라지니 바꾸지 말 것. 첫 이름은 `spinStarters`와 같아야 한다(테스트 있음).
     합친 두 장은 `WishOrders.status` `'merged'`, 새 쿠폰 id는 `cm_`로 시작한다. 할인권은 하트 수를 더한다.
   - **사진 붙이기**(`photo_store.dart`, `widgets/photos.dart`): 이야기(3장)·댓글(1장)·바라는 점(3장). 긴 변 1080, 150KB 안의 JPG로 줄이고 위치 정보를 버린다.

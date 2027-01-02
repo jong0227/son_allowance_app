@@ -889,6 +889,94 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('쿠폰함: 초기화는 아이가 바로 쓰고, 등급 보상은 부탁하고, 다른 두 장은 섞는다', (tester) async {
+    Future<void> fill(HeartService s) async {
+      await full(s);
+      await s.addSpinStarters(by: '엄마');
+      for (final (id, title) in [
+        ('a', '이번 주 뽑기 초기화'),
+        ('b', '히든 이번 주 자유 뽑기'),
+        ('tc_k_x', '치킨 or 피자'),
+        ('c', '간식 세 개 고르기'),
+        ('d', '댄스타임 20분'),
+      ]) {
+        await s.db
+            .into(s.db.wishOrders)
+            .insert(
+              WishOrdersCompanion.insert(
+                id: id,
+                childId: 'k',
+                wishId: HeartService.spinGift,
+                titleAtOrder: title,
+                priceAtOrder: 0,
+                requestedAt: Value(DateTime.now()),
+              ),
+            );
+      }
+    }
+
+    const size = Size(411, 1000);
+    final s = await open(tester, AppSettings.childRole, size: size, seed: fill);
+    Future<WishOrder> row(String id) async =>
+        (await s.db.select(s.db.wishOrders).get()).firstWhere((o) => o.id == id);
+    await tab(tester, '하트 가게');
+    await tester.tap(find.text('내 쿠폰함 5'));
+    await settle(tester);
+    await shot(tester, 'cb_child');
+    expect(find.textContaining('용돈 저축 등급 보상'), findsOneWidget);
+
+    await tester.tap(find.text('섞으러 가기'));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text('간식 세 개 고르기')));
+    await settle(tester);
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text('댄스타임 20분')));
+    await settle(tester);
+    await shot(tester, 'cb_pick');
+    await tester.tap(find.text('다 골랐어'));
+    await settle(tester);
+    await shot(tester, 'cb_mix');
+    await tester.tap(find.text('섞기!'));
+    for (var i = 0; i < 4; i++) {
+      await settle(tester);
+    }
+    expect(find.text('새 쿠폰이 나왔어!'), findsOneWidget);
+    await shot(tester, 'cb_new');
+    await tester.tap(find.text('좋아!'));
+    await settle(tester);
+    expect((await row('c')).status, 'merged');
+
+    // 히든 초기화를 쓰면 뽑기권이 네 장 생긴다.
+    await tester.ensureVisible(find.text('지금 쓰기').last);
+    await settle(tester);
+    final hidden = find.descendant(
+      of: find.ancestor(
+        of: find.bySemanticsLabel('히든 이번 주 자유 뽑기'),
+        matching: find.byType(GiftCard),
+      ),
+      matching: find.text('지금 쓰기'),
+    );
+    await tester.tap(hidden);
+    await settle(tester);
+    await shot(tester, 'cb_reset');
+    await tester.tap(find.descendant(of: find.byType(Dialog), matching: find.text('지금 쓰기')));
+    await settle(tester);
+    expect((await row('b')).status, 'done');
+    final notes = await s.db.select(s.db.heartNotes).get();
+    expect(notes.where((n) => n.kind == 'ticket'), hasLength(4));
+    await finish(tester);
+
+    await open(tester, '아빠', size: size, seed: fill);
+    await tester.tap(find.text('쿠폰함 5'));
+    await settle(tester);
+    expect(find.text('섞으러 가기'), findsNothing);
+    expect(find.text('지금 쓰기'), findsNothing);
+    await shot(tester, 'cb_parent');
+    await tester.tap(find.text('이미 줬어요'));
+    await settle(tester);
+    expect(find.text('이미 준 보상인가요?'), findsOneWidget);
+    await finish(tester);
+  });
+
   testWidgets('룰렛: 부모가 켜면 아이가 돌리고, 결과가 가게나 기다리는 중에 남는다', (tester) async {
     final s = await open(tester, '엄마', size: const Size(411, 960));
     await tab(tester, '할 일·소원');
@@ -960,6 +1048,7 @@ void main() {
     ('선물 낚시', null, '낚싯줄 내리기'),
     ('선물 상자', '3', '상자 열기'),
     ('친구들 대결', null, '대결 시작!'),
+    ('보물 광산', null, '광산 들어가기!'),
   ]) {
     testWidgets('하트 게임 $title: 저장된 선물이 그대로 나온다', (tester) async {
       final s = await open(
@@ -974,6 +1063,8 @@ void main() {
       await tab(tester, '하트 가게');
       await tester.tap(find.text('하트 게임'));
       await settle(tester);
+      await tester.ensureVisible(find.text(title));
+      await settle(tester);
       await tester.tap(find.text(title));
       await settle(tester);
       if (pick != null) {
@@ -987,7 +1078,7 @@ void main() {
       expect(find.text('두근두근…'), findsOneWidget);
       for (var i = 0; i < 60 && find.byType(Dialog).evaluate().isEmpty; i++) {
         await settle(tester);
-        if (const {1, 2, 3, 6, 12}.contains(i)) await shot(tester, '${title}_run$i');
+        if (const {1, 2, 3, 6, 12, 22, 26}.contains(i)) await shot(tester, '${title}_run$i');
       }
       expect(find.text('$title에서 나왔어!'), findsOneWidget);
       final order = (await s.db.select(s.db.wishOrders).get()).single;

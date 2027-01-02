@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/app_database.dart';
+import '../../data/coupon_levels.dart';
 import '../../data/duel_cast.dart';
 import '../../practice.dart';
 import '../../providers/heart_provider.dart';
@@ -15,6 +16,7 @@ import 'game_stages.dart';
 import 'heart_widgets.dart';
 import 'ticket_guide.dart';
 import 'marble_stage.dart';
+import 'mine_stage.dart';
 import 'roulette_screen.dart';
 
 /// 하트 게임. 보여 주는 방법만 다르고 **선물·확률·횟수는 모두 같다**(HeartService.spin).
@@ -25,6 +27,7 @@ enum HeartGame {
   fishing('선물 낚시', '낚싯바늘을 놓을 곳을 정해 봐', 'game_fish', '낚싯줄 내리기'),
   boxes('선물 상자', '마음에 드는 상자를 하나 골라', 'wish_gift', '상자 열기'),
   roulette('하트 룰렛', '빙글빙글, 어디에서 멈출까?', null, '돌리기'),
+  mine('보물 광산', '두드리고 문질러서 펑펑! 보물 상자를 찾아', 'game_mine', '광산 들어가기!'),
   duel('친구들 대결', '끝까지 남는 친구의 선물을 받아', 'game_duel', '대결 시작!');
 
   const HeartGame(this.title, this.hint, this.icon, this.go);
@@ -57,6 +60,7 @@ enum HeartGame {
     HeartGame.fishing => FishingStage(key: key, slots: slots, onReady: onReady),
     HeartGame.boxes => BoxStage(key: key, slots: slots, onReady: onReady),
     HeartGame.roulette => WheelStage(key: key, slots: slots, onReady: onReady),
+    HeartGame.mine => MineStage(key: key, slots: slots, onReady: onReady),
     HeartGame.duel => DuelStage(
       key: key,
       slots: slots,
@@ -77,14 +81,14 @@ enum HeartGame {
   };
 }
 
-final _allGames = {for (final g in HeartGame.values) g.name};
+final allGames = {for (final g in HeartGame.values) g.name};
 
 /// 이번 바퀴에 한 게임. 모두 한 번씩 하면 다시 열린다. 체험에서는 막지 않는다.
 Set<String> _playedOf(WidgetRef ref, String childId, _Left left) => left.free
     ? const {}
     : HeartService.playedGames(
         ref.watch(heartNotesProvider(childId)).valueOrNull ?? const <HeartNote>[],
-        _allGames,
+        allGames,
       );
 
 /// 남은 횟수: 이번 주 무료 + 뽑기권. 부모 체험(free)에서는 세어 보여 주지 않는다.
@@ -169,7 +173,8 @@ class GamesCard extends ConsumerWidget {
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(AppRadius.md),
                         ),
-                        child: g.art(PixelSize.lg),
+                        padding: const EdgeInsets.all(AppGap.xs),
+                        child: FittedBox(fit: BoxFit.scaleDown, child: g.art(PixelSize.lg)),
                       ),
                     ),
                   ],
@@ -369,7 +374,7 @@ class _GamePageState extends ConsumerState<GamePage> {
             widget.childId,
             by: editorName(ref),
             game: widget.game.name,
-            games: _allGames,
+            games: allGames,
             saved: (id) => _saved = id,
           );
       if (direct && secretWeek != null) {
@@ -401,7 +406,11 @@ class _GamePageState extends ConsumerState<GamePage> {
       small: '${widget.game.title}에서 나왔어!',
       big: slot.title,
       extra: Text(
-        slot.discount > 0 ? '쿠폰함에 넣어 뒀어. 소원을 신청할 때 쓸 수 있어.' : '쿠폰함에 넣어 뒀어. 쓰고 싶을 때 부탁해 봐!',
+        slot.title == resetCoupon
+            ? '쿠폰함에 넣어 뒀어. 쓰면 잠긴 게임이 모두 다시 열려!'
+            : slot.discount > 0
+            ? '쿠폰함에 넣어 뒀어. 소원을 신청할 때 쓸 수 있어.'
+            : '쿠폰함에 넣어 뒀어. 쓰고 싶을 때 부탁해 봐!',
         textAlign: TextAlign.center,
         style: lifeText(AppText.body, color: LifeColors.sub),
       ),
@@ -444,7 +453,8 @@ class _GamePageState extends ConsumerState<GamePage> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 360),
               child: IgnorePointer(
-                ignoring: busy && !_direct,
+                // 광산은 하는 동안 두드리는 게임이다.
+                ignoring: busy && !_direct && game != HeartGame.mine,
                 // 선물 수가 바뀌면 판도 새로 만든다.
                 child: KeyedSubtree(
                   key: ValueKey(slots.length),
