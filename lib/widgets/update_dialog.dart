@@ -8,7 +8,7 @@ import '../providers/settings_provider.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 
-final updateServiceProvider = Provider<UpdateService>((_) => const UpdateService());
+final updateServiceProvider = Provider<UpdateService>((_) => UpdateService());
 
 /// 앱을 열 때 새 버전을 저절로 확인할지. 시험용 앱과 개발 중에는 하지 않는다.
 final autoUpdateCheckProvider = Provider<bool>((_) => kReleaseMode && !kDemo);

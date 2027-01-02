@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:son_allowance_app/providers/settings_provider.dart';
 import 'package:son_allowance_app/services/update_service.dart';
@@ -68,6 +69,103 @@ void main() {
     expect(UpdateService.parse(release('v1.35.1'), '1.35.1')!.hasUpdate, isFalse);
     expect(UpdateService.parse(release('v1.9.0'), '1.35.1')!.hasUpdate, isFalse);
     expect(UpdateService.parse({'tag_name': 'v2.0.0'}, '1.35.1')!.apkUrl, null);
+  });
+
+  group('확인', () {
+    const repo = 'jong0227/son_allowance_app';
+    final sum = 'a' * 64;
+    late List<String> asked;
+    late DateTime clock;
+    setUp(() {
+      asked = [];
+      clock = DateTime(2027, 1, 2, 20);
+      PackageInfo.setMockInitialValues(
+        appName: '',
+        packageName: '',
+        version: '2.11.0',
+        buildNumber: '1',
+        buildSignature: '',
+      );
+    });
+
+    /// [api]·[page]는 그곳이 돌려줄 상태 코드. 0이면 인터넷이 없다.
+    UpdateService service(int Function() api, [int Function()? page]) => UpdateService(
+      now: () => clock,
+      newClient: () => MockClient((r) async {
+        final isApi = r.url.host == 'api.github.com';
+        asked.add(isApi ? 'api' : r.url.pathSegments.last);
+        final code = isApi ? api() : (page ?? () => 200)();
+        if (code == 0) throw const SocketException('');
+        if (code != 200) return http.Response('', code, headers: {'retry-after': '1800'});
+        if (isApi) return http.Response(jsonEncode({'tag_name': 'v2.12.0', 'assets': []}), 200);
+        if (r.url.path.endsWith('/latest')) {
+          expect(r.followRedirects, isFalse);
+          return http.Response(
+            '',
+            302,
+            headers: {'location': 'https://github.com/$repo/releases/tag/v2.12.0'},
+          );
+        }
+        return http.Response(
+          '<a href="/$repo/releases/download/v2.12.0/Lifecraft-v2.12.0.apk">sha256:$sum sha256:$sum',
+          200,
+        );
+      }),
+    );
+
+    Future<String> why(UpdateService s) async {
+      try {
+        await s.check();
+      } on UpdateError catch (e) {
+        return e.message;
+      }
+      return '';
+    }
+
+    test('연타해도 한 번만 묻고, 3분 뒤에는 다시 묻는다', () async {
+      final s = service(() => 200);
+      await Future.wait([for (var i = 0; i < 20; i++) s.check()]);
+      for (var i = 0; i < 20; i++) {
+        expect((await s.check())!.hasUpdate, isTrue);
+      }
+      expect(asked, ['api']);
+      clock = clock.add(const Duration(minutes: 4));
+      await s.check();
+      expect(asked, ['api', 'api']);
+    });
+
+    test('API가 막히면 릴리스 페이지에서 읽고, 풀릴 때까지 API를 부르지 않는다', () async {
+      var code = 403;
+      final s = service(() => code);
+      final u = (await s.check())!;
+      expect((u.latestVersion, u.hasUpdate, u.apkSha256), ('2.12.0', true, sum));
+      expect(u.apkUrl, 'https://github.com/$repo/releases/download/v2.12.0/Lifecraft-v2.12.0.apk');
+      expect(asked, ['api', 'latest', 'v2.12.0']);
+      asked.clear();
+      clock = clock.add(const Duration(minutes: 10));
+      await s.check();
+      expect(asked, ['latest', 'v2.12.0']);
+      asked.clear();
+      code = 200;
+      clock = clock.add(const Duration(minutes: 25));
+      await s.check();
+      expect(asked, ['api']);
+    });
+
+    test('둘 다 막히면 언제 다시 할지 알리고 더 묻지 않는다', () async {
+      final s = service(() => 429, () => 429);
+      expect(await why(s), contains('20시 31분'));
+      expect(await why(s), contains('20시 31분'));
+      expect(asked, ['api', 'latest']);
+    });
+
+    test('인터넷이 없으면 그렇게 알리고, 이어지면 바로 된다', () async {
+      var code = 0;
+      final s = service(() => code, () => code);
+      expect(await why(s), contains('인터넷 연결'));
+      code = 200;
+      expect((await s.check())!.hasUpdate, isTrue);
+    });
   });
 
   group('받기', () {

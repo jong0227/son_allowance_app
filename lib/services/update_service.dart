@@ -37,10 +37,11 @@ class UpdateError implements Exception {
 
 /// GitHub 최신 릴리즈를 확인해 현재 설치 버전과 비교하고, 새 APK를 받아 설치한다.
 class UpdateService {
-  const UpdateService({
+  UpdateService({
     this.newClient = http.Client.new,
     this.folder = getTemporaryDirectory,
     this.wait = const Duration(seconds: 2),
+    this.now = DateTime.now,
   });
 
   final http.Client Function() newClient;
@@ -48,6 +49,10 @@ class UpdateService {
 
   /// 끊긴 뒤 다시 이어받기까지 쉬는 시간
   final Duration wait;
+  final DateTime Function() now;
+
+  /// 확인한 결과를 기억하는 시간
+  static const _keep = Duration(minutes: 3);
 
   /// 하나도 못 받고 이만큼 거듭 실패하면 그만둔다.
   static const _tries = 3;
@@ -56,22 +61,115 @@ class UpdateService {
   static const releasesPage = 'https://github.com/$_repo/releases/latest';
   static const channel = MethodChannel('lifecraft/update');
 
-  Future<UpdateInfo?> check() async {
-    final info = await PackageInfo.fromPlatform();
-    final client = newClient();
-    final http.Response res;
-    try {
-      res = await client
-          .get(
-            Uri.parse('https://api.github.com/repos/$_repo/releases/latest'),
-            headers: const {'Accept': 'application/vnd.github+json'},
-          )
-          .timeout(const Duration(seconds: 15));
-    } finally {
-      client.close();
+  UpdateInfo? _last;
+  DateTime? _lastAt;
+  Future<UpdateInfo?>? _asking;
+
+  /// GitHub가 너무 많이 물었다고 한 곳과, 다시 물어도 되는 때
+  final _rest = <String, DateTime>{};
+
+  /// 최신 릴리스를 본다. 연달아 눌러도 [_keep] 동안은 한 번만 묻는다.
+  ///
+  /// GitHub API는 인터넷 주소 하나에 1시간 60번까지라 온 가족이 나눠 쓴다.
+  /// 막히거나 안 되면 릴리스 페이지에서 읽고, 둘 다 안 되면 까닭을 [UpdateError]로 알린다.
+  Future<UpdateInfo?> check() {
+    final at = _lastAt;
+    if (at != null && now().difference(at).abs() < _keep) return Future.value(_last);
+    return _asking ??= _ask().whenComplete(() => _asking = null);
+  }
+
+  Future<UpdateInfo?> _ask() async {
+    final current = (await PackageInfo.fromPlatform()).version;
+    Object? why;
+    for (final (place, ask) in [('api', _fromApi), ('page', _fromPage)]) {
+      if (_rest[place]?.isAfter(now()) ?? false) continue;
+      final client = newClient();
+      try {
+        final info = await ask(client, current);
+        if (info == null) continue;
+        _last = info;
+        _lastAt = now();
+        return info;
+      } on _Busy catch (e) {
+        _rest[place] = now().add(e.wait);
+      } catch (e) {
+        why = e;
+      } finally {
+        client.close();
+      }
     }
+    final rest = _rest.values.where((t) => t.isAfter(now())).toList()..sort();
+    if (rest.length == 2) {
+      final t = rest.first.add(const Duration(minutes: 1)); // 분 아래는 올려서 말한다
+      throw UpdateError('너무 많이 확인해서 잠깐 쉬는 중이에요. ${t.hour}시 ${t.minute}분에 다시 해 주세요.');
+    }
+    throw UpdateError(
+      why is SocketException || why is TimeoutException || why is http.ClientException
+          ? '새 버전을 확인하지 못했어요. 인터넷 연결을 확인해 주세요.'
+          : '새 버전을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.',
+    );
+  }
+
+  static void _checkBusy(http.BaseResponse res) {
+    if (res.statusCode != 403 && res.statusCode != 429) return;
+    final after = int.tryParse(res.headers['retry-after'] ?? '');
+    final reset = int.tryParse(res.headers['x-ratelimit-reset'] ?? '');
+    final seconds =
+        after ??
+        (reset != null && res.headers['x-ratelimit-remaining'] == '0'
+            ? reset - DateTime.now().millisecondsSinceEpoch ~/ 1000
+            : 600);
+    // 폰 시계가 틀려도 너무 짧거나 길게 쉬지 않는다.
+    throw _Busy(Duration(seconds: seconds.clamp(60, 3600)));
+  }
+
+  Future<UpdateInfo?> _fromApi(http.Client client, String current) async {
+    final res = await client
+        .get(
+          Uri.parse('https://api.github.com/repos/$_repo/releases/latest'),
+          headers: const {'Accept': 'application/vnd.github+json'},
+        )
+        .timeout(const Duration(seconds: 15));
+    _checkBusy(res);
     if (res.statusCode != 200) return null;
-    return parse(jsonDecode(utf8.decode(res.bodyBytes)), info.version);
+    return parse(jsonDecode(utf8.decode(res.bodyBytes)), current);
+  }
+
+  /// 릴리스 페이지가 최신 버전 주소로 넘겨 주는 것을 읽는다. 시험판은 여기에도 안 나온다.
+  Future<UpdateInfo?> _fromPage(http.Client client, String current) async {
+    final ask = http.Request('GET', Uri.parse(releasesPage))..followRedirects = false;
+    final res = await client.send(ask).timeout(const Duration(seconds: 15));
+    await res.stream.listen(null).cancel();
+    _checkBusy(res);
+    final to = res.headers['location'] ?? '';
+    final tag = RegExp(r'/releases/tag/(v[0-9.]+)$').firstMatch(to)?.group(1);
+    if (tag == null) return null;
+    final files = await client
+        .get(Uri.parse('https://github.com/$_repo/releases/expanded_assets/$tag'))
+        .timeout(const Duration(seconds: 15));
+    _checkBusy(files);
+    return files.statusCode == 200 ? parsePage(files.body, tag, current) : null;
+  }
+
+  /// 릴리스 페이지의 파일 목록에서 APK 주소와 지문을 읽는다.
+  static UpdateInfo? parsePage(String html, String tag, String current) {
+    final apk = RegExp(
+      '/$_repo/releases/download/${RegExp.escape(tag)}/[\\w.-]+\\.apk',
+    ).firstMatch(html);
+    if (apk == null) return null;
+    final sums = RegExp(r'sha256:[0-9a-f]{64}').allMatches(html).map((m) => m[0]).toSet();
+    return parse({
+      'tag_name': tag,
+      'html_url': 'https://github.com/$_repo/releases/tag/$tag',
+      'assets': [
+        {
+          'name': 'a.apk',
+          'browser_download_url': 'https://github.com${apk[0]}',
+          // 파일이 여럿이면 어느 것의 지문인지 몰라 쓰지 않는다.
+          if (sums.length == 1) 'digest': sums.single,
+        },
+      ],
+    }, current);
   }
 
   static UpdateInfo? parse(Object? j, String current) {
@@ -253,6 +351,12 @@ class UpdateService {
     }
     return false;
   }
+}
+
+/// 너무 많이 물어서 [wait] 동안 쉬어야 한다.
+class _Busy implements Exception {
+  const _Busy(this.wait);
+  final Duration wait;
 }
 
 /// 다시 해 볼 만한 실패. [code]가 0이면 다 받기 전에 끝난 것.

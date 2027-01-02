@@ -2353,21 +2353,27 @@ class _AppVersionTileState extends ConsumerState<_AppVersionTile> {
   Future<void> _checkUpdate() async {
     setState(() => _checking = true);
     UpdateInfo? info;
+    var why = '새 버전을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.';
     try {
       info = await ref.read(updateServiceProvider).check();
+    } on UpdateError catch (e) {
+      why = e.message;
     } catch (_) {}
     if (!mounted) return;
     setState(() => _checking = false);
     if (info == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('업데이트 확인 실패 (인터넷 연결을 확인해주세요)')),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(SnackBar(content: Text(why)));
       return;
     }
     if (!info.hasUpdate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('최신 버전이에요 (v${info.currentVersion})')),
-      );
+      // 연달아 눌러도 같은 말이 줄줄이 쌓이지 않게 앞의 것을 치운다.
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(content: Text('최신 버전이에요 (v${info.currentVersion})')),
+        );
       return;
     }
     if (info.apkUrl == null) return _open(info.releaseUrl);
