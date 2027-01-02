@@ -1043,7 +1043,7 @@ class HeartService {
 
   // ---------------- 하트 게임(룰렛·구슬·사다리·낚시·상자) ----------------
   //
-  // 다섯 게임이 모두 [spin] 하나를 쓴다. 선물·확률·횟수가 같고 보여 주는 방법만 다르다.
+  // 모든 게임이 [spin] 하나를 쓴다. 선물·확률·횟수가 같고 보여 주는 방법만 다르다.
   // 하트 없이 하는 게임이다. 게임으로 하트가 생기지는 않고(하트는 칭찬 카드로만), 할인권이 나온다.
   // 꽝이 없고, 모든 칸의 확률이 같고, 일주일 횟수가 정해져 있다.
   // 새 표를 만들지 않는다:
@@ -1170,7 +1170,7 @@ class HeartService {
 
   /// 지금까지 받은 [tickets]로 보아, 지금 하나를 끝내면 어떻게 되는지. 화면 안내도 같은 규칙을 쓴다.
   static TicketGain ticketChance(Iterable<HeartNote> tickets, DateTime now, {bool daily = true}) {
-    final own = tickets.where((t) => !isGiftTicket(t));
+    final own = tickets.where((t) => !isExtraTicket(t));
     final monday = mondayOf(now);
     if (own.where((t) => !t.date.isBefore(monday)).length >= HeartRules.ticketsPerWeek) {
       return TicketGain.weekFull;
@@ -1198,6 +1198,9 @@ class HeartService {
 
   /// 부모가 준 특별 뽑기권인가. 하루·일주일 한도에 넣지 않는다.
   static bool isGiftTicket(HeartNote t) => t.message.startsWith('gift.');
+
+  /// 한도에 넣지 않는 뽑기권: 부모가 준 것과 합친 초기화 쿠폰에서 나온 것
+  static bool isExtraTicket(HeartNote t) => isGiftTicket(t) || t.message.startsWith('bonus.');
 
   /// 특별 뽑기권에 부모가 적은 말
   static String giftWords(HeartNote t) => t.message.substring('gift.'.length);
@@ -1311,6 +1314,67 @@ class HeartService {
   Future<void> useDirect(String childId, DateTime week, {required String by, DateTime? now}) =>
       _putNote(directId(childId, week), childId, 'direct', '', dayOf(now ?? DateTime.now()), by, now);
 
+  // 바퀴를 새로 시작하는 표시. [_freeMark]는 그 주 내내 잠그지 않는다.
+  static const _resetMark = 'reset', _freeMark = 'free';
+  static final _gameSince = {'mine': DateTime(2027, 1, 3)};
+
+  /// '뽑기 초기화' 쿠폰을 쓴다. 잠긴 게임이 모두 다시 열리고, 합친 쿠폰이면 뽑기권도 생긴다.
+  Future<void> useReset(String orderId, Set<String> games, {required String by, DateTime? now}) =>
+      db.transaction(() async {
+        final at = now ?? DateTime.now();
+        final o = await (db.select(db.wishOrders)..where((t) => t.id.equals(orderId)))
+            .getSingleOrNull();
+        if (o == null || !o.isReset || o.deletedAt != null || o.status != 'requested') {
+          throw HeartRefused('이미 쓴 쿠폰이에요.');
+        }
+        final notes = await (db.select(db.heartNotes)
+              ..where((n) => n.childId.equals(o.childId) & n.kind.equals('game')))
+            .get();
+        if (o.level == 1 && playedGames(notes, games).isEmpty) {
+          throw HeartRefused('지금은 잠긴 게임이 없어. 아껴 뒀다가 쓰자!');
+        }
+        await _setOrder(orderId, 'done', by, refund: false, now: at);
+        await _putNote('hg_reset_$orderId', o.childId, 'game',
+            o.level >= couponMaxLevel ? _freeMark : _resetMark, dayOf(at), by, at);
+        for (var i = 0; i < resetBonus(o.level); i++) {
+          await _putNote(ticketId(o.childId, 'bonus.$orderId.$i'), o.childId, 'ticket',
+              'bonus.$orderId.$i', dayOf(at), by, at);
+        }
+      });
+
+  static String tierCouponId(String childId, String tierId) => 'tc_${childId}_$tierId';
+
+  /// 용돈 모드에서 닿은 저축 등급의 보상을 쿠폰함에 넣는다. 등급마다 한 번뿐이다.
+  /// updatedAt이 2020년이라, 다른 폰에서 이미 쓰거나 뺀 기록이 늘 이긴다.
+  Future<void> giveTierCoupons(String childId) => db.transaction(() async {
+        final score = await db.tierScoreBreakdown(childId);
+        if (score.steps.isEmpty) return;
+        final tiers = await (db.select(db.tiers)
+              ..where((t) => t.kind.equals('savings') & t.deletedAt.isNull()))
+            .get();
+        for (final t in tiers) {
+          final reward = t.reward?.trim() ?? '';
+          if (reward.isEmpty || t.threshold > score.peakScore) continue;
+          final first = score.steps.lastWhere(
+            (s) => s.scoreAfter >= t.threshold,
+            orElse: () => score.steps.last,
+          );
+          await db.into(db.wishOrders).insert(
+                WishOrdersCompanion.insert(
+                  id: tierCouponId(childId, t.id),
+                  childId: childId,
+                  wishId: spinGift,
+                  titleAtOrder: reward,
+                  priceAtOrder: 0,
+                  requestedAt: Value(first.date),
+                  editedBy: const Value(''),
+                  updatedAt: Value(DateTime(2020)),
+                ),
+                mode: InsertMode.insertOrIgnore,
+              );
+        }
+      });
+
   /// 이번 바퀴에 이미 한 게임들. [games]를 모두 한 번씩 하면 바퀴가 끝나 다시 빈다.
   /// 한 게임은 메모 줄(kind 'game', id `hg_{뽑기 줄 id}`)에 적힌다.
   static Set<String> playedGames(Iterable<HeartNote> notes, Set<String> games) {
@@ -1320,9 +1384,17 @@ class HeartService {
         return t != 0 ? t : a.id.compareTo(b.id);
       });
     final done = <String>{};
+    DateTime? freeWeek;
     for (final n in rows) {
+      if (n.message == _freeMark) freeWeek = mondayOf(n.date);
+      if (n.message == _resetMark || n.message == _freeMark) done.clear();
+      if (freeWeek == mondayOf(n.date)) continue;
       if (games.contains(n.message)) done.add(n.message);
-      if (done.length == games.length) done.clear();
+      // 나중에 생긴 게임은 생기기 전의 바퀴에 넣지 않는다.
+      if (games.every((g) =>
+          done.contains(g) || (_gameSince[g]?.isAfter(n.updatedAt) ?? false))) {
+        done.clear();
+      }
     }
     return done;
   }
@@ -1333,6 +1405,7 @@ class HeartService {
     for (final (i, d) in HeartRules.spinCoupons.indexed) {
       out.insert(min(i * 3, out.length), SpinSlot('하트 $d개 할인권', 'ticket', d));
     }
+    out.add(const SpinSlot(resetCoupon, 'game_reset'));
     return out;
   }
 
@@ -1448,20 +1521,50 @@ class HeartService {
         for (final o in two) {
           await _setCoupon(o.id, 'merged', by, at);
         }
-        final id = 'cm_${const Uuid().v4()}';
-        await db.into(db.wishOrders).insert(WishOrdersCompanion.insert(
-              id: id,
-              childId: childId,
-              wishId: pair.discount > 0 ? spinCoupon : spinGift,
-              titleAtOrder: pair.title,
-              priceAtOrder: pair.discount,
-              status: Value(pair.discount > 0 ? 'coupon' : 'requested'),
-              requestedAt: Value(at),
-              editedBy: Value(by),
-              updatedAt: Value(at),
-            ));
-        return id;
+        return (await _putMade(childId, pair.title, pair.discount, by, at)).id;
       });
+
+  /// 이름이 다른 같은 단계 쿠폰 두 장을 섞으면, 같은 단계의 다른 쿠폰 한 장이 나온다.
+  /// 모두 같은 확률이고 넣은 것과 같은 것은 안 나온다. 반환: 새 쿠폰
+  Future<WishOrder> mixCoupons(String childId, String idA, String idB,
+          {required String by, Random? random, DateTime? now}) =>
+      db.transaction(() async {
+        final at = now ?? DateTime.now();
+        final two = (await (db.select(db.wishOrders)
+                  ..where((t) =>
+                      t.id.isIn([idA, idB]) & t.childId.equals(childId) & t.deletedAt.isNull()))
+                .get())
+            .where((o) => o.wishId == spinCoupon
+                ? o.status == 'coupon'
+                : o.wishId == spinGift && o.status == 'requested')
+            .toList();
+        if (two.length != 2 || mixableCoupons(two).length != 2) {
+          throw HeartRefused('지금은 섞을 수 없는 쿠폰이에요.');
+        }
+        final level = two.first.level;
+        final pool = mixPool([for (final g in await _spinGifts()) g.title], HeartRules.spinCoupons,
+            level, {for (final o in two) o.titleAtOrder});
+        final got = pool[(random ?? Random()).nextInt(pool.length)];
+        for (final o in two) {
+          await _setCoupon(o.id, 'merged', by, at);
+        }
+        return _putMade(childId, got.title, got.discount, by, at);
+      });
+
+  /// 합치거나 섞어서 만든 쿠폰
+  Future<WishOrder> _putMade(
+          String childId, String title, int discount, String by, DateTime at) =>
+      db.into(db.wishOrders).insertReturning(WishOrdersCompanion.insert(
+            id: 'cm_${const Uuid().v4()}',
+            childId: childId,
+            wishId: discount > 0 ? spinCoupon : spinGift,
+            titleAtOrder: title,
+            priceAtOrder: discount,
+            status: Value(discount > 0 ? 'coupon' : 'requested'),
+            requestedAt: Value(at),
+            editedBy: Value(by),
+            updatedAt: Value(at),
+          ));
 
   Future<void> _moveGift(String orderId, String from, String to, String by, DateTime? now) async {
     final at = now ?? DateTime.now();

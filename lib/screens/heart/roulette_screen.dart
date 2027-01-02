@@ -276,10 +276,7 @@ class _GiveTicketState extends ConsumerState<_GiveTicket> {
           controller: _words,
           maxLength: 40,
           style: lifeText(AppText.title),
-          decoration: const InputDecoration(
-            hintText: '같이 보낼 말 (안 써도 돼요)',
-            counterText: '',
-          ),
+          decoration: const InputDecoration(hintText: '같이 보낼 말 (안 써도 돼요)', counterText: ''),
         ),
         const SizedBox(height: AppGap.md),
         PillButton('주기', onPressed: _busy ? null : _give),
@@ -407,7 +404,7 @@ class _GameManagePageState extends ConsumerState<GameManagePage> {
                   '· 뽑기권은 놀이터·지도 심화 문제·경제왕 퀴즈·Brilliant를 끝내면 받아요. '
                   '하루 1장(퀴즈는 따로), 일주일 ${HeartRules.ticketsPerWeek}장까지이고 같은 놀이로는 한 번만 받아요.\n'
                   '· 특별 뽑기권은 엄마 아빠가 주고 싶을 때 줘요. 위의 한도에 넣지 않아요.\n'
-                  '· 게임 ${HeartGame.values.length}가지를 한 번씩 다 해야 같은 게임이 다시 열려요.\n'
+                  '· 게임 ${HeartGame.values.length}가지를 한 번씩 다 해야 같은 게임이 다시 열려요. 선물로 나오는 \'이번 주 뽑기 초기화\' 쿠폰을 아이가 쓰면 바로 모두 열려요.\n'
                   '· 어느 게임이든 선물과 확률이 같고 꽝은 없어요. 나온 선물은 아이 쿠폰함에 모여요.',
                   style: lifeText(AppText.bodyLg, height: 1.5),
                 ),

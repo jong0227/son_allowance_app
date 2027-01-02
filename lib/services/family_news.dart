@@ -96,7 +96,10 @@ List<NewsItem> newsIn(Iterable<Map<String, dynamic>> data,
       final status = o['status'];
       final game = '${o['wishId']}'.startsWith('spin_');
       final tell = isChild
-          ? const {'done', 'rejected'}.contains(status) && o['decidedBy'] != me
+          // 이미 준 등급 보상을 쿠폰함에서 치운 것은 소식이 아니다.
+          ? const {'done', 'rejected'}.contains(status) &&
+                o['decidedBy'] != me &&
+                !(status == 'rejected' && '${o['id']}'.startsWith('tc_'))
           : status == 'asked' || (status == 'requested' && !game);
       if (tell && fresh(o, 'updatedAt')) add(o, NewsKind.wish, '${o['id']}_$status');
     }

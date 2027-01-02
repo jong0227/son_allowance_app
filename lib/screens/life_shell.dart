@@ -55,6 +55,9 @@ class _LifeShellState extends ConsumerState<LifeShell> {
   /// 한 번이라도 연 모드. 다른 모드로 가도 보던 자리를 지키려고 살려 둔다.
   final _opened = <AppMode>{};
 
+  /// 보상 쿠폰을 마지막으로 맞춰 본 등급 목록과 연 등급 수
+  (List<Tier>?, int?)? _tiers;
+
   @override
   void initState() {
     super.initState();
@@ -121,6 +124,14 @@ class _LifeShellState extends ConsumerState<LifeShell> {
       }
     }
     if (!child.heartEnabled) return MainShell(child: child);
+    // 용돈 등급에 닿으면 그 보상이 쿠폰함에 들어간다.
+    final tiers = ref.watch(tierStickersProvider(child.id).select((t) => (t?.tiers, t?.have)));
+    if (tiers != _tiers && tiers.$1 != null) {
+      _tiers = tiers;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) ref.read(heartServiceProvider).giveTierCoupons(child.id);
+      });
+    }
     final mode = ref.watch(appModeProvider);
     _opened.add(mode);
     return IndexedStack(

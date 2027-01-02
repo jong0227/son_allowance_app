@@ -122,7 +122,15 @@ class _TodayScreenState extends ConsumerState<TodayScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _date(date),
-              _dday(),
+              // 'D-123'처럼 세 자리면 좁은 폰에서 넘쳐서, 모자란 만큼만 줄인다.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 120),
+                  child: _dday(),
+                ),
+              ),
             ],
           ),
         ),

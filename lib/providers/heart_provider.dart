@@ -4,6 +4,7 @@ import 'dart:math' show max;
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/app_database.dart';
+import '../data/coupon_levels.dart';
 import '../data/dday.dart';
 import '../data/friends.dart';
 import '../data/playgrounds.dart';
@@ -882,7 +883,7 @@ final ticketsProvider = Provider.family<({int left, int week}), String>((ref, ch
   return (
     left: HeartService.unusedTickets(all, ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
         .length,
-    week: all.where((n) => !HeartService.isGiftTicket(n) && !n.date.isBefore(monday)).length,
+    week: all.where((n) => !HeartService.isExtraTicket(n) && !n.date.isBefore(monday)).length,
   );
 });
 
@@ -908,6 +909,7 @@ final grantedWishesProvider = Provider.family<List<WishOrder>, String>((ref, chi
   return (ref.watch(wishOrdersProvider(childId)).valueOrNull ?? const [])
       .where((o) =>
           o.status == 'done' &&
+          !o.isReset &&
           !opened.contains(o.id) &&
           !(o.decidedAt ?? o.requestedAt).isBefore(from))
       .toList();

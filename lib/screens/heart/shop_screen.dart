@@ -323,7 +323,7 @@ class OrderText extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      if (order.level > 1) ...[
+      if (order.level > 1 || order.isReset) ...[
         // '1회권'처럼 숫자가 든 말도 가운데서 끊지 않는다.
         Text(
           _whole(order.titleAtOrder),
@@ -338,6 +338,8 @@ class OrderText extends StatelessWidget {
         '${order.requestedAt.month}월 ${order.requestedAt.day}일 '
         '${order.id.startsWith('cm_')
             ? '합쳐서 만듦'
+            : order.isTier
+            ? '용돈 저축 등급 보상'
             : order.wishId == HeartService.spinGift
             ? '게임에서 나옴'
             : '신청 · 하트 ${order.priceAtOrder}개'}',

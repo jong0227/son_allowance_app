@@ -8,10 +8,11 @@ import '../../services/heart_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/life_art.dart';
 import 'coupon_merge.dart';
+import 'games_screen.dart';
 import 'heart_widgets.dart';
 import 'shop_screen.dart';
 
-// 쿠폰함: 게임에서 나온 선물과 할인권이 모이는 곳. 아이와 부모가 같은 상자를 본다.
+// 쿠폰함: 게임에서 나온 선물과 할인권, 용돈 저축 등급 보상이 모이는 곳. 아이와 부모가 같은 상자를 본다.
 // 아이는 쓰고 싶을 때 부탁하고, 부모는 들어준 것을 표시한다.
 
 /// 쿠폰함으로 들어가는 칸. 새로 생긴 것이 있으면 빨간 동그라미에 수가 나온다(아이 폰만).
@@ -108,7 +109,7 @@ class _CouponBoxPageState extends ConsumerState<CouponBoxPage> {
             FoxNote(
               FoxFace.normal,
               isChild ? '쿠폰함이 비었어' : '쿠폰함이 비었어요',
-              body: isChild ? '하트 게임에서 나온 선물이 여기에 모여.' : '하트 게임에서 나온 선물이 여기에 모여요.',
+              body: isChild ? '하트 게임 선물과 용돈 등급 보상이 여기에 모여.' : '하트 게임 선물과 용돈 등급 보상이 여기에 모여요.',
             )
           else
             Text(
@@ -118,6 +119,7 @@ class _CouponBoxPageState extends ConsumerState<CouponBoxPage> {
               style: lifeText(AppText.body, color: LifeColors.sub, height: 1.5),
             ),
           if (isChild) CouponMergeCard(childId: widget.childId),
+          if (isChild) CouponMixCard(childId: widget.childId),
           for (final o in list)
             GiftCard(order: o, isChild: isChild, fresh: isChild && _fresh.contains(o.id)),
         ],
@@ -163,6 +165,13 @@ class GiftCard extends ConsumerWidget {
             '쿠폰은 없어지지 않고 아이 쿠폰함으로 돌아가요. 언제 할 수 있는지 직접 이야기해 주세요.',
             '다음에 할게요',
           )
+        : order.isTier
+        ? await heartConfirm(
+            context,
+            '이미 준 보상인가요?',
+            '아이 쿠폰함에서 빠지고 다시 들어가지 않아요. 축하도 나오지 않아요.',
+            '이미 줬어요',
+          )
         : _game
         ? await heartConfirm(
             context,
@@ -186,6 +195,27 @@ class GiftCard extends ConsumerWidget {
     );
   }
 
+  /// 뽑기 초기화는 부모에게 부탁하지 않고 아이가 바로 쓴다.
+  Future<void> _reset(BuildContext context, WidgetRef ref) async {
+    final yes = await heartConfirm(
+      context,
+      '지금 쓸까?',
+      switch (order.level) {
+        1 => '잠긴 게임이 모두 다시 열려! 남은 횟수는 그대로야.',
+        couponMaxLevel => '이번 주 일요일까지 게임이 잠기지 않고, 뽑기권 ${resetBonus(order.level)}장이 생겨!',
+        final n => '잠긴 게임이 모두 다시 열리고, 뽑기권 ${resetBonus(n)}장이 생겨!',
+      },
+      '지금 쓰기',
+      no: '아껴 두기',
+    );
+    if (!yes || !context.mounted) return;
+    final ok = await heartTry(
+      context,
+      () => ref.read(heartServiceProvider).useReset(order.id, allGames, by: editorName(ref)),
+    );
+    if (ok && context.mounted) heartToast(context, '게임이 모두 다시 열렸어!');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => CouponFrame(
     level: _game || _coupon ? order.level : 1,
@@ -198,7 +228,14 @@ class GiftCard extends ConsumerWidget {
             Badge(
               label: const Text('N'),
               isLabelVisible: fresh,
-              child: PixelIcon(_coupon ? 'ticket' : 'wish_gift', size: PixelSize.md),
+              child: PixelIcon(
+                _coupon
+                    ? 'ticket'
+                    : order.isReset
+                    ? 'game_reset'
+                    : 'wish_gift',
+                size: PixelSize.md,
+              ),
             ),
             const SizedBox(width: AppGap.cozy),
             Expanded(
@@ -218,7 +255,9 @@ class GiftCard extends ConsumerWidget {
                 ],
               ),
             ),
-            if (isChild && !_coupon)
+            if (isChild && order.isReset)
+              PillButton('지금 쓰기', small: true, onPressed: () => _reset(context, ref))
+            else if (isChild && !_coupon)
               _asked
                   ? PillButton(
                       '그만두기',
@@ -241,13 +280,18 @@ class GiftCard extends ConsumerWidget {
             isChild ? '소원을 신청할 때 이 할인권을 고르면 돼.' : '아이가 소원을 신청할 때 스스로 써요.',
             style: lifeText(AppText.label, color: LifeColors.sub),
           )
+        else if (order.isReset)
+          Text(
+            isChild ? '부탁하지 않고 바로 쓸 수 있어.' : '아이가 스스로 써요. 들어줄 것은 없어요.',
+            style: lifeText(AppText.label, color: LifeColors.sub),
+          )
         else if (!isChild) ...[
           const SizedBox(height: AppGap.sm),
           Row(
             children: [
               Expanded(
                 child: PillButton(
-                  '다음에',
+                  order.isTier && !_asked ? '이미 줬어요' : '다음에',
                   small: true,
                   dark: false,
                   onPressed: () => _later(context, ref),

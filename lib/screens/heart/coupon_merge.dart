@@ -235,10 +235,166 @@ class CouponMergeCard extends ConsumerWidget {
   }
 }
 
+/// 서로 다른 쿠폰 섞기: 같은 단계의 두 장을 고르면 같은 단계의 새 쿠폰 한 장이 나온다.
+class CouponMixCard extends ConsumerWidget {
+  const CouponMixCard({super.key, required this.childId});
+  final String childId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final box = mixableCoupons(ref.watch(couponBoxProvider(childId)));
+    if (box.isEmpty) return const SizedBox.shrink();
+    return LifeCard(
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SectionTitle('서로 다른 쿠폰 섞기'),
+                Text(
+                  keepWords('같은 단계 두 장을 섞으면 새 쿠폰 한 장이 나와.'),
+                  semanticsLabel: '같은 단계 두 장을 섞으면 새 쿠폰 한 장이 나와.',
+                  style: lifeText(AppText.body, color: LifeColors.sub),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppGap.sm),
+          PillButton(
+            '섞으러 가기',
+            small: true,
+            onPressed: () async {
+              final two = await showDialog<List<WishOrder>>(
+                context: context,
+                builder: (_) => Theme(data: heartTheme, child: _MixPicker(box)),
+              );
+              if (two == null || !context.mounted) return;
+              final CouponPair pair = (
+                a: two[0],
+                b: two[1],
+                title: '${two[0].level}단계 새 쿠폰 한 장',
+                discount: 0,
+                level: two[0].level,
+              );
+              await showDialog<void>(
+                context: context,
+                builder: (_) => Theme(data: heartTheme, child: _Merge(childId, pair, mix: true)),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MixPicker extends StatefulWidget {
+  const _MixPicker(this.box);
+  final List<WishOrder> box;
+
+  @override
+  State<_MixPicker> createState() => _MixPickerState();
+}
+
+class _MixPickerState extends State<_MixPicker> {
+  final _picked = <WishOrder>[];
+
+  bool _can(WishOrder o) =>
+      _picked.contains(o) || _picked.isEmpty || _picked.length == 1 && canMix(_picked.first, o);
+
+  @override
+  Widget build(BuildContext context) => Dialog(
+    backgroundColor: Colors.white,
+    insetPadding: const EdgeInsets.all(AppGap.xl),
+    child: Padding(
+      padding: const EdgeInsets.all(AppGap.lg),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '섞을 두 장을 골라 봐',
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.heading, weight: FontWeight.w900),
+          ),
+          Text(
+            '단계가 같고 이름이 다른 쿠폰끼리 섞여.',
+            textAlign: TextAlign.center,
+            style: lifeText(AppText.body, color: LifeColors.sub),
+          ),
+          const SizedBox(height: AppGap.md),
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                for (final o in widget.box)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppGap.sm),
+                    child: Semantics(
+                      selected: _picked.contains(o),
+                      child: Opacity(
+                        opacity: _can(o) ? 1 : .35,
+                        child: LifeCard(
+                          color: _picked.contains(o) ? LifeColors.warm : LifeColors.heartBgTop,
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          onTap: !_can(o)
+                              ? null
+                              : () => setState(
+                                  () => _picked.contains(o) ? _picked.remove(o) : _picked.add(o),
+                                ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                _picked.contains(o) ? Icons.check_circle : Icons.circle_outlined,
+                                color: LifeColors.ink,
+                              ),
+                              const SizedBox(width: AppGap.sm),
+                              Expanded(
+                                child: Text(
+                                  o.titleAtOrder,
+                                  style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                                ),
+                              ),
+                              const SizedBox(width: AppGap.sm),
+                              LevelTag(o.level),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppGap.sm),
+          Row(
+            children: [
+              Expanded(
+                child: PillButton('그대로 둘래', dark: false, onPressed: () => Navigator.pop(context)),
+              ),
+              const SizedBox(width: AppGap.sm),
+              Expanded(
+                child: PillButton(
+                  '다 골랐어',
+                  onPressed: _picked.length == 2 ? () => Navigator.pop(context, _picked) : null,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
 class _Merge extends ConsumerStatefulWidget {
-  const _Merge(this.childId, this.pair);
+  const _Merge(this.childId, this.pair, {this.mix = false});
   final String childId;
   final CouponPair pair;
+
+  /// 서로 다른 두 장을 섞는다. 무엇이 나올지는 섞은 뒤에 안다.
+  final bool mix;
 
   @override
   ConsumerState<_Merge> createState() => _MergeState();
@@ -247,6 +403,7 @@ class _Merge extends ConsumerStatefulWidget {
 class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMixin {
   late final _move = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
   bool _busy = false, _done = false;
+  late String _title = widget.pair.title;
 
   /// 두 장이 돌며 다가오다 하나로 겹친다.
   late final Animation<double> _near = CurvedAnimation(parent: _move, curve: Curves.easeInBack);
@@ -261,9 +418,15 @@ class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMi
     setState(() => _busy = true);
     final p = widget.pair;
     final ok = await heartTry(context, () async {
-      final id = await ref
-          .read(heartServiceProvider)
-          .mergeCouponPair(widget.childId, p.a.id, p.b.id, by: editorName(ref));
+      final service = ref.read(heartServiceProvider), by = editorName(ref);
+      final String id;
+      if (widget.mix) {
+        final got = await service.mixCoupons(widget.childId, p.a.id, p.b.id, by: by);
+        id = got.id;
+        _title = got.titleAtOrder;
+      } else {
+        id = await service.mergeCouponPair(widget.childId, p.a.id, p.b.id, by: by);
+      }
       // 직접 만든 쿠폰은 '새 쿠폰'으로 알리지 않는다.
       if (mounted) ref.read(openedCardsProvider.notifier).openAll(['box_$id']);
     });
@@ -317,7 +480,9 @@ class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMi
             children: [
               Text(
                 !_done
-                    ? '두 장을 합칠까?'
+                    ? (widget.mix ? '두 장을 섞을까?' : '두 장을 합칠까?')
+                    : widget.mix
+                    ? '새 쿠폰이 나왔어!'
                     : hidden
                     ? '히든 쿠폰이 나타났어!'
                     : '${p.level}단계 쿠폰 완성!',
@@ -355,8 +520,8 @@ class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMi
                     child: CouponFrame(
                       level: p.level,
                       child: Text(
-                        keepWords(p.title),
-                        semanticsLabel: p.title,
+                        keepWords(_title),
+                        semanticsLabel: _title,
                         textAlign: TextAlign.center,
                         style: lifeText(AppText.heading, weight: FontWeight.w900, height: 1.4),
                       ),
@@ -374,7 +539,7 @@ class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMi
                   style: lifeText(AppText.titleLg, weight: FontWeight.w800, height: 1.4),
                 ),
                 Text(
-                  '한번 합치면 다시 두 장으로 나눌 수 없어.',
+                  widget.mix ? '무엇이 나올지는 비밀이야. 넣은 두 장은 사라져.' : '한번 합치면 다시 두 장으로 나눌 수 없어.',
                   textAlign: TextAlign.center,
                   style: lifeText(AppText.body, color: LifeColors.sub),
                 ),
@@ -389,7 +554,9 @@ class _MergeState extends ConsumerState<_Merge> with SingleTickerProviderStateMi
                       ),
                     ),
                     const SizedBox(width: AppGap.sm),
-                    Expanded(child: PillButton('합치기!', onPressed: _busy ? null : _go)),
+                    Expanded(
+                      child: PillButton(widget.mix ? '섞기!' : '합치기!', onPressed: _busy ? null : _go),
+                    ),
                   ],
                 ),
               ],
