@@ -94,7 +94,7 @@ class HeartLedger extends Table {
   /// 'earn' | 'spend' | 'fix'
   TextColumn get kind => text()();
 
-  /// 'praise'(칭찬 카드와 함께 받은 하트) | 'wish'(소원에 씀) | 'fix'(부모 정정)
+  /// 'praise'(칭찬 카드와 함께 받은 하트) | 'wish'(소원에 씀) | 'ticket'(뽑기권을 삼) | 'fix'(부모 정정)
   TextColumn get source => text()();
   IntColumn get amount => integer()();
 

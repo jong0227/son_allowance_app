@@ -977,6 +977,44 @@ void main() {
     await finish(tester);
   });
 
+  testWidgets('하트 가게: 뽑기권을 사면 바로 쓸 수 있고 내역에 남는다', (tester) async {
+    Future<void> fill(HeartService s) async {
+      await s.addWishStarters(by: '엄마');
+      await s.addSpinStarters(by: '엄마');
+      await s.praise('k', message: '잘했어', hearts: 45, by: '엄마');
+    }
+
+    final s = await open(tester, AppSettings.childRole, size: const Size(320, 740), seed: fill);
+    await tab(tester, '하트 가게');
+    await shot(tester, 'buy_shop');
+    await tester.tap(find.text('5장'));
+    await settle(tester);
+    expect(find.text('하트 5개를 더 모으면 살 수 있어'), findsOneWidget);
+    await tester.tap(find.text('3장'));
+    await settle(tester);
+    expect(find.textContaining('하트 40개를 쓰고 5개가 남아'), findsOneWidget);
+    await shot(tester, 'buy_ask');
+    await tester.tap(find.text('살래'));
+    await settle(tester);
+    expect(await s.balance('k'), 5);
+    expect(find.textContaining('뽑기권 3장 · '), findsOneWidget); // 하트 게임 칸
+    await shot(tester, 'buy_done');
+    await tester.tap(find.text('하트 내역'));
+    await settle(tester);
+    expect(find.textContaining('하트로 삼'), findsOneWidget);
+    expect(find.text('-40'), findsOneWidget);
+    await finish(tester);
+
+    await open(tester, '아빠', seed: fill);
+    await tab(tester, '아이 기록');
+    await tester.tap(find.text('하트 가게'));
+    await settle(tester);
+    await tester.tap(find.text('1장'));
+    await settle(tester);
+    expect(find.text('살래'), findsNothing); // 부모는 보기만 한다
+    await finish(tester);
+  });
+
   testWidgets('룰렛: 부모가 켜면 아이가 돌리고, 결과가 가게나 기다리는 중에 남는다', (tester) async {
     final s = await open(tester, '엄마', size: const Size(411, 960));
     await tab(tester, '할 일·소원');

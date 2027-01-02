@@ -60,6 +60,7 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
           0 => [
             if (ref.watch(couponBoxProvider(_id)).isNotEmpty) CouponBoxCard(childId: _id),
             GamesCard(childId: _id),
+            _TicketShop(childId: _id),
             if (_isChild) WishAskEntry(childId: _id),
             ..._wishes(wishes, balance),
           ],
@@ -197,6 +198,94 @@ class _ShopScreenState extends ConsumerState<ShopScreen> {
   }
 
   void _open(Wish w) => showHeartSheet(context, _WishSheet(childId: _id, wishId: w.id));
+}
+
+/// 하트로 뽑기권 사기. 게임을 켜지 않은 집에는 나오지 않는다.
+class _TicketShop extends ConsumerStatefulWidget {
+  const _TicketShop({required this.childId});
+  final String childId;
+
+  @override
+  ConsumerState<_TicketShop> createState() => _TicketShopState();
+}
+
+class _TicketShopState extends ConsumerState<_TicketShop> {
+  bool _busy = false;
+
+  Future<void> _buy(int count, int price, int balance) async {
+    if (_busy) return;
+    if (balance < price) {
+      heartToast(context, '하트 ${price - balance}개를 더 모으면 살 수 있어');
+      return;
+    }
+    _busy = true;
+    try {
+      final yes = await heartConfirm(
+        context,
+        '뽑기권 $count장을 살까?',
+        '하트 $price개를 쓰고 ${balance - price}개가 남아. 산 뽑기권은 하트로 되돌릴 수 없어.',
+        '살래',
+        no: '안 살래',
+      );
+      if (!yes || !mounted) return;
+      final ok = await heartTry(
+        context,
+        () => ref.read(heartServiceProvider).buyTickets(widget.childId, count, by: editorName(ref)),
+      );
+      if (ok && mounted) heartToast(context, '뽑기권 $count장을 받았어!');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final open =
+        (ref.watch(spinGiftsProvider).valueOrNull ?? const []).length >= HeartRules.spinMinGifts;
+    if (!open) return const SizedBox.shrink();
+    final balance = ref.watch(heartBalanceProvider(widget.childId)).valueOrNull ?? 0;
+    final isChild = ref.watch(settingsProvider.select((s) => s.isChild));
+    return LifeCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SectionTitle('하트로 뽑기권 사기'),
+          const SizedBox(height: AppGap.sm),
+          Row(
+            children: [
+              for (final MapEntry(key: count, value: price) in HeartRules.ticketPrices.entries) ...[
+                if (count > 1) const SizedBox(width: AppGap.sm),
+                Expanded(
+                  child: Opacity(
+                    opacity: balance >= price ? 1 : .45,
+                    child: LifeCard(
+                      color: LifeColors.warm,
+                      radius: AppRadius.md,
+                      padding: const EdgeInsets.symmetric(vertical: AppGap.sm, horizontal: 4),
+                      onTap: isChild ? () => _buy(count, price, balance) : null,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Column(
+                          children: [
+                            const PixelIcon('ticket', size: PixelSize.md),
+                            Text(
+                              '$count장',
+                              style: lifeText(AppText.bodyLg, weight: FontWeight.w800),
+                            ),
+                            HeartCount(price),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// 소원 하나: 모으기로 정하거나 신청한다.
@@ -415,13 +504,14 @@ class HeartHistory extends ConsumerWidget {
           date: e.date,
           icon: switch (e.source) {
             'praise' => 'praise_card',
-            'wish' || 'spin' => 'ticket',
+            'wish' || 'spin' || 'ticket' => 'ticket',
             _ => 'day_record',
           },
           kind: switch (e.source) {
             'praise' => '받은 칭찬 · ${e.editedBy}',
             'wish' => byId[e.refId]?.status == 'done' ? '이루어진 소원' : '기다리는 소원',
             'spin' => '하트 게임',
+            'ticket' => '하트로 삼',
             _ => '바로잡음 · ${e.editedBy}',
           },
           text: e.source == 'wish' ? byId[e.refId]?.titleAtOrder ?? '소원' : e.reason ?? '',
